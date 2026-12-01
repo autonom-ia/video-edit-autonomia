@@ -58,13 +58,15 @@ O gancho escolhido vira o fio do roteiro e volta no fecho.
    - nenhum bloco acima de uns 4 s;
    - uma ideia só, sem biografia, sem apresentação;
    - entrega concreta até o segundo 8, na fala ou na tela;
-   - um pedido só, no fim, voltando ao gancho.
+   - um pedido só, no fim, voltando ao gancho;
+   - o "Texto na tela" dentro dos tipos e limites da tabela de telas de `guias/camadas.md` (cta: 1 palavra e frase de até 8; número só com origem).
    Corrija e rode de novo até passar.
 
 ### 5. O avaliador do roteiro (em silêncio)
 1. Rode a skill `avaliar`, tipo `roteiro`, rodada 1.
 2. Abaixo de 8,5, "parece cópia" = sim ou "Verdade e riscos" reprovada: confira os fatos de cada problema, corrija, rode `tempo-de-fala` de novo e chame a rodada seguinte.
 3. No máximo 3 rodadas. Se a terceira ficar abaixo de 8,5, diga o P-03b (em `guias/textos-do-estudio.md`). "Trocar o assunto": volte ao passo 2. "Seguir com este": continue.
+4. Se "Verdade e riscos" ainda reprovar na terceira, qualquer que seja a nota, tire ou troque a frase reprovada (por pergunta ou cena) e confira de novo só a verdade, sem nova nota. Se a frase não tem como sair sem perder o vídeo, diga o P-03c. "Trocar o assunto": volte ao passo 2. Prova mostrada: grave em `provas[]` do briefing, com a origem, e confira de novo só a verdade. Roteiro com afirmação falsa nunca segue para as cenas.
 
 ### 6. O plano das cenas (em silêncio)
 1. Escreva `direcao_de_arte` primeiro: o que domina a tela em cada trecho e por quê. O quadro 0 mostra o visual do gancho que o aluno escolheu no P-03 ("Na tela"), exatamente como foi mostrado a ele.
@@ -105,4 +107,4 @@ O gancho escolhido vira o fio do roteiro e volta no fecho.
 
 ## Onde você para e pergunta
 
-P-02, P-03, P-04. E o P-03b, só se o roteiro não passar em 3 rodadas. Nada mais. Nunca pergunte "posso seguir?" depois de um gate aprovado.
+P-02, P-03, P-04. E o P-03b ou o P-03c, só se o roteiro não passar em 3 rodadas. Nada mais. Nunca pergunte "posso seguir?" depois de um gate aprovado.

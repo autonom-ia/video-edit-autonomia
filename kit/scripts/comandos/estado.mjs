@@ -33,7 +33,9 @@ export default async function estado({ opcoes }) {
     if (!TIPOS_DE_AVALIACAO.includes(tipo)) falha('ARGUMENTO_INVALIDO', { argumento: '--tipo', valor: tipo, opcoes: TIPOS_DE_AVALIACAO });
     const copia = opcoes['parece-copia'] === undefined ? 'nao' : String(opcoes['parece-copia']);
     if (!['sim', 'nao'].includes(copia)) falha('ARGUMENTO_INVALIDO', { argumento: '--parece-copia', valor: copia, opcoes: ['sim', 'nao'] });
-    const r = registrarAvaliacao(atual, { tipo, nota: opcoes['nota-revisor'], pareceCopia: copia === 'sim', quando: new Date().toISOString() });
+    const verdade = opcoes.verdade === undefined ? 'passa' : String(opcoes.verdade);
+    if (!['passa', 'reprova'].includes(verdade)) falha('ARGUMENTO_INVALIDO', { argumento: '--verdade', valor: verdade, opcoes: ['passa', 'reprova'] });
+    const r = registrarAvaliacao(atual, { tipo, nota: opcoes['nota-revisor'], pareceCopia: copia === 'sim', verdadeReprovada: verdade === 'reprova', quando: new Date().toISOString() });
     if (r.erro) falha(r.erro.codigo, r.erro.dados);
     atual = r.estado;
     mudou = true;

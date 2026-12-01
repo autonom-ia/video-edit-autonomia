@@ -64,3 +64,13 @@ test('molde do roteiro: a fala segue a estrutura do guia', () => {
   const rotulos = blocos.map((l) => l.slice(4, l.indexOf(':')));
   assert.deepEqual(rotulos, ['gancho', 'chamada', 'cena', 'virada', 'mecanismo', 'mecanismo', 'ganho', 'pedido e fecho']);
 });
+
+test('avaliação: verdade reprovada não passa, qualquer que seja a nota', async () => {
+  const { registrarAvaliacao, ultimaAvaliacao, passou } = await import('../scripts/lib/decisoes.mjs');
+  const base = { rodadas: { roteiro: 3 } };
+  const reprovada = registrarAvaliacao(base, { tipo: 'roteiro', nota: '9,2', pareceCopia: false, verdadeReprovada: true, quando: '2026-12-01T00:00:00Z' }).estado;
+  assert.equal(passou(ultimaAvaliacao(reprovada, 'roteiro')), false);
+  const ok = registrarAvaliacao(base, { tipo: 'roteiro', nota: '9,2', pareceCopia: false, quando: '2026-12-01T00:00:00Z' }).estado;
+  assert.equal(passou(ultimaAvaliacao(ok, 'roteiro')), true);
+  assert.equal(ultimaAvaliacao(ok, 'roteiro').verdade_reprovada, false);
+});

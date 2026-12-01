@@ -128,7 +128,7 @@ Só nestes momentos. Os textos exatos estão nos arquivos indicados.
 | Gravação de tela (só quando a fala mostra algo na tela do computador ou do celular) | F-01e | idem |
 | Prévia (GATE 2) | F-05 | idem |
 | Música | F-06 | idem |
-| Nota baixa depois de 3 rodadas | P-03b, F-07 | idem |
+| Nota baixa depois de 3 rodadas | P-03b, P-03c (frase sem prova), F-07 | idem |
 | Algo pago | F-09 | idem |
 | Medição | M-01 ou M-01b | idem |
 | Pesquisa de mercado (fora do orçamento por vídeo) | R-01a a R-01d (só na primeira vez), R-02, R-03 (só sem navegador), R-04 | idem |
@@ -201,6 +201,6 @@ O molde do vídeo já traz o ritmo, o zoom, a faixa, a legenda e o som que levar
 - Rosto grande ou nada: cheio ou dividido, sem moldura.
 - Nada parado mais de 2 segundos. Todo movimento tem som.
 - Trilha 14 dB abaixo da voz, audível no celular, final em −14 LUFS, estéreo.
-- Ninguém dá nota ao próprio trabalho: o avaliador independente roda sempre, até 8,5. "Parece cópia?" reprova. Toda nota fica gravada (`estado --nota-revisor`), e o `entregar` não entrega abaixo de 8,5 sem o "Postar assim" do aluno.
+- Ninguém dá nota ao próprio trabalho: o avaliador independente roda sempre, até 8,5. "Parece cópia?" reprova. No roteiro, afirmação falsa também reprova, com qualquer nota. Toda nota fica gravada (`estado --nota-revisor`), e o `entregar` não entrega abaixo de 8,5 sem o "Postar assim" do aluno.
 - As decisões são do aluno: pauta, gancho, papel, prévia, música e "postar assim". Cada gate só fecha com `--resposta` e as palavras dele, sem resumir. Um pedido geral ("faz o vídeo completo", "capricha", "pode seguir") não aprova nenhuma delas: mostre a pergunta e espere.
 - Prévia aprovada congela a imagem. Mudança de imagem só com nova aprovação.
