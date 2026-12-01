@@ -147,12 +147,14 @@ Só nestes momentos. Os textos exatos estão nos arquivos indicados.
 
 ## 8. Verdade e segurança
 
+O roteiro vende com verdade: cada frase faz quem assiste querer o que vem depois (`guias/roteiro-que-vende.md`), e nada é inventado. A verdade é a base; o tom é de quem vende, nunca de auditor.
+
 - **Mostrar, não afirmar.** Cada promessa do vídeo aparece acontecendo na tela.
 - **Número real e redondo** ("7 de cada 10"), só de `provas[]` do briefing, com a origem anotada fora da tela. Sem prova, sem número.
 - **Respeite o briefing:** `cuidados_do_nicho` (nunca inventar resultado de cliente, preço, depoimento, prazo), `palavras_proibidas`, `termos_obrigatorios` e `marcas_proibidas`.
 - **Tela realista sem faixa de "simulação"**, sem pessoa real, sem dado de cliente. O conteúdo dentro da tela é inventado por nós, com nome comum.
 - **App que o aluno usa de verdade e cita na fala aparece como é**, redesenhado da referência pesquisada ou na gravação de tela dele, declarado em `apps_reais`. App que ele não usa não entra para enfeitar.
-- **A fala nunca afirma o que não aconteceu.** Use pergunta ("já ouviu essa?").
+- **A fala nunca afirma o que não aconteceu.** Use pergunta ("já ouviu essa?") ou cena com nome comum ("imagina a Ana…"), nunca "meu cliente".
 - **Abra pelo problema de quem assiste**, nunca pela biografia ou apresentação.
 - **Toda pauta tem premissa e prova.** Sem prova no briefing, ela é hipótese e leva no cartão do P-02 a linha "Para ser verdade", que o aluno confirma ao escolher. Pauta com prova sempre vem antes de hipótese.
 
@@ -179,7 +181,7 @@ Nunca use expressão regular para interpretar o que o aluno escreveu. Quem enten
 | `3-videos-prontos/` | Onde sai o Reel: vídeo, capa e legenda |
 | `minha-marca/` | `briefing.json` (você escreve), `marca.json` (o kit gera), logo, letras, `aprendizados.md`, `mercado.md` (a skill `pesquisar-mercado` cria) |
 | `projetos/` | Uma pasta por vídeo, com o estado e tudo o que foi feito |
-| `guias/` | Regras de produção, régua do avaliador, ganchos, camadas, naturalidade, postagem, pesquisa de mercado, referências, textos do estúdio, guia de gravação |
+| `guias/` | Regras de produção, roteiro que vende, régua do avaliador, ganchos, camadas, naturalidade, postagem, pesquisa de mercado, referências, textos do estúdio, guia de gravação |
 | `briefing/` | As perguntas do briefing e o briefing em branco |
 | `modelos/` | Moldes de pauta, roteiro, cenas, revisão, medição e aprendizados |
 | `kit/` | O motor do estúdio. Não edite: a atualização sobrescreve. O que você cria (telas livres, mídia) fica na pasta do projeto |

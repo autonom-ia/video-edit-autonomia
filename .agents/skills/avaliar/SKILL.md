@@ -1,6 +1,6 @@
 ---
 name: avaliar
-description: Abre um avaliador independente, sem o histórico da conversa, para dar nota a um roteiro ou a um vídeo pela régua do estúdio (nota mínima 8,5, "parece cópia?" reprova), ou para tentar derrubar a premissa de uma pauta. Use quando outra skill pedir avaliação (tipos premissa, roteiro ou video) e quando o aluno pedir uma nota ou uma revisão, como "dá uma nota", "revisa meu vídeo" ou "está bom?".
+description: Abre um avaliador independente, sem o histórico da conversa, para dar nota a um roteiro ou a um vídeo pela régua do estúdio (nota mínima 8,5, "parece cópia?" reprova, no roteiro a verdade é barreira), ou para tentar derrubar a premissa de uma pauta. Use quando outra skill pedir avaliação (tipos premissa, roteiro ou video) e quando o aluno pedir uma nota ou uma revisão, como "dá uma nota", "revisa meu vídeo" ou "está bom?".
 ---
 
 # Avaliar
@@ -24,7 +24,7 @@ Comandos: no Mac e no Windows com Git Bash, `./estudio <comando>`. No PowerShell
 ## Passo a passo
 
 ### 1. Montar o pacote
-Rode `./estudio pacote-revisor --projeto P --tipo <tipo> --rodada N`. Ele cria `projetos/P/revisor/<tipo>-rodada-N/` com o roteiro, a legenda (se houver), o resumo do briefing, a direção de arte, as regras e a régua. No tipo `video`, também as folhas de quadros, a transcrição e a folha de som. Ele nunca põe vídeo de referência.
+Rode `./estudio pacote-revisor --projeto P --tipo <tipo> --rodada N`. Ele cria `projetos/P/revisor/<tipo>-rodada-N/` com o roteiro, a legenda (se houver), o resumo do briefing, a direção de arte, as regras e a régua. No tipo `roteiro`, também o guia `roteiro-que-vende.md`. No tipo `video`, também as folhas de quadros, a transcrição e a folha de som. Ele nunca põe vídeo de referência.
 
 `N` é o número de pastas `projetos/P/revisor/<tipo>-rodada-*` que já existem, mais 1. Depois de montar, registre com `./estudio estado --projeto P --nota "avaliacao <tipo> rodada N"`.
 
@@ -45,7 +45,7 @@ Comparação A e B (duas versões ou duas ideias): ponha as duas no pacote como 
 - Qualquer parte desta conversa.
 
 ### 4. Receber o resultado
-O avaliador devolve: nota ponderada, notas por critério, problemas do mais grave ao menos grave (com o segundo ou o trecho e a correção) e as respostas às 3 perguntas fixas. No tipo `premissa`, o veredito de cada pauta.
+O avaliador devolve: nota ponderada, notas por critério, no roteiro a barreira "Verdade e riscos" (passa ou reprova), problemas do mais grave ao menos grave (com o segundo ou o trecho e a correção) e as respostas às 3 perguntas fixas. No tipo `premissa`, o veredito de cada pauta.
 
 Se faltar alguma parte, peça só aquela parte ao mesmo avaliador.
 
@@ -56,7 +56,7 @@ Avaliador também erra fato. Para cada correção:
 - aplique só o que conferiu.
 
 ### 6. Gravar
-Escreva `projetos/P/revisao-<tipo>-N.md` pelo molde `modelos/revisao.md`, com o que foi conferido e o que foi aplicado. Nos tipos `roteiro` e `video`, grave também a nota: `./estudio estado --projeto P --tipo <roteiro|video> --nota-revisor <nota> --parece-copia <sim|nao>`. O `entregar` lê essa nota.
+Escreva `projetos/P/revisao-<tipo>-N.md` pelo molde `modelos/revisao.md`, com o que foi conferido e o que foi aplicado. Nos tipos `roteiro` e `video`, grave também a nota (no roteiro com "Verdade e riscos" reprovada, ele não passou, qualquer que seja a nota): `./estudio estado --projeto P --tipo <roteiro|video> --nota-revisor <nota> --parece-copia <sim|nao>`. O `entregar` lê essa nota.
 
 ### 7. Devolver para a skill que chamou
 Uma linha: passou ou não, a nota, e os 2 maiores problemas.
@@ -64,7 +64,7 @@ Uma linha: passou ou não, a nota, e os 2 maiores problemas.
 ## Regras
 
 - A nota de quem fez não conta. A sua nota não existe aqui.
-- Passa com **8,5 ou mais** e "parece cópia?" = não.
+- Passa com **8,5 ou mais** e "parece cópia?" = não. No roteiro, também "Verdade e riscos" = passa.
 - "Parece cópia?" = sim reprova, com qualquer nota.
 - Diferença de até 0,1 entre rodadas é ruído.
 - Mexer só em som e texto costuma parar em 8. Para passar de 8,5, a correção precisa mexer na imagem: gancho, trechos parados, zoom.

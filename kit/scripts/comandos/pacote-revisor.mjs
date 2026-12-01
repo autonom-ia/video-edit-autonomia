@@ -35,6 +35,17 @@ function resumoDoBriefing(b) {
   };
 }
 
+// Guias que entram no pacote, por tipo: [arquivo em guias/, nome no pacote].
+// O roteiro leva o guia de venda porque a régua de roteiro mede "Vende" por ele.
+export function guiasDoPacote(tipo) {
+  const guias = [
+    ['regras-de-producao.md', 'regras.md'],
+    ['regua-do-revisor.md', 'regua.md'],
+  ];
+  if (tipo === 'roteiro') guias.push(['roteiro-que-vende.md', 'roteiro-que-vende.md']);
+  return guias;
+}
+
 export default async function pacoteRevisor({ opcoes }) {
   const projeto = abrirProjeto(opcoes);
   const tipo = escolha(opcoes, 'tipo', ['premissa', 'roteiro', 'video']);
@@ -44,8 +55,9 @@ export default async function pacoteRevisor({ opcoes }) {
   fs.mkdirSync(pasta, { recursive: true });
   const avisos = [];
   escreverJson(path.join(pasta, 'briefing-resumo.json'), resumoDoBriefing(lerBriefing(false)));
-  copiarSeExiste(path.join(PASTAS.guias, 'regras-de-producao.md'), path.join(pasta, 'regras.md'), avisos, 'guias/regras-de-producao.md');
-  copiarSeExiste(path.join(PASTAS.guias, 'regua-do-revisor.md'), path.join(pasta, 'regua.md'), avisos, 'guias/regua-do-revisor.md');
+  for (const [guia, nome] of guiasDoPacote(tipo)) {
+    copiarSeExiste(path.join(PASTAS.guias, guia), path.join(pasta, nome), avisos, `guias/${guia}`);
+  }
   if (tipo === 'premissa') copiarSeExiste(projeto.arq('pauta.md'), path.join(pasta, 'pauta.md'), avisos, 'pauta.md');
   if (tipo !== 'premissa') copiarSeExiste(projeto.arq('roteiro.md'), path.join(pasta, 'roteiro.md'), avisos, 'roteiro.md');
   copiarSeExiste(projeto.arq('postagem.txt'), path.join(pasta, 'legenda.txt'), null, 'postagem.txt');

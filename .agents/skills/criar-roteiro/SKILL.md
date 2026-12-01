@@ -5,18 +5,23 @@ description: Monta com o aluno um vídeo que ele ainda vai gravar - pauta, ganch
 
 # Criar roteiro (caminho A)
 
-O aluno decide 3 coisas: a pauta, o gancho e o plano das cenas. Nenhuma pergunta a mais. Todo o resto você faz em silêncio, com as regras já embutidas. A meta é o roteiro passar de 8,5 no avaliador antes de o aluno ver o plano.
+O aluno decide 3 coisas: a pauta, o gancho e o plano das cenas. Nenhuma pergunta a mais. Todo o resto você faz em silêncio, com as regras já embutidas. O roteiro tem que vender, com verdade: cada frase faz quem assiste querer o que vem depois (`guias/roteiro-que-vende.md`).
 
 Comandos: no Mac e no Windows com Git Bash, `./estudio <comando>`. No PowerShell do Windows, `.\estudio.cmd <comando>`. No Codex, siga a regra única do CLAUDE.md, seção 5, para saber quais pedem internet ou saída da área protegida. Sempre de dentro da pasta do estúdio. Leia só a última linha (JSON) e traduza o `codigo` pelo `kit/mensagens.json`. `P` é o nome da pasta do projeto que o `novo-projeto` devolve.
 
 ## Leia antes (todas as vezes)
 
+Só o que pauta, gancho e roteiro usam. O resto você lê na etapa que precisa dele.
+
 - `minha-marca/briefing.json` e, se existir, `minha-marca/aprendizados.md` (as regras deste perfil valem mais que as gerais, e o "Banco de peças" diz o que já foi testado).
 - `minha-marca/mercado.md`, se existir: as traduções da rodada mais recente viram pautas (passo 2).
+- `guias/roteiro-que-vende.md`: como o roteiro vende.
+- `guias/ganchos.md` e `guias/naturalidade.md`.
+- `guias/regras-de-producao.md`, seções 1 a 3 (pauta, gancho, roteiro) e 9 (processo).
 - `guias/postagem.md`, seção "Banco de peças e a regra 70/30".
-- `guias/regras-de-producao.md` (as 56 regras), `guias/ganchos.md`, `guias/naturalidade.md`, `guias/camadas.md`.
-- `guias/textos-do-estudio.md` (F-00 e P-02 a P-05).
-- As réguas em `1-referencias/*/regua.md`. Se houver referência sem régua, rode a skill `estudar-referencias` antes, sem avisar. Se não houver nenhuma régua (nada baixou), use `guias/regua-embutida.md` e siga sem perguntar.
+- `guias/textos-do-estudio.md`, seção "Caminho A" (P-02 a P-05) e o F-00.
+
+No passo 6 (cenas), leia também `guias/camadas.md`, as seções 4 a 8 e 10 de `guias/regras-de-producao.md` e as réguas em `1-referencias/*/regua.md`. Se houver referência sem régua, rode a skill `estudar-referencias` antes, sem avisar. Se não houver nenhuma régua (nada baixou), use `guias/regua-embutida.md` e siga sem perguntar.
 
 Se `minha-marca/briefing.json` faltar ou `./estudio marca` responder `BRIEFING_INCOMPLETO`, rode a skill `minha-marca` primeiro.
 
@@ -45,20 +50,20 @@ Rode `./estudio novo-projeto --titulo "<assunto em poucas palavras>" --caminho A
 ### 4. O roteiro (em silêncio)
 O gancho escolhido vira o fio do roteiro e volta no fecho.
 
-1. Escreva `projetos/P/roteiro.md` pelo molde `modelos/roteiro.md`. Só a seção "Fala" usa linhas começadas por `> `, um bloco por linha. Preencha o código, o tipo (base ou teste), a variável e a hipótese (`guias/ganchos.md`, "Código e hipótese"). Se a pauta veio de uma tradução de `minha-marca/mercado.md`, escreva o código na coluna "Usada em" dela.
-2. Aplique `guias/naturalidade.md` em cada linha.
+1. Escreva `projetos/P/roteiro.md` pelo molde `modelos/roteiro.md`, na estrutura de `guias/roteiro-que-vende.md`: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Escreva pelo desejo do público (o que ele quer ganhar), nunca pela lista de funções. Junte ou pule um bloco quando o vídeo pedir. Só a seção "Fala" usa linhas começadas por `> `, um bloco por linha. Preencha o código, o tipo (base ou teste), a variável e a hipótese (`guias/ganchos.md`, "Código e hipótese"). Se a pauta veio de uma tradução de `minha-marca/mercado.md`, escreva o código na coluna "Usada em" dela.
+2. Faça o teste de cada frase ("isso me faz querer?") e corte o que não vende. Depois aplique `guias/naturalidade.md` em cada linha.
 3. Rode `./estudio tempo-de-fala --arquivo projetos/P/roteiro.md` e confira:
    - `gancho_s` até 3;
    - `segundos` dentro de `duracao_alvo` (médio 30 a 45; curto até 30);
    - nenhum bloco acima de uns 4 s;
    - uma ideia só, sem biografia, sem apresentação;
-   - entrega concreta até o segundo 8;
+   - entrega concreta até o segundo 8, na fala ou na tela;
    - um pedido só, no fim, voltando ao gancho.
    Corrija e rode de novo até passar.
 
 ### 5. O avaliador do roteiro (em silêncio)
 1. Rode a skill `avaliar`, tipo `roteiro`, rodada 1.
-2. Abaixo de 8,5 ou "parece cópia" = sim: confira os fatos de cada problema, corrija, rode `tempo-de-fala` de novo e chame a rodada seguinte.
+2. Abaixo de 8,5, "parece cópia" = sim ou "Verdade e riscos" reprovada: confira os fatos de cada problema, corrija, rode `tempo-de-fala` de novo e chame a rodada seguinte.
 3. No máximo 3 rodadas. Se a terceira ficar abaixo de 8,5, diga o P-03b (em `guias/textos-do-estudio.md`). "Trocar o assunto": volte ao passo 2. "Seguir com este": continue.
 
 ### 6. O plano das cenas (em silêncio)
@@ -85,11 +90,12 @@ O gancho escolhido vira o fio do roteiro e volta no fecho.
 
 ## Regras de escrita (resumo; o completo está nas 56 regras)
 
+- Vender com verdade: cada frase faz querer o que vem depois, e nada é inventado.
 - Abrir pelo problema de quem assiste. Nunca "oi", nome, anos de profissão ou "neste vídeo".
 - Fala do gancho até 8 palavras. Escrito até 10. Frases diferentes.
 - Número só de `provas[]`, redondo, sem fonte na tela. Sem prova, sem número.
 - Nada de `cuidados_do_nicho` inventado. Nada de `palavras_proibidas`. `termos_obrigatorios` trocados.
-- A fala nunca afirma o que não aconteceu. Use pergunta.
+- A fala nunca afirma o que não aconteceu. Use pergunta ou cena ("imagina a Ana…"), nunca "meu cliente".
 - Um pedido só, de pouco esforço, com a palavra do briefing dita e escrita.
 - Tela realista sem faixa de simulação, nome comum, sem marca de terceiro.
 

@@ -11,6 +11,7 @@ O avaliador recebe uma cópia deste arquivo no pacote (`regua.md`). Ele lê a r�
 - **Quem fez não dá nota.** O avaliador é um processo novo, sem o histórico da conversa.
 - **O brief não direciona.** Não diga a nota esperada, não diga qual versão é a nova, não peça para "justificar por que não mais", não sugira o problema.
 - **Nota mínima para passar: 8,5.** Abaixo disso, a peça volta para correção.
+- **No roteiro, a verdade é barreira.** Uma afirmação falsa ou um risco para o aluno reprova, qualquer que seja a nota. Ela não entra na conta, para não puxar o texto para o tom de auditor: com a verdade garantida, o que mais pesa é vender.
 - **Diferença de até 0,1 entre duas notas é ruído.** Não comemore nem lamente 0,1.
 - **"Parece cópia?" = sim reprova**, qualquer que seja a nota.
 - **Teto por tipo de mudança.** Mexer só em som e texto costuma parar em 8. Para passar de 8,5 é preciso mexer na imagem: o gancho, os trechos parados, o zoom.
@@ -23,14 +24,20 @@ Cada critério leva uma nota de 0 a 10. A nota final é a soma de (nota × peso)
 
 ### Régua de roteiro (tipo `roteiro`)
 
+**Barreira: Verdade e riscos** (passa ou reprova, sem nota). Reprova se qualquer item falhar:
+- toda afirmação tem prova no briefing, e nada vai além do que a prova mostra;
+- número só de `provas[]`, redondo, com origem;
+- nada de `cuidados_do_nicho` inventado;
+- a fala não afirma o que não aconteceu: a cena com nome ("imagina a Ana") é hipotética e nunca diz que é cliente;
+- nada que exponha o aluno: promessa exagerada, dado de cliente, marca de terceiro, problema com o conselho da profissão.
+
 | Critério | Peso | O que olhar |
 |---|---|---|
-| Verdade | 3 | Toda afirmação tem prova no briefing. Número redondo, com origem. Nada além do que a prova mostra. Nada de `cuidados_do_nicho` inventado. A fala não afirma o que não aconteceu. |
-| Valor para quem assiste | 2 | Dá para dizer numa frase o que a pessoa leva. Passa no teste dos 30 segundos (ela não faria isso sozinha). Entrega concreta até o segundo 8. |
-| Gancho | 2 | Abre pelo problema de quem assiste ou pelo resultado na tela. Passa no teste do dedo: quem não conhece quem fala para de rolar só com a frase. Começar por "eu" ou "meu" sem dizer o ganho de quem assiste derruba a nota. Fala de até 3 s. Gancho escrito diferente do falado. Nada de biografia ou apresentação. |
+| Vende | 3 | Cada frase faz quem assiste querer o que vem depois (roteiro-que-vende.md, "O teste de cada frase"; no estúdio fica em `guias/`). Fala do desejo do público, não da lista de funções. Tem cena concreta, virada e ganho numa frase. O pedido dá vontade de fazer. Frase de cautela em destaque, frase que explica o que a tela já mostra ou trecho de manual derrubam a nota. |
+| Gancho | 2,5 | Abre pelo problema de quem assiste ou pelo resultado na tela. Passa no teste do dedo: quem não conhece quem fala para de rolar só com a frase. Começar por "eu" ou "meu" sem dizer o ganho de quem assiste derruba a nota. Fala de até 3 s. Gancho escrito diferente do falado. Nada de biografia ou apresentação. |
+| Valor para quem assiste | 2 | Dá para dizer numa frase o que a pessoa leva. Passa no teste dos 30 segundos (ela não faria isso sozinha). Entrega concreta até o segundo 8, na fala ou na tela. |
 | Leigo e marca | 1,5 | Um leigo do público entende de primeira. Respeita `palavras_proibidas`, `termos_obrigatorios`, `marcas_proibidas` e o `tom`. |
-| Riscos | 1 | Nada que exponha o aluno: promessa exagerada, dado de cliente, marca de terceiro, problema com o conselho da profissão. |
-| Clareza | 0,5 | Uma ideia só. Frases curtas, faladas. Um pedido só, de pouco esforço, e o fim volta ao gancho. |
+| Clareza | 1 | Uma ideia só. Frases curtas, faladas. Um pedido só, de pouco esforço, e o fim volta ao gancho. |
 
 ### Régua de vídeo (tipo `video`)
 
@@ -62,7 +69,8 @@ Todo avaliador de roteiro e de vídeo responde, sempre, com uma frase cada:
 
 ```
 NOTA PONDERADA: 8,6
-NOTAS: Verdade 9 · Valor 8 · Gancho 9 · Leigo e marca 8 · Riscos 9 · Clareza 8
+NOTAS: Vende 9 · Gancho 9 · Valor 8 · Leigo e marca 8 · Clareza 8
+VERDADE E RISCOS: passa  (no roteiro; se reprovar: "reprova", com a frase e o motivo)
 PROBLEMAS (do mais grave ao menos grave):
 1. [segundo 4,2] O que está errado. Correção: o que fazer.
 2. [segundo 11,0] ...
@@ -72,7 +80,7 @@ PERGUNTAS FIXAS:
 3. Pararia em: ...
 ```
 
-No vídeo, cada problema tem o segundo. No roteiro, cada problema cita o bloco ou a frase.
+No vídeo, cada problema tem o segundo e não há a linha VERDADE E RISCOS (a verdade entra no critério "Verdade e marca"). No roteiro, cada problema cita o bloco ou a frase.
 
 ---
 
@@ -85,17 +93,18 @@ Você é um avaliador independente de roteiros de Reels. Você não escreveu est
 
 Faça dois papéis ao mesmo tempo:
 1. uma pessoa do público descrito em briefing-resumo.json, cética, rolando o Instagram com pressa;
-2. um editor experiente de Reels, exigente com gancho, verdade e clareza.
+2. um editor experiente de Reels, exigente com gancho, venda, verdade e clareza.
 
 A pasta {{caminho do pacote}} tem:
 - roteiro (o que vai ser falado e o que vai aparecer escrito);
 - briefing-resumo.json (público, cuidados, palavras e marcas proibidas, provas);
 - regras.md (as regras de produção);
-- regua.md (os critérios e pesos).
+- regua.md (os critérios e pesos);
+- roteiro-que-vende.md (o que faz um roteiro vender).
 
 Se a pasta tiver uma versão A e uma versão B, avalie as duas, lado a lado, com a mesma régua.
 
-Leia tudo. Dê uma nota de 0 a 10 para cada critério da "Régua de roteiro" de regua.md e calcule a nota ponderada. Liste os problemas do mais grave ao menos grave, cada um com o trecho e a correção. Responda às 3 perguntas fixas. Confira cada afirmação do roteiro contra as provas do briefing e aponte qualquer uma que vá além delas.
+Leia tudo. Leia cada frase como a pessoa do público e pergunte se ela faz querer o que vem depois. Dê uma nota de 0 a 10 para cada critério da "Régua de roteiro" de regua.md e calcule a nota ponderada. Confira cada afirmação do roteiro contra as provas do briefing e diga se a barreira "Verdade e riscos" passa ou reprova, apontando qualquer afirmação que vá além delas. Liste os problemas do mais grave ao menos grave, cada um com o trecho e a correção. Responda às 3 perguntas fixas.
 
 Use o formato de "O que o avaliador devolve" em regua.md. Escreva em português.
 ```
