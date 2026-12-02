@@ -31,7 +31,7 @@ Escolhido: {{n}}
 
 > {{gancho: o gancho falado escolhido}}
 
-> {{chamada: "Se você é [público] e ainda [dor], fica até o fim."}}
+> {{chamada: "Se você é [público] e ainda [dor], fica até o fim." Pule se o gancho já diz para quem é}}
 
 > {{cena: "Imagina a [nome comum]..." numa situação que o público vive}}
 
@@ -39,7 +39,7 @@ Escolhido: {{n}}
 
 > {{mecanismo: um passo por bloco, com a tela provando}}
 
-> {{mecanismo: o passo seguinte}}
+> {{mecanismo: o passo seguinte (até 3 no total, sem conta de cabeça)}}
 
 > {{ganho: o resultado numa frase que dá para repetir}}
 

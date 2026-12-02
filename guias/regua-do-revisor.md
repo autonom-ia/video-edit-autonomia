@@ -1,22 +1,26 @@
 # Régua do revisor
 
-Este arquivo tem duas partes:
-1. a régua: critérios, pesos, nota mínima e perguntas fixas;
-2. os 3 modelos de brief, que a skill `avaliar` copia para o avaliador.
+Este arquivo tem três partes:
+1. o que só quem chama o avaliador lê: nota mínima, ruído e teto;
+2. a régua: princípios, critérios, pesos e perguntas fixas;
+3. os 3 modelos de brief, que a skill `avaliar` copia para o avaliador.
 
-O avaliador recebe uma cópia deste arquivo no pacote (`regua.md`). Ele lê a régua e o brief do tipo dele.
+O avaliador recebe no pacote (`regua.md`) só a segunda parte, e só do tipo dele. O `pacote-revisor` corta o resto pelos títulos das seções: não mude os títulos.
 
-## Princípios
+## Para quem chama o avaliador
 
 - **Quem fez não dá nota.** O avaliador é um processo novo, sem o histórico da conversa.
 - **O brief não direciona.** Não diga a nota esperada, não diga qual versão é a nova, não peça para "justificar por que não mais", não sugira o problema.
-- **Nota mínima para passar: 8,5.** Abaixo disso, a peça volta para correção.
-- **No roteiro, a verdade é barreira.** Uma afirmação falsa ou um risco para o aluno reprova, qualquer que seja a nota. Ela não entra na conta, para não puxar o texto para o tom de auditor: com a verdade garantida, o que mais pesa é vender.
+- **Nota mínima para passar: 8,5.** Abaixo disso, a peça volta para correção, em até 3 rodadas.
 - **Diferença de até 0,1 entre duas notas é ruído.** Não comemore nem lamente 0,1.
-- **"Parece cópia?" = sim reprova**, qualquer que seja a nota.
-- **Teto por tipo de mudança.** Mexer só em som e texto costuma parar em 8. Para passar de 8,5 é preciso mexer na imagem: o gancho, os trechos parados, o zoom.
-- **Lado a lado, às cegas.** Quando houver duas versões ou duas ideias, o avaliador vê as duas como A e B, em ordem sorteada, sem saber qual é a nova. Uma peça vista sozinha costuma levar nota mais alta do que merece.
+- **No vídeo, teto por tipo de mudança.** Mexer só em som e texto costuma parar em 8. Para passar de 8,5 é preciso mexer na imagem: o gancho, os trechos parados, o zoom. Isso não vale para o roteiro, que é só texto.
 - **A referência nunca entra no pacote.** O avaliador mede contra as regras e a direção de arte, não contra o vídeo de outra pessoa.
+
+## Princípios
+
+- **No roteiro, a verdade é barreira.** Uma afirmação falsa ou um risco para o aluno reprova, qualquer que seja a nota. Ela não entra na conta, para não puxar o texto para o tom de auditor: com a verdade garantida, o que mais pesa é vender.
+- **"Parece cópia?" = sim reprova**, qualquer que seja a nota.
+- **Lado a lado, às cegas.** Quando houver duas versões ou duas ideias, o avaliador vê as duas como A e B, em ordem sorteada, sem saber qual é a nova. Uma peça vista sozinha costuma levar nota mais alta do que merece.
 
 ## Nota ponderada
 
@@ -68,8 +72,8 @@ Todo avaliador de roteiro e de vídeo responde, sempre, com uma frase cada:
 ## O que o avaliador devolve
 
 ```
-NOTA PONDERADA: 8,6
-NOTAS: Vende 9 · Gancho 9 · Valor 8 · Leigo e marca 8 · Clareza 8
+NOTA PONDERADA: {{nota com uma casa}}
+NOTAS: {{critério nota · critério nota · ...}}
 VERDADE E RISCOS: passa  (no roteiro; se reprovar: "reprova", com a frase e o motivo)
 PROBLEMAS (do mais grave ao menos grave):
 1. [segundo 4,2] O que está errado. Correção: o que fazer.
@@ -96,7 +100,7 @@ Faça dois papéis ao mesmo tempo:
 2. um editor experiente de Reels, exigente com gancho, venda, verdade e clareza.
 
 A pasta {{caminho do pacote}} tem:
-- roteiro (o que vai ser falado e o que vai aparecer escrito);
+- roteiro.md (o que vai ser falado e o que vai aparecer escrito);
 - briefing-resumo.json (público, cuidados, palavras e marcas proibidas, provas);
 - regras.md (as regras de produção);
 - regua.md (os critérios e pesos);
@@ -138,7 +142,7 @@ Use o formato de "O que o avaliador devolve" em regua.md. Escreva em português.
 Você é um checador cético. Seu único trabalho é tentar derrubar premissas. Você não dá nota de qualidade e não sugere pautas novas.
 
 A pasta {{caminho do pacote}} tem:
-- as pautas, cada uma com a premissa (o que precisa ser verdade sobre o público para o vídeo funcionar);
+- pautas.md (as pautas, cada uma com a premissa (o que precisa ser verdade sobre o público para o vídeo funcionar));
 - briefing-resumo.json (quem é o público, o que o incomoda, as provas que o dono do perfil tem).
 
 Para cada premissa:

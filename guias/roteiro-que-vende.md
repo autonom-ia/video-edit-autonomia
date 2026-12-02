@@ -15,7 +15,7 @@ Três sinais de que a frase não vende:
 
 ## A estrutura
 
-Todo roteiro de demonstração, caso ou dica nasce nesta ordem. É um esqueleto, não uma fôrma: junte ou pule um bloco quando o vídeo pedir (no curto, a chamada costuma entrar no gancho).
+Todo roteiro de demonstração, caso ou dica nasce nesta ordem. É um esqueleto, não uma fôrma: junte ou pule um bloco quando o vídeo pedir. O mais pulado é a chamada.
 
 | # | Bloco | O que faz | Exemplo (nicho de nutrição) |
 |---|---|---|---|
@@ -38,9 +38,13 @@ Faça a leva por `guias/ganchos.md` e escolha pelo teste do dedo. Três formas q
 
 Ela filtra o público e dá motivo para ficar: "Se você é [público] e ainda [dor], [fica até o fim | salva esse vídeo]". Use "salva esse vídeo" só quando o pedido do fim for salvar. Com outro pedido, use "fica até o fim" ou "esse é para você", e assim o vídeo continua com **um pedido só** (regra 21).
 
+**Pule a chamada quando o gancho já diz para quem é o vídeo, ou quando a cena já faz o público se reconhecer.** Ela só vale se trouxer algo que o gancho não trouxe. Pergunta genérica ("Nunca sabe o que fazer?") não filtra ninguém e esfria o gancho.
+
 ### Cena
 
 O nome é comum e aparece só na fala, nunca na tela como se fosse cliente. A situação é concreta: hora, lugar, a frase que o cliente manda. O público precisa se ver nela. Cena não é depoimento: a fala nunca diz que aconteceu com um cliente de verdade.
+
+A cena continua o gancho, não começa outro assunto. Entre pelo que dói e deixe a situação falar: "Imagina a Ana às dez da noite, respondendo se pode trocar o arroz." Evite o começo com cara de problema de escola ("Imagina a Ana com dois pacientes"). Quando quem assiste vive aquilo todo dia, o "você" no lugar do nome costuma prender mais.
 
 ### Virada
 
@@ -50,13 +54,18 @@ Uma frase que o público repetiria para um colega. Ela costuma comparar o que o 
 
 Cada passo é uma frase e uma tela. A tela mostra acontecendo, e a fala anda um passo à frente. Nada de lista de funções: só os passos que levam ao ganho.
 
+- **Até 3 passos falados.** Do quarto em diante vira manual, e é ali que a pessoa sai.
+- **Cada passo já mostra o que muda para ela**, não só o que fazer.
+- **Nada de conta de cabeça.** Quem rola o feed não tem os números na mão. Se o vídeo precisa de conta, a tela faz a conta.
+- **Não entregue o método inteiro se o pedido entrega a ferramenta.** Mostre o bastante para a pessoa acreditar e querer. O que falta é o motivo de ela pedir. O vídeo ainda precisa deixar um ganho para quem não comentar.
+
 ### Ganho
 
 Uma frase curta, concreta, de preferência com uma negação dupla ("Não abriu o sistema. Não digitou nada.") ou um antes e depois. É a frase que vai escrita na tela.
 
 ### Pedido e fecho
 
-Um pedido só, de pouco esforço, com a palavra do briefing dita e escrita. O fecho volta à palavra do gancho. Anunciar o próximo vídeo ("o próximo é…") é promessa, não é pedido, e pode entrar. "Segue" só entra se o pedido for seguir.
+Um pedido só, de pouco esforço, com a palavra do briefing dita e escrita. Diga o que a pessoa ganha com o que vai receber, junto da palavra ou antes dela. Se não couber em 4 segundos, use dois blocos. O fecho volta à palavra do gancho. Anunciar o próximo vídeo ("o próximo é…") é promessa, não é pedido, e pode entrar. "Segue" só entra se o pedido for seguir.
 
 ## Entrega até o segundo 8
 
@@ -66,5 +75,6 @@ Gancho, chamada e cena juntos passam de 8 segundos. A entrega chega antes pela t
 
 1. Leia a fala inteira em voz alta, como o aluno falaria.
 2. Faça o teste de cada frase. Corte as que não fazem querer.
-3. Confira se cada bloco da estrutura existe ou se foi pulado de propósito.
-4. Confira a verdade: nada inventado, nada além das provas, cena sem dizer que é cliente.
+3. Confira se cada bloco da estrutura existe ou se foi pulado de propósito. Leia o gancho e a frase seguinte juntos: a segunda continua a primeira?
+4. Conte os passos falados do mecanismo: até 3, sem conta de cabeça.
+5. Confira a verdade: nada inventado, nada além das provas, cena sem dizer que é cliente.

@@ -21,7 +21,7 @@ Só o que pauta, gancho e roteiro usam. O resto você lê na etapa que precisa d
 - `guias/postagem.md`, seção "Banco de peças e a regra 70/30".
 - `guias/textos-do-estudio.md`, seção "Caminho A" (P-02 a P-05) e o F-00.
 
-No passo 6 (cenas), leia também `guias/camadas.md`, as seções 4 a 8 e 10 de `guias/regras-de-producao.md` e as réguas em `1-referencias/*/regua.md`. Se houver referência sem régua, rode a skill `estudar-referencias` antes, sem avisar. Se não houver nenhuma régua (nada baixou), use `guias/regua-embutida.md` e siga sem perguntar.
+No passo 6 (cenas), leia também `guias/camadas.md`, as seções 4 a 8 e 10 de `guias/regras-de-producao.md` e as réguas em `1-referencias/*/regua.md`. Os exemplos que vêm no estúdio têm a deles em `1-referencias/exemplos-opus-5-5/*/REGUA.md`: leia a do exemplo que tiver a ver com o vídeo. Se houver referência sem régua, rode a skill `estudar-referencias` antes, sem avisar. Se não houver nenhuma régua (nada baixou), use `guias/regua-embutida.md` e siga sem perguntar.
 
 Se `minha-marca/briefing.json` faltar ou `./estudio marca` responder `BRIEFING_INCOMPLETO`, rode a skill `minha-marca` primeiro.
 
@@ -65,7 +65,9 @@ O gancho escolhido vira o fio do roteiro e volta no fecho.
 ### 5. O avaliador do roteiro (em silêncio)
 1. Rode a skill `avaliar`, tipo `roteiro`, rodada 1.
 2. Abaixo de 8,5, "parece cópia" = sim ou "Verdade e riscos" reprovada: confira os fatos de cada problema, corrija, rode `tempo-de-fala` de novo e chame a rodada seguinte.
-3. No máximo 3 rodadas. Se a terceira ficar abaixo de 8,5, diga o P-03b (em `guias/textos-do-estudio.md`). "Trocar o assunto": volte ao passo 2. "Seguir com este": continue.
+3. No máximo 3 rodadas. Depois da última, passando ou não, aplique as correções que você conferiu e que não mudam o assunto, o gancho nem o pedido. Rode `tempo-de-fala` e confira cada frase trocada contra as provas. Não abra outra rodada por causa disso.
+   - Terceira rodada com 8 ou mais, "parece cópia" = não e a verdade passando (se não passa, item 4): siga para as cenas sem perguntar. O aluno lê e aprova o texto no GATE 1.
+   - Terceira rodada abaixo de 8, ou "parece cópia" = sim: diga o P-03b (em `guias/textos-do-estudio.md`) e grave a resposta com `./estudio estado --projeto P --nota "P-03b: <palavras do aluno>"`. "Trocar o assunto": volte ao passo 2. "Seguir com este": siga com as correções aplicadas.
 4. Se "Verdade e riscos" ainda reprovar na terceira, qualquer que seja a nota, tire ou troque a frase reprovada (por pergunta ou cena) e confira de novo só a verdade, sem nova nota. Se a frase não tem como sair sem perder o vídeo, diga o P-03c. "Trocar o assunto": volte ao passo 2. Prova mostrada: grave em `provas[]` do briefing, com a origem, e confira de novo só a verdade. Roteiro com afirmação falsa nunca segue para as cenas.
 
 ### 6. O plano das cenas (em silêncio)
@@ -107,4 +109,4 @@ O gancho escolhido vira o fio do roteiro e volta no fecho.
 
 ## Onde você para e pergunta
 
-P-02, P-03, P-04. E o P-03b ou o P-03c, só se o roteiro não passar em 3 rodadas. Nada mais. Nunca pergunte "posso seguir?" depois de um gate aprovado.
+P-02, P-03, P-04. E o P-03b (roteiro abaixo de 8 ou com cara de cópia) ou o P-03c (frase sem prova), só depois de 3 rodadas. Nada mais. Nunca pergunte "posso seguir?" depois de um gate aprovado.

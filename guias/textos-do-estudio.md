@@ -81,16 +81,16 @@ A linha "Para ser verdade" substitui a antiga pergunta separada de confirmação
 >
 > Qual você prefere?
 
-Depois, em silêncio: roteiro, naturalidade, `tempo-de-fala`, avaliador até 8,5 com a verdade passando (até 3 rodadas), tabela de cenas, `amostras --tipo estilo`.
+Depois, em silêncio: roteiro, naturalidade, `tempo-de-fala`, avaliador até 8,5 com a verdade passando (até 3 rodadas; com 8 ou mais na terceira, corrige e segue), tabela de cenas, `amostras --tipo estilo`.
 
-**P-03b**, roteiro abaixo de 8,5 depois de 3 rodadas (adaptação do F-07):
+**P-03b**, roteiro abaixo de 8 ou "parece cópia" depois de 3 rodadas (adaptação do F-07). Com 8 ou mais, sem parecer cópia, não aparece:
 > Conferi o roteiro com um avaliador 3 vezes. A nota ficou {{nota}} de 10. Os 2 maiores problemas:
 > 1. {{problema}}
 > 2. {{problema}}
 >
 > O que você prefere?
 > 1. Trocar o assunto ★
-> 2. Seguir com este
+> 2. Seguir com este, já corrigido
 
 **P-03c**, roteiro com uma frase que o avaliador não conseguiu provar depois de 3 rodadas. Não existe "seguir com este":
 > O avaliador achou uma frase que a gente não consegue provar: "{{frase}}". Sem ela, o vídeo perde força.
