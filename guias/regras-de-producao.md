@@ -3,7 +3,7 @@
 São 56 regras. Elas saíram de um Reel real que precisou de 9 versões para chegar a 8,7 de 10 no revisor independente. Cada regra aqui é um erro que já aconteceu e custou uma rodada. Seguindo todas, o vídeo chega perto dessa nota em 1 ou 2 rodadas.
 
 Como usar:
-- Leia tudo antes de escrever um roteiro ou montar um vídeo.
+- Leia as seções que a skill da etapa indica. Para montar um vídeo, leia tudo.
 - Os números são os mesmos do kit (`kit/scripts/lib/regras.mjs`). Se um número daqui e um do kit discordarem, vale o do kit, e isso é um defeito a relatar.
 - Onde diz "o kit confere", existe um comando que reprova sozinho. Onde não diz, quem confere é você e o revisor.
 - O molde do vídeo já traz o ritmo, o zoom, a faixa, a legenda e o som certos. Ele é o ponto de partida: melhore quando a cena pedir, com tela livre, gravação de tela e o repertório de `guias/tela-livre.md`. Quem segura o nível é o avaliador (regra 53), não a forma.
@@ -78,7 +78,7 @@ Monte a leva pela seção "A leva e a régua" de `guias/ganchos.md`, no máximo 
 Quando o resultado é visível (vídeo pronto, tela, antes e depois), prefira fórmulas que o mostram no quadro 0, como a 6, a 13, a 18 e a 28: o resultado aparece antes de qualquer explicação, e a curiosidade é "como?".
 O gancho escolhido vira o fio do roteiro e volta no fecho. Exemplo: "Escrevi três frases" vira "Frase um... Frase dois... Frase três..." e o pedido final repete "as três frases".
 Nunca reescreva um gancho só para passar numa medida (`tempo-de-fala`, avaliador). A medida confere o gancho; quem escolhe é o teste do dedo.
-Porquê: reescrever a mesma frase só troca palavra. Fórmulas diferentes dão escolha de verdade. Com 3 candidatos só, o primeiro gancho razoável vira o escolhido; com 6, o fraco cai antes de chegar ao aluno.
+Porquê: reescrever a mesma frase só troca palavra. Fórmulas diferentes dão escolha de verdade. Com 3 candidatos só, o primeiro gancho razoável vira o escolhido; numa leva grande, o fraco cai antes de chegar ao aluno.
 
 **17. Entrega concreta até o segundo 8.**
 Até 8 s, quem assiste já recebeu algo útil ou viu algo acontecer.
@@ -239,7 +239,7 @@ Porquê: o silêncio de 2 s é onde o corte entra limpo. O gancho é o trecho ma
 ## 9. Processo
 
 **53. Ninguém dá nota ao próprio trabalho.**
-Todo roteiro e todo vídeo passam pelo avaliador independente (skill `avaliar`) até 8,5 ou mais, em até 3 rodadas. No roteiro, a verdade é barreira: afirmação falsa reprova com qualquer nota. A nota de quem fez não conta; diferença de 0,1 é ruído. Mexer só em som e texto leva a uns 8; para passar de 8,5 é preciso mexer na imagem (gancho, trechos parados, zoom). Depois que o aluno aprova a prévia, a imagem fica congelada e só muda com novo OK. Postagem nova e com dúvida vai como Reel de teste, uma vez só; nunca repostar.
+Todo roteiro e todo vídeo passam pelo avaliador independente (skill `avaliar`) até 8,5 ou mais, em até 3 rodadas. No roteiro, a verdade é barreira: afirmação falsa reprova com qualquer nota. Roteiro com a verdade passando e nota de 8 ou mais depois das 3 rodadas (vale a melhor delas) segue corrigido, porque o aluno ainda lê e aprova o texto. A nota de quem fez não conta; diferença de 0,1 é ruído. No vídeo, mexer só em som e texto leva a uns 8; para passar de 8,5 é preciso mexer na imagem (gancho, trechos parados, zoom). Depois que o aluno aprova a prévia, a imagem fica congelada e só muda com novo OK. Postagem nova e com dúvida vai como Reel de teste, uma vez só; nunca repostar.
 Porquê: o mesmo roteiro levou 7,9 de quem o via sozinho e 5,5 lado a lado com outra ideia. Polir 8 vezes escondia um problema de conceito que só um olhar de fora viu.
 
 ## 10. Efeitos de cena

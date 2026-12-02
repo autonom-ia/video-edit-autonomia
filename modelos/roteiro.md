@@ -6,14 +6,14 @@ Regras deste arquivo (o kit lê a seção "Fala"):
 - Um bloco de fala por linha, com uma linha em branco entre os blocos.
 - O primeiro bloco é o gancho falado (até 8 palavras, até 3 segundos).
 - Cada bloco seguinte tem até uns 4 segundos (cerca de 11 palavras).
-- A ordem dos blocos segue guias/roteiro-que-vende.md: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Junte ou pule um bloco quando o vídeo pedir. Os rótulos entre chaves são só guia: não entram na fala.
+- A ordem dos blocos segue guias/roteiro-que-vende.md: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Junte ou pule um bloco quando o vídeo pedir, menos a cena e o mecanismo. Os rótulos entre chaves são só guia: não entram na fala.
 - Escreva do jeito que o aluno fala. Depois rode: ./estudio tempo-de-fala --arquivo projetos/P/roteiro.md
 -->
 
 - Projeto: {{P}}
 - Pauta: {{A, B ou C}} · Gancho: {{1, 2 ou 3}} · Fórmula: {{nome da fórmula em guias/ganchos.md}}
 - Por quê: {{o que quem assiste ganha, numa frase}}
-- Premissa e prova: {{premissa}} · {{prova com origem, ou confirmação do aluno}}
+- Premissa e prova: {{premissa}} · {{prova com origem, ou "confirmada pelo aluno:" com as palavras dele}}
 - Duração alvo: {{medio: 30 a 45 s | curto: até 30 s}}
 - Código: {{AAAA-MM-DD-assunto-fórmula}} · Tipo: {{base ou teste}} · Variável: {{gancho, formato, pedido ou assunto}}
 - Hipótese: Se for bem, aprendemos que {{...}}
@@ -31,19 +31,19 @@ Escolhido: {{n}}
 
 > {{gancho: o gancho falado escolhido}}
 
-> {{chamada: "Se você é [público] e ainda [dor], fica até o fim."}}
+> {{chamada: "Se você é [público] e ainda [dor], fica até o fim." Pule se o gancho já diz para quem é}}
 
-> {{cena: "Imagina a [nome comum]..." numa situação que o público vive}}
+> {{cena: um momento que o público vive, com "você" dentro; ou "Imagina a [nome comum]..."}}
 
 > {{virada: uma frase que muda o jeito de ver o problema}}
 
 > {{mecanismo: um passo por bloco, com a tela provando}}
 
-> {{mecanismo: o passo seguinte}}
+> {{mecanismo: o passo seguinte (até 3 no total, sem conta de cabeça)}}
 
 > {{ganho: o resultado numa frase que dá para repetir}}
 
-> {{pedido e fecho: o pedido único, voltando ao gancho; pode anunciar o próximo vídeo}}
+> {{pedido e fecho: o que a pessoa recebe, dito de um jeito que dê para ver, e o pedido único, voltando ao gancho; pode anunciar o próximo vídeo}}
 
 ## Texto na tela
 

@@ -1,22 +1,27 @@
 # Régua do revisor
 
-Este arquivo tem duas partes:
-1. a régua: critérios, pesos, nota mínima e perguntas fixas;
-2. os 3 modelos de brief, que a skill `avaliar` copia para o avaliador.
+Este arquivo tem três partes:
+1. o que só quem chama o avaliador lê: nota mínima, ruído e teto;
+2. a régua: princípios, critérios, pesos e perguntas fixas;
+3. os 3 modelos de brief, que a skill `avaliar` copia para o avaliador.
 
-O avaliador recebe uma cópia deste arquivo no pacote (`regua.md`). Ele lê a régua e o brief do tipo dele.
+O avaliador recebe no pacote (`regua.md`) só a segunda parte, e só do tipo dele. O `pacote-revisor` corta o resto pelos títulos das seções: não mude os títulos.
 
-## Princípios
+## Para quem chama o avaliador
 
 - **Quem fez não dá nota.** O avaliador é um processo novo, sem o histórico da conversa.
 - **O brief não direciona.** Não diga a nota esperada, não diga qual versão é a nova, não peça para "justificar por que não mais", não sugira o problema.
-- **Nota mínima para passar: 8,5.** Abaixo disso, a peça volta para correção.
-- **No roteiro, a verdade é barreira.** Uma afirmação falsa ou um risco para o aluno reprova, qualquer que seja a nota. Ela não entra na conta, para não puxar o texto para o tom de auditor: com a verdade garantida, o que mais pesa é vender.
+- **Nota mínima para passar: 8,5.** Abaixo disso, a peça volta para correção, em até 3 rodadas.
 - **Diferença de até 0,1 entre duas notas é ruído.** Não comemore nem lamente 0,1.
-- **"Parece cópia?" = sim reprova**, qualquer que seja a nota.
-- **Teto por tipo de mudança.** Mexer só em som e texto costuma parar em 8. Para passar de 8,5 é preciso mexer na imagem: o gancho, os trechos parados, o zoom.
-- **Lado a lado, às cegas.** Quando houver duas versões ou duas ideias, o avaliador vê as duas como A e B, em ordem sorteada, sem saber qual é a nova. Uma peça vista sozinha costuma levar nota mais alta do que merece.
+- **No vídeo, teto por tipo de mudança.** Mexer só em som e texto costuma parar em 8. Para passar de 8,5 é preciso mexer na imagem: o gancho, os trechos parados, o zoom. Isso não vale para o roteiro, que é só texto.
+- **Peça sozinha costuma levar nota mais alta do que merece.** Na dúvida entre duas ideias, mande as duas lado a lado.
 - **A referência nunca entra no pacote.** O avaliador mede contra as regras e a direção de arte, não contra o vídeo de outra pessoa.
+
+## Princípios
+
+- **No roteiro, a verdade é barreira.** Uma afirmação falsa ou um risco para o aluno reprova, qualquer que seja a nota. Ela não entra na conta, para não puxar o texto para o tom de auditor: com a verdade garantida, o que mais pesa é vender.
+- **"Parece cópia?" = sim reprova**, qualquer que seja a nota.
+- **Lado a lado, às cegas.** Quando houver duas versões ou duas ideias, o avaliador vê as duas como A e B, em ordem sorteada, sem saber qual é a nova.
 
 ## Nota ponderada
 
@@ -25,7 +30,7 @@ Cada critério leva uma nota de 0 a 10. A nota final é a soma de (nota × peso)
 ### Régua de roteiro (tipo `roteiro`)
 
 **Barreira: Verdade e riscos** (passa ou reprova, sem nota). Reprova se qualquer item falhar:
-- toda afirmação tem prova no briefing, e nada vai além do que a prova mostra;
+- toda afirmação tem prova no briefing ou é a premissa que o aluno confirmou (linha "Premissa e prova" do roteiro), e nada vai além do que a prova ou a confirmação diz;
 - número só de `provas[]`, redondo, com origem;
 - nada de `cuidados_do_nicho` inventado;
 - a fala não afirma o que não aconteceu: a cena com nome ("imagina a Ana") é hipotética e nunca diz que é cliente;
@@ -33,7 +38,7 @@ Cada critério leva uma nota de 0 a 10. A nota final é a soma de (nota × peso)
 
 | Critério | Peso | O que olhar |
 |---|---|---|
-| Vende | 3 | Cada frase faz quem assiste querer o que vem depois (roteiro-que-vende.md, "O teste de cada frase"; no estúdio fica em `guias/`). Fala do desejo do público, não da lista de funções. Tem cena concreta, virada e ganho numa frase. O pedido dá vontade de fazer. Frase de cautela em destaque, frase que explica o que a tela já mostra ou trecho de manual derrubam a nota. |
+| Vende | 3 | Cada frase faz quem assiste querer o que vem depois (roteiro-que-vende.md, "O teste de cada frase"; no estúdio fica em `guias/`). Fala do desejo do público, não da lista de funções. Tem cena concreta, virada e ganho numa frase. O pedido dá vontade de fazer. A oferta fica clara: dá para ver o que a pessoa recebe. Frase de cautela em destaque, frase que explica o que a tela já mostra, fila de frases de efeito repetindo a mesma ideia ou trecho de manual derrubam a nota. |
 | Gancho | 2,5 | Abre pelo problema de quem assiste ou pelo resultado na tela. Passa no teste do dedo: quem não conhece quem fala para de rolar só com a frase. Começar por "eu" ou "meu" sem dizer o ganho de quem assiste derruba a nota. Fala de até 3 s. Gancho escrito diferente do falado. Nada de biografia ou apresentação. |
 | Valor para quem assiste | 2 | Dá para dizer numa frase o que a pessoa leva. Passa no teste dos 30 segundos (ela não faria isso sozinha). Entrega concreta até o segundo 8, na fala ou na tela. |
 | Leigo e marca | 1,5 | Um leigo do público entende de primeira. Respeita `palavras_proibidas`, `termos_obrigatorios`, `marcas_proibidas` e o `tom`. |
@@ -68,8 +73,8 @@ Todo avaliador de roteiro e de vídeo responde, sempre, com uma frase cada:
 ## O que o avaliador devolve
 
 ```
-NOTA PONDERADA: 8,6
-NOTAS: Vende 9 · Gancho 9 · Valor 8 · Leigo e marca 8 · Clareza 8
+NOTA PONDERADA: {{nota com uma casa}}
+NOTAS: {{critério nota · critério nota · ...}}
 VERDADE E RISCOS: passa  (no roteiro; se reprovar: "reprova", com a frase e o motivo)
 PROBLEMAS (do mais grave ao menos grave):
 1. [segundo 4,2] O que está errado. Correção: o que fazer.
@@ -96,7 +101,7 @@ Faça dois papéis ao mesmo tempo:
 2. um editor experiente de Reels, exigente com gancho, venda, verdade e clareza.
 
 A pasta {{caminho do pacote}} tem:
-- roteiro (o que vai ser falado e o que vai aparecer escrito);
+- roteiro.md (o que vai ser falado e o que vai aparecer escrito);
 - briefing-resumo.json (público, cuidados, palavras e marcas proibidas, provas);
 - regras.md (as regras de produção);
 - regua.md (os critérios e pesos);
@@ -104,7 +109,7 @@ A pasta {{caminho do pacote}} tem:
 
 Se a pasta tiver uma versão A e uma versão B, avalie as duas, lado a lado, com a mesma régua.
 
-Leia tudo. Leia cada frase como a pessoa do público e pergunte se ela faz querer o que vem depois. Dê uma nota de 0 a 10 para cada critério da "Régua de roteiro" de regua.md e calcule a nota ponderada. Confira cada afirmação do roteiro contra as provas do briefing e diga se a barreira "Verdade e riscos" passa ou reprova, apontando qualquer afirmação que vá além delas. Liste os problemas do mais grave ao menos grave, cada um com o trecho e a correção. Responda às 3 perguntas fixas.
+Leia tudo. Leia cada frase como a pessoa do público e pergunte se ela faz querer o que vem depois. Dê uma nota de 0 a 10 para cada critério da "Régua de roteiro" de regua.md e calcule a nota ponderada. Confira cada afirmação do roteiro contra as provas do briefing e a premissa que o aluno confirmou (linha "Premissa e prova" do roteiro) e diga se a barreira "Verdade e riscos" passa ou reprova, apontando qualquer afirmação que vá além delas. Liste os problemas do mais grave ao menos grave, cada um com o trecho e a correção. Responda às 3 perguntas fixas.
 
 Use o formato de "O que o avaliador devolve" em regua.md. Escreva em português.
 ```
@@ -138,7 +143,7 @@ Use o formato de "O que o avaliador devolve" em regua.md. Escreva em português.
 Você é um checador cético. Seu único trabalho é tentar derrubar premissas. Você não dá nota de qualidade e não sugere pautas novas.
 
 A pasta {{caminho do pacote}} tem:
-- as pautas, cada uma com a premissa (o que precisa ser verdade sobre o público para o vídeo funcionar);
+- pautas.md (as pautas, cada uma com a premissa (o que precisa ser verdade sobre o público para o vídeo funcionar));
 - briefing-resumo.json (quem é o público, o que o incomoda, as provas que o dono do perfil tem).
 
 Para cada premissa:

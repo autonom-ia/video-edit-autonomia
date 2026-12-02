@@ -24,11 +24,11 @@ Comandos: no Mac e no Windows com Git Bash, `./estudio <comando>`. No PowerShell
 ## Passo a passo
 
 ### 1. Montar o pacote
-Rode `./estudio pacote-revisor --projeto P --tipo <tipo> --rodada N`. Ele cria `projetos/P/revisor/<tipo>-rodada-N/` com o roteiro, a legenda (se houver), o resumo do briefing, a direção de arte, as regras e a régua. No tipo `roteiro`, também o guia `roteiro-que-vende.md`. No tipo `video`, também as folhas de quadros, a transcrição e a folha de som. Ele nunca põe vídeo de referência.
+Rode `./estudio pacote-revisor --projeto P --tipo <tipo> --rodada N`. Ele cria `projetos/P/revisor/<tipo>-rodada-N/` com o roteiro, a legenda (se houver), o resumo do briefing, a direção de arte, as regras e a régua. No tipo `roteiro`, também o guia `roteiro-que-vende.md`. No tipo `video`, também as folhas de quadros, a transcrição e a folha de som. Ele nunca põe vídeo de referência, a nota mínima, as suas notas dos ganchos, os ganchos preteridos nem a hipótese: não acrescente nada disso.
 
 `N` é o número de pastas `projetos/P/revisor/<tipo>-rodada-*` que já existem, mais 1. Depois de montar, registre com `./estudio estado --projeto P --nota "avaliacao <tipo> rodada N"`.
 
-No tipo `premissa`, depois de montar o pacote, escreva nele o arquivo `pautas.md` com cada pauta e a premissa dela, sem o seu veredito e sem dizer qual você prefere (o pacote ainda não traz as pautas).
+No tipo `premissa`, depois de montar o pacote, escreva nele o arquivo `pautas.md` com cada pauta e a premissa dela, sem o seu veredito e sem dizer qual você prefere (o pacote não traz as pautas).
 
 Comparação A e B (duas versões ou duas ideias): ponha as duas no pacote como `A` e `B`, em ordem sorteada, sem dizer qual é a nova.
 
@@ -67,10 +67,10 @@ Uma linha: passou ou não, a nota, e os 2 maiores problemas.
 - Passa com **8,5 ou mais** e "parece cópia?" = não. No roteiro, também "Verdade e riscos" = passa.
 - "Parece cópia?" = sim reprova, com qualquer nota.
 - Diferença de até 0,1 entre rodadas é ruído.
-- Mexer só em som e texto costuma parar em 8. Para passar de 8,5, a correção precisa mexer na imagem: gancho, trechos parados, zoom.
+- No vídeo, mexer só em som e texto costuma parar em 8. Para passar de 8,5, a correção precisa mexer na imagem: gancho, trechos parados, zoom.
 - O derrubador não dá nota. Ele só tenta derrubar a premissa com dado.
 - Cada rodada usa um avaliador **novo**. Nunca reaproveite o da rodada anterior.
-- No máximo 3 rodadas por tipo. Quem decide o que fazer depois é a skill que chamou.
+- No máximo 3 rodadas por tipo. No roteiro, 8 ou mais na melhor das 3 segue corrigido (`criar-roteiro`, passo 5). Quem decide o que fazer depois é a skill que chamou.
 
 ## Quando o aluno pede uma nota
 

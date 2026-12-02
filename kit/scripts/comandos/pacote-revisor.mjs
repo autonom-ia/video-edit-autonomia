@@ -7,6 +7,7 @@ import { escolha, inteiro } from '../lib/args.mjs';
 import { lerJson, escreverJson, escreverTexto } from '../lib/json.mjs';
 import { aviso } from '../lib/saida.mjs';
 import { folhaDeQuadros } from '../lib/chrome.mjs';
+import { reguaDoPacote, regrasDoPacote, roteiroDoPacote } from '../lib/pacote.mjs';
 
 function copiarSeExiste(origem, destino, avisos, nome) {
   if (fs.existsSync(origem)) {
@@ -15,6 +16,15 @@ function copiarSeExiste(origem, destino, avisos, nome) {
   }
   if (avisos) avisos.push(aviso('PACOTE_INCOMPLETO', { falta: nome }));
   return false;
+}
+
+// Copia um texto passando por um filtro (o que o avaliador não pode ver fica de fora).
+function copiarFiltrado(origem, destino, filtro, avisos, nome) {
+  if (!fs.existsSync(origem)) {
+    avisos.push(aviso('PACOTE_INCOMPLETO', { falta: nome }));
+    return;
+  }
+  escreverTexto(destino, filtro(fs.readFileSync(origem, 'utf8').split('\r\n').join('\n')));
 }
 
 function resumoDoBriefing(b) {
@@ -35,14 +45,14 @@ function resumoDoBriefing(b) {
   };
 }
 
-// Guias que entram no pacote, por tipo: [arquivo em guias/, nome no pacote].
+// Guias que entram no pacote, por tipo: [arquivo em guias/, nome no pacote, filtro].
 // O roteiro leva o guia de venda porque a régua de roteiro mede "Vende" por ele.
 export function guiasDoPacote(tipo) {
   const guias = [
-    ['regras-de-producao.md', 'regras.md'],
-    ['regua-do-revisor.md', 'regua.md'],
+    ['regras-de-producao.md', 'regras.md', regrasDoPacote],
+    ['regua-do-revisor.md', 'regua.md', (texto) => reguaDoPacote(texto, tipo)],
   ];
-  if (tipo === 'roteiro') guias.push(['roteiro-que-vende.md', 'roteiro-que-vende.md']);
+  if (tipo === 'roteiro') guias.push(['roteiro-que-vende.md', 'roteiro-que-vende.md', (texto) => texto]);
   return guias;
 }
 
@@ -55,11 +65,11 @@ export default async function pacoteRevisor({ opcoes }) {
   fs.mkdirSync(pasta, { recursive: true });
   const avisos = [];
   escreverJson(path.join(pasta, 'briefing-resumo.json'), resumoDoBriefing(lerBriefing(false)));
-  for (const [guia, nome] of guiasDoPacote(tipo)) {
-    copiarSeExiste(path.join(PASTAS.guias, guia), path.join(pasta, nome), avisos, `guias/${guia}`);
+  for (const [guia, nome, filtro] of guiasDoPacote(tipo)) {
+    copiarFiltrado(path.join(PASTAS.guias, guia), path.join(pasta, nome), filtro, avisos, `guias/${guia}`);
   }
-  if (tipo === 'premissa') copiarSeExiste(projeto.arq('pauta.md'), path.join(pasta, 'pauta.md'), avisos, 'pauta.md');
-  if (tipo !== 'premissa') copiarSeExiste(projeto.arq('roteiro.md'), path.join(pasta, 'roteiro.md'), avisos, 'roteiro.md');
+  // Na premissa, quem chama escreve pautas.md na pasta: a pauta escolhida ainda não existe.
+  if (tipo !== 'premissa') copiarFiltrado(projeto.arq('roteiro.md'), path.join(pasta, 'roteiro.md'), roteiroDoPacote, avisos, 'roteiro.md');
   copiarSeExiste(projeto.arq('postagem.txt'), path.join(pasta, 'legenda.txt'), null, 'postagem.txt');
   const cenas = lerJson(projeto.arq('cenas.json'), null);
   if (cenas) {

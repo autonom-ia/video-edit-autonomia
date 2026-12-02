@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT } from './caminhos.mjs';
-import { sanear } from './executar.mjs';
+import { sanear, nomesDoEstudio } from './executar.mjs';
 
 export class KitErro extends Error {
   constructor(codigo, dados = {}, sair = 1) {
@@ -44,12 +44,12 @@ export function textoDoCodigo(codigo) {
   return m ? m.texto : '';
 }
 
-function limpar(valor) {
-  if (typeof valor === 'string') return sanear(valor);
-  if (Array.isArray(valor)) return valor.map(limpar);
+function limpar(valor, conhecidos) {
+  if (typeof valor === 'string') return sanear(valor, conhecidos);
+  if (Array.isArray(valor)) return valor.map((v) => limpar(v, conhecidos));
   if (valor && typeof valor === 'object') {
     const novo = {};
-    for (const [k, v] of Object.entries(valor)) novo[k] = limpar(v);
+    for (const [k, v] of Object.entries(valor)) novo[k] = limpar(v, conhecidos);
     return novo;
   }
   return valor;
@@ -65,7 +65,7 @@ export function imprimirResultado(comando, resultado) {
   };
   if (resultado.codigo) objeto.codigo = resultado.codigo;
   if (resultado.dados !== undefined) objeto.dados = resultado.dados;
-  process.stdout.write(`${JSON.stringify(limpar(objeto))}\n`);
+  process.stdout.write(`${JSON.stringify(limpar(objeto, nomesDoEstudio()))}\n`);
 }
 
 export function resultadoDeErro(erro) {
@@ -81,7 +81,7 @@ export function resultadoDeErro(erro) {
   return {
     ok: false,
     codigo: 'DESCONHECIDO',
-    dados: { detalhe: sanear(String((erro && erro.stack) || erro)).split('\n').slice(0, 6).join('\n') },
+    dados: { detalhe: sanear(String((erro && erro.stack) || erro), nomesDoEstudio()).split('\n').slice(0, 6).join('\n') },
     resumo: textoDoCodigo('DESCONHECIDO'),
     sair: 1,
   };
