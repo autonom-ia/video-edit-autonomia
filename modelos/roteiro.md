@@ -6,6 +6,7 @@ Regras deste arquivo (o kit lê a seção "Fala"):
 - Um bloco de fala por linha, com uma linha em branco entre os blocos.
 - O primeiro bloco é o gancho falado (até 8 palavras, até 3 segundos).
 - Cada bloco seguinte tem até uns 4 segundos (cerca de 11 palavras).
+- A ordem dos blocos segue guias/roteiro-que-vende.md: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Junte ou pule um bloco quando o vídeo pedir. Os rótulos entre chaves são só guia: não entram na fala.
 - Escreva do jeito que o aluno fala. Depois rode: ./estudio tempo-de-fala --arquivo projetos/P/roteiro.md
 -->
 
@@ -28,15 +29,21 @@ Escolhido: {{n}}
 
 ## Fala
 
-> {{gancho falado escolhido}}
+> {{gancho: o gancho falado escolhido}}
 
-> {{bloco 2: a dor ou o porquê, em uma frase}}
+> {{chamada: "Se você é [público] e ainda [dor], fica até o fim."}}
 
-> {{bloco 3: a entrega começa, até o segundo 8}}
+> {{cena: "Imagina a [nome comum]..." numa situação que o público vive}}
 
-> {{bloco 4}}
+> {{virada: uma frase que muda o jeito de ver o problema}}
 
-> {{bloco final: o pedido único, voltando ao gancho}}
+> {{mecanismo: um passo por bloco, com a tela provando}}
+
+> {{mecanismo: o passo seguinte}}
+
+> {{ganho: o resultado numa frase que dá para repetir}}
+
+> {{pedido e fecho: o pedido único, voltando ao gancho; pode anunciar o próximo vídeo}}
 
 ## Texto na tela
 

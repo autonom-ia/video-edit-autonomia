@@ -12,7 +12,8 @@
 
 - Nota ponderada: {{n,n}} {{(premissa não leva nota)}}
 - Notas por critério: {{critério nota · critério nota · ...}}
-- Passou (8,5 ou mais e não parece cópia): {{sim | não}}
+- Verdade e riscos (só no roteiro): {{passa | reprova: a frase e o motivo}}
+- Passou (8,5 ou mais, não parece cópia e, no roteiro, verdade passa): {{sim | não}}
 
 ## Problemas, do mais grave ao menos grave
 

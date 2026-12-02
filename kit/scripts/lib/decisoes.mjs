@@ -51,13 +51,15 @@ export function gateDoAluno(estado, nome, valor) {
 }
 
 // Grava a nota de uma rodada do avaliador. Devolve o estado novo ou { erro }.
-export function registrarAvaliacao(estado, { tipo, nota, pareceCopia, quando }) {
+// verdadeReprovada: no roteiro, a barreira "Verdade e riscos" reprovou (reprova com qualquer nota).
+export function registrarAvaliacao(estado, { tipo, nota, pareceCopia, verdadeReprovada = false, quando }) {
   const numero = Number(String(nota).replace(',', '.'));
   if (!Number.isFinite(numero) || numero < 0 || numero > 10) {
     return { erro: { codigo: 'ARGUMENTO_INVALIDO', dados: { argumento: '--nota-revisor', valor: String(nota), opcoes: ['0 a 10'] } } };
   }
   const rodada = (estado.rodadas || {})[tipo] || 0;
   const avaliacao = { tipo, rodada, nota: numero, parece_copia: pareceCopia === true, quando };
+  if (tipo === 'roteiro') avaliacao.verdade_reprovada = verdadeReprovada === true;
   return { estado: { ...estado, avaliacoes: [...(estado.avaliacoes || []), avaliacao] } };
 }
 
@@ -67,7 +69,7 @@ export function ultimaAvaliacao(estado, tipo) {
 }
 
 export function passou(avaliacao) {
-  return Boolean(avaliacao) && avaliacao.nota >= AVALIACAO.notaMinima && !avaliacao.parece_copia;
+  return Boolean(avaliacao) && avaliacao.nota >= AVALIACAO.notaMinima && !avaliacao.parece_copia && !avaliacao.verdade_reprovada;
 }
 
 // Pode entregar? Precisa da prévia do aluno, de uma avaliação do vídeo como ele está agora

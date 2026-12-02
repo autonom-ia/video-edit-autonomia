@@ -81,7 +81,7 @@ A linha "Para ser verdade" substitui a antiga pergunta separada de confirmação
 >
 > Qual você prefere?
 
-Depois, em silêncio: roteiro, naturalidade, `tempo-de-fala`, avaliador até 8,5 (até 3 rodadas), tabela de cenas, `amostras --tipo estilo`.
+Depois, em silêncio: roteiro, naturalidade, `tempo-de-fala`, avaliador até 8,5 com a verdade passando (até 3 rodadas), tabela de cenas, `amostras --tipo estilo`.
 
 **P-03b**, roteiro abaixo de 8,5 depois de 3 rodadas (adaptação do F-07):
 > Conferi o roteiro com um avaliador 3 vezes. A nota ficou {{nota}} de 10. Os 2 maiores problemas:
@@ -91,6 +91,13 @@ Depois, em silêncio: roteiro, naturalidade, `tempo-de-fala`, avaliador até 8,5
 > O que você prefere?
 > 1. Trocar o assunto ★
 > 2. Seguir com este
+
+**P-03c**, roteiro com uma frase que o avaliador não conseguiu provar depois de 3 rodadas. Não existe "seguir com este":
+> O avaliador achou uma frase que a gente não consegue provar: "{{frase}}". Sem ela, o vídeo perde força.
+>
+> O que você prefere?
+> 1. Trocar o assunto ★
+> 2. Me mostrar a prova (print, número ou depoimento seu)
 
 **P-04, GATE 1.** Antes, rode `./estudio pagina-de-aprovacao --projeto P`: ela abre uma página só, em letra grande, com o que você vai falar, o que aparece escrito e as 3 imagens. Nunca abra o `.md` do roteiro ou do plano.
 > Abri uma página com o seu vídeo no papel: o que você vai falar, o que aparece escrito na tela e 3 imagens de como vai ficar.
