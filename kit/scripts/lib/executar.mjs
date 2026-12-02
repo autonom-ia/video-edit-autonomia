@@ -23,14 +23,23 @@ function trechos(texto) {
   return lista;
 }
 
+// Pasta que não dá para ler fica sem nomes: a linha JSON do comando não pode depender disso, e o
+// pior que acontece é o nome voltar escondido.
+function listar(pasta) {
+  try {
+    return fs.readdirSync(pasta);
+  } catch {
+    return [];
+  }
+}
+
 // Nomes de pasta e de arquivo do estúdio (projeto, referência, vídeo) não são segredo, mesmo
 // longos: o assistente precisa deles para rodar o comando seguinte. "2026-12-02-" mais o título
 // do vídeo passa fácil de 32 caracteres.
 export function nomesDoEstudio(pastas = [PASTAS.projetos, PASTAS.referencias, PASTAS.brutos, PASTAS.prontos]) {
   const nomes = new Set();
   for (const pasta of pastas) {
-    if (!fs.existsSync(pasta)) continue;
-    for (const nome of fs.readdirSync(pasta)) {
+    for (const nome of listar(pasta)) {
       for (const t of trechos(nome)) if (t.candidato) nomes.add(t.texto);
     }
   }

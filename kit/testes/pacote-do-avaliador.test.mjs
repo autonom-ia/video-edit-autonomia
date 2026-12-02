@@ -81,6 +81,12 @@ test('o roteiro do pacote leva só o gancho escolhido, sem nota e sem hipótese'
   }
 });
 
+test('negrito e lista nos rótulos não furam o filtro', () => {
+  const texto = roteiroDoPacote(ROTEIRO.split('Nota:').join('**Nota:**').replace('Escolhido: 2', '- **Escolhido:** 2').replace('- Hipótese:', '- **Hipótese:**'));
+  for (const fora of ['11/12', '"Um"', '"Três"', 'Hipótese', 'Escolhido']) assert.ok(!texto.includes(fora), `sobrou ${fora}`);
+  assert.ok(texto.includes('"Dois"'));
+});
+
 test('sem "Escolhido" legível, os ganchos ficam e só a nota sai; sem a seção, o texto fica igual', () => {
   const texto = roteiroDoPacote(ROTEIRO.replace('Escolhido: 2', 'Escolhido: o segundo'));
   assert.ok(texto.includes('"Um"') && texto.includes('"Três"') && !texto.includes('Nota:'));
@@ -94,7 +100,7 @@ test('nome longo de projeto, referência ou vídeo volta inteiro; segredo contin
     const projeto = '2026-12-02-quanto-cobrar-pelo-bolo-de-festa';
     fs.mkdirSync(path.join(pasta, projeto));
     fs.writeFileSync(path.join(pasta, 'gravacao_do_celular_da_ultima_terca_feira.mp4'), '');
-    const nomes = nomesDoEstudio([pasta, path.join(pasta, 'nao-existe')]);
+    const nomes = nomesDoEstudio([pasta, path.join(pasta, 'nao-existe'), path.join(pasta, 'gravacao_do_celular_da_ultima_terca_feira.mp4')]);
     assert.equal(sanear(`projetos/${projeto}/estado.json`, nomes), `projetos/${projeto}/estado.json`);
     assert.equal(sanear('gravacao_do_celular_da_ultima_terca_feira.mp4', nomes), 'gravacao_do_celular_da_ultima_terca_feira.mp4');
     const segredo = 'b'.repeat(40);

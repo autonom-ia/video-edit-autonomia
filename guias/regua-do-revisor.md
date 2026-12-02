@@ -14,13 +14,14 @@ O avaliador recebe no pacote (`regua.md`) só a segunda parte, e só do tipo del
 - **Nota mínima para passar: 8,5.** Abaixo disso, a peça volta para correção, em até 3 rodadas.
 - **Diferença de até 0,1 entre duas notas é ruído.** Não comemore nem lamente 0,1.
 - **No vídeo, teto por tipo de mudança.** Mexer só em som e texto costuma parar em 8. Para passar de 8,5 é preciso mexer na imagem: o gancho, os trechos parados, o zoom. Isso não vale para o roteiro, que é só texto.
+- **Peça sozinha costuma levar nota mais alta do que merece.** Na dúvida entre duas ideias, mande as duas lado a lado.
 - **A referência nunca entra no pacote.** O avaliador mede contra as regras e a direção de arte, não contra o vídeo de outra pessoa.
 
 ## Princípios
 
 - **No roteiro, a verdade é barreira.** Uma afirmação falsa ou um risco para o aluno reprova, qualquer que seja a nota. Ela não entra na conta, para não puxar o texto para o tom de auditor: com a verdade garantida, o que mais pesa é vender.
 - **"Parece cópia?" = sim reprova**, qualquer que seja a nota.
-- **Lado a lado, às cegas.** Quando houver duas versões ou duas ideias, o avaliador vê as duas como A e B, em ordem sorteada, sem saber qual é a nova. Uma peça vista sozinha costuma levar nota mais alta do que merece.
+- **Lado a lado, às cegas.** Quando houver duas versões ou duas ideias, o avaliador vê as duas como A e B, em ordem sorteada, sem saber qual é a nova.
 
 ## Nota ponderada
 

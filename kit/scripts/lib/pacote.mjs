@@ -49,34 +49,41 @@ export function regrasDoPacote(texto) {
   return `${texto.slice(0, i)}${texto.slice(i + processo.length).trimStart()}`;
 }
 
-const SO_DO_ASSISTENTE = ['- Código:', '- Hipótese:', '- Leva:'];
+const SO_DO_ASSISTENTE = ['Código:', 'Hipótese:', 'Leva:'];
+
+// O começo da linha sem marca de lista e de negrito: "- **Nota:** 9" -> "Nota: 9".
+function semMarcas(texto) {
+  const limpo = texto.split('**').join('').trim();
+  return limpo.startsWith('- ') ? limpo.slice(2).trim() : limpo;
+}
 
 // "2. Falado: ..." -> 2; linha que não abre item -> null.
 function numeroDoItem(linha) {
-  const ponto = linha.indexOf('. ');
-  const numero = ponto > 0 ? Number(linha.slice(0, ponto)) : NaN;
+  const limpa = semMarcas(linha);
+  const ponto = limpa.indexOf('. ');
+  const numero = ponto > 0 ? Number(limpa.slice(0, ponto)) : NaN;
   return Number.isInteger(numero) ? numero : null;
 }
 
 // O roteiro sem a aposta do vídeo, sem a nota dos ganchos e sem os ganchos preteridos.
 export function roteiroDoPacote(texto) {
-  const linhas = texto.split('\n').filter((l) => !SO_DO_ASSISTENTE.some((p) => l.startsWith(p)));
+  const linhas = texto.split('\n').filter((l) => !SO_DO_ASSISTENTE.some((p) => semMarcas(l).startsWith(p)));
   const inicio = linhas.findIndex((l) => l.startsWith('## Ganchos'));
   if (inicio < 0) return linhas.join('\n');
   let fim = linhas.findIndex((l, i) => i > inicio && l.startsWith('## '));
   if (fim < 0) fim = linhas.length;
   const ganchos = linhas.slice(inicio + 1, fim);
-  const marca = ganchos.find((l) => l.startsWith('Escolhido:'));
-  const escolhido = marca ? parseInt(marca.slice('Escolhido:'.length).trim(), 10) : NaN;
+  const marca = ganchos.find((l) => semMarcas(l).startsWith('Escolhido:'));
+  const escolhido = marca ? parseInt(semMarcas(marca).slice('Escolhido:'.length).trim(), 10) : NaN;
   const achou = ganchos.some((l) => numeroDoItem(l) === escolhido);
   const limpos = [];
   let item = null;
   for (const l of ganchos) {
-    if (l.startsWith('Escolhido:')) continue;
+    if (l === marca) continue;
     const numero = numeroDoItem(l);
     if (numero !== null) item = numero;
     if (achou && item !== null && item !== escolhido) continue;
-    limpos.push(l.split(' · ').filter((p) => !p.trim().startsWith('Nota:')).join(' · '));
+    limpos.push(l.split(' · ').filter((p) => !semMarcas(p).startsWith('Nota:')).join(' · '));
   }
   return [...linhas.slice(0, inicio), '## Gancho', ...limpos, '', ...linhas.slice(fim)].join('\n');
 }
