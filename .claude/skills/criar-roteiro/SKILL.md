@@ -19,9 +19,10 @@ Só o que pauta, gancho e roteiro usam. O resto você lê na etapa que precisa d
 - `guias/ganchos.md` e `guias/naturalidade.md`.
 - `guias/regras-de-producao.md`, seções 1 a 3 (pauta, gancho, roteiro) e 9 (processo).
 - `guias/postagem.md`, seção "Banco de peças e a regra 70/30".
+- `guias/camadas.md`, só as seções "Camada 4: a tela" e "Cada tela" (os limites do texto na tela).
 - `guias/textos-do-estudio.md`, seção "Caminho A" (P-02 a P-05) e o F-00.
 
-No passo 6 (cenas), leia também `guias/camadas.md`, as seções 4 a 8 e 10 de `guias/regras-de-producao.md` e as réguas em `1-referencias/*/regua.md`. Os exemplos que vêm no estúdio têm a deles em `1-referencias/exemplos-opus-5-5/*/REGUA.md`: leia a do exemplo que tiver a ver com o vídeo. Se houver referência sem régua, rode a skill `estudar-referencias` antes, sem avisar. Se não houver nenhuma régua (nada baixou), use `guias/regua-embutida.md` e siga sem perguntar.
+No passo 6 (cenas), leia também o resto de `guias/camadas.md`, as seções 4 a 8 e 10 de `guias/regras-de-producao.md` e as réguas em `1-referencias/*/regua.md`. Os exemplos que vêm no estúdio têm a deles em `1-referencias/exemplos-opus-5-5/*/REGUA.md`: leia a do exemplo que tiver a ver com o vídeo. Se houver referência sem régua, rode a skill `estudar-referencias` antes, sem avisar. Se não houver nenhuma régua (nada baixou), use `guias/regua-embutida.md` e siga sem perguntar.
 
 Se `minha-marca/briefing.json` faltar ou `./estudio marca` responder `BRIEFING_INCOMPLETO`, rode a skill `minha-marca` primeiro.
 
@@ -50,7 +51,7 @@ Rode `./estudio novo-projeto --titulo "<assunto em poucas palavras>" --caminho A
 ### 4. O roteiro (em silêncio)
 O gancho escolhido vira o fio do roteiro e volta no fecho.
 
-1. Escreva `projetos/P/roteiro.md` pelo molde `modelos/roteiro.md`, na estrutura de `guias/roteiro-que-vende.md`: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Escreva pelo desejo do público (o que ele quer ganhar), nunca pela lista de funções. Junte ou pule um bloco quando o vídeo pedir. Só a seção "Fala" usa linhas começadas por `> `, um bloco por linha. Preencha o código, o tipo (base ou teste), a variável e a hipótese (`guias/ganchos.md`, "Código e hipótese"). Se a pauta veio de uma tradução de `minha-marca/mercado.md`, escreva o código na coluna "Usada em" dela.
+1. Escreva `projetos/P/roteiro.md` pelo molde `modelos/roteiro.md`, na estrutura de `guias/roteiro-que-vende.md`: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Escreva pelo desejo do público (o que ele quer ganhar), nunca pela lista de funções. Junte ou pule um bloco quando o vídeo pedir, menos a cena e o mecanismo. Só a seção "Fala" usa linhas começadas por `> `, um bloco por linha. Preencha o código, o tipo (base ou teste), a variável e a hipótese (`guias/ganchos.md`, "Código e hipótese"). Se a pauta veio de uma tradução de `minha-marca/mercado.md`, escreva o código na coluna "Usada em" dela.
 2. Faça o teste de cada frase ("isso me faz querer?") e corte o que não vende. Depois aplique `guias/naturalidade.md` em cada linha.
 3. Rode `./estudio tempo-de-fala --arquivo projetos/P/roteiro.md` e confira:
    - `gancho_s` até 3;
@@ -65,9 +66,9 @@ O gancho escolhido vira o fio do roteiro e volta no fecho.
 ### 5. O avaliador do roteiro (em silêncio)
 1. Rode a skill `avaliar`, tipo `roteiro`, rodada 1.
 2. Abaixo de 8,5, "parece cópia" = sim ou "Verdade e riscos" reprovada: confira os fatos de cada problema, corrija, rode `tempo-de-fala` de novo e chame a rodada seguinte.
-3. No máximo 3 rodadas. Depois da última, passando ou não, aplique as correções que você conferiu e que não mudam o assunto, o gancho nem o pedido. Rode `tempo-de-fala` e confira cada frase trocada contra as provas. Não abra outra rodada por causa disso.
-   - Terceira rodada com 8 ou mais, "parece cópia" = não e a verdade passando (se não passa, item 4): siga para as cenas sem perguntar. O aluno lê e aprova o texto no GATE 1.
-   - Terceira rodada abaixo de 8, ou "parece cópia" = sim: diga o P-03b (em `guias/textos-do-estudio.md`) e grave a resposta com `./estudio estado --projeto P --nota "P-03b: <palavras do aluno>"`. "Trocar o assunto": volte ao passo 2. "Seguir com este": siga com as correções aplicadas.
+3. No máximo 3 rodadas. Avaliadores novos às vezes pedem o contrário um do outro: vale o que serve ao briefing e ao guia, e não desfaça uma correção só porque o seguinte pediu o oposto. Fique com a melhor versão: se uma rodada anterior teve nota mais de 0,1 acima da última, volte à fala e ao texto na tela dela (estão em `projetos/P/revisor/roteiro-rodada-N/roteiro.md`), e a nota que vale é a dela. Depois da última, passando ou não, aplique as correções que você conferiu e que não mudam o assunto, o gancho nem o pedido. Rode `tempo-de-fala` e confira cada frase trocada contra as provas. Não abra outra rodada por causa disso.
+   - Nota que vale de 8 ou mais, "parece cópia" = não e a verdade passando (se não passa, item 4): siga para as cenas sem perguntar. O aluno lê e aprova o texto no GATE 1.
+   - Nota que vale abaixo de 8, ou "parece cópia" = sim: diga o P-03b (em `guias/textos-do-estudio.md`) e grave a resposta com `./estudio estado --projeto P --nota "P-03b: <palavras do aluno>"`. "Trocar o assunto": volte ao passo 2. "Seguir com este": siga com as correções aplicadas.
 4. Se "Verdade e riscos" ainda reprovar na terceira, qualquer que seja a nota, tire ou troque a frase reprovada (por pergunta ou cena) e confira de novo só a verdade, sem nova nota. Se a frase não tem como sair sem perder o vídeo, diga o P-03c. "Trocar o assunto": volte ao passo 2. Prova mostrada: grave em `provas[]` do briefing, com a origem, e confira de novo só a verdade. Roteiro com afirmação falsa nunca segue para as cenas.
 
 ### 6. O plano das cenas (em silêncio)
@@ -99,7 +100,7 @@ O gancho escolhido vira o fio do roteiro e volta no fecho.
 - Fala do gancho até 8 palavras. Escrito até 10. Frases diferentes.
 - Número só de `provas[]`, redondo, sem fonte na tela. Sem prova, sem número.
 - Nada de `cuidados_do_nicho` inventado. Nada de `palavras_proibidas`. `termos_obrigatorios` trocados.
-- A fala nunca afirma o que não aconteceu. Use pergunta ou cena ("imagina a Ana…"), nunca "meu cliente".
+- A fala nunca afirma o que não aconteceu. Use pergunta ou cena ("você deita e…", "imagina a Ana…"), nunca "meu cliente".
 - Um pedido só, de pouco esforço, com a palavra do briefing dita e escrita.
 - Tela realista sem faixa de simulação, nome comum, sem marca de terceiro.
 

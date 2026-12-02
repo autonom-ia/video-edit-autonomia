@@ -17,7 +17,7 @@ test('nenhum guia do pacote diz a nota mínima nem o teto', () => {
   for (const tipo of ['premissa', 'roteiro', 'video']) {
     for (const [guia, nome, filtro] of guiasDoPacote(tipo)) {
       const texto = filtro(ler(`guias/${guia}`));
-      for (const meta of ['8,5', '8.5', 'Nota mínima', 'costuma parar em 8', 'leva a uns 8']) {
+      for (const meta of ['8,5', '8.5', '8,7', 'Nota mínima', 'costuma parar em 8', 'leva a uns 8']) {
         assert.ok(!texto.includes(meta), `${nome} (${tipo}) tem "${meta}"`);
       }
     }

@@ -3,7 +3,7 @@
 São 56 regras. Elas saíram de um Reel real que precisou de 9 versões para chegar a 8,7 de 10 no revisor independente. Cada regra aqui é um erro que já aconteceu e custou uma rodada. Seguindo todas, o vídeo chega perto dessa nota em 1 ou 2 rodadas.
 
 Como usar:
-- Leia tudo antes de escrever um roteiro ou montar um vídeo.
+- Leia as seções que a skill da etapa indica. Para montar um vídeo, leia tudo.
 - Os números são os mesmos do kit (`kit/scripts/lib/regras.mjs`). Se um número daqui e um do kit discordarem, vale o do kit, e isso é um defeito a relatar.
 - Onde diz "o kit confere", existe um comando que reprova sozinho. Onde não diz, quem confere é você e o revisor.
 - O molde do vídeo já traz o ritmo, o zoom, a faixa, a legenda e o som certos. Ele é o ponto de partida: melhore quando a cena pedir, com tela livre, gravação de tela e o repertório de `guias/tela-livre.md`. Quem segura o nível é o avaliador (regra 53), não a forma.
@@ -78,7 +78,7 @@ Monte a leva pela seção "A leva e a régua" de `guias/ganchos.md`, no máximo 
 Quando o resultado é visível (vídeo pronto, tela, antes e depois), prefira fórmulas que o mostram no quadro 0, como a 6, a 13, a 18 e a 28: o resultado aparece antes de qualquer explicação, e a curiosidade é "como?".
 O gancho escolhido vira o fio do roteiro e volta no fecho. Exemplo: "Escrevi três frases" vira "Frase um... Frase dois... Frase três..." e o pedido final repete "as três frases".
 Nunca reescreva um gancho só para passar numa medida (`tempo-de-fala`, avaliador). A medida confere o gancho; quem escolhe é o teste do dedo.
-Porquê: reescrever a mesma frase só troca palavra. Fórmulas diferentes dão escolha de verdade. Com 3 candidatos só, o primeiro gancho razoável vira o escolhido; com 6, o fraco cai antes de chegar ao aluno.
+Porquê: reescrever a mesma frase só troca palavra. Fórmulas diferentes dão escolha de verdade. Com 3 candidatos só, o primeiro gancho razoável vira o escolhido; numa leva grande, o fraco cai antes de chegar ao aluno.
 
 **17. Entrega concreta até o segundo 8.**
 Até 8 s, quem assiste já recebeu algo útil ou viu algo acontecer.

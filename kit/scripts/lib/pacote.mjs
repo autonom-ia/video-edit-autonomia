@@ -42,8 +42,9 @@ export function reguaDoPacote(texto, tipo) {
   return `${partes.join('\n')}\n`;
 }
 
-// As regras sem a seção de processo, que fala da nota mínima e das rodadas.
-export function regrasDoPacote(texto) {
+// As regras sem a abertura e sem a seção de processo: as duas falam de nota e de rodadas.
+export function regrasDoPacote(guia) {
+  const texto = `# Regras de produção\n\n${guia.slice(guia.indexOf('## 1. '))}`;
   const processo = secao(texto, '## 9. Processo');
   const i = texto.indexOf(processo);
   return `${texto.slice(0, i)}${texto.slice(i + processo.length).trimStart()}`;
