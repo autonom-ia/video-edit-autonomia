@@ -81,9 +81,9 @@ A linha "Para ser verdade" substitui a antiga pergunta separada de confirmação
 >
 > Qual você prefere?
 
-Depois, em silêncio: roteiro, naturalidade, `tempo-de-fala`, avaliador até 8,5 com a verdade passando (até 3 rodadas; com 8 ou mais na terceira, corrige e segue), tabela de cenas, `amostras --tipo estilo`.
+Depois, em silêncio: roteiro, naturalidade, `tempo-de-fala`, avaliador até 8,5 com a verdade passando (até 3 rodadas; com 8 ou mais na melhor delas, corrige e segue), tabela de cenas, `amostras --tipo estilo`.
 
-**P-03b**, roteiro abaixo de 8 ou "parece cópia" depois de 3 rodadas (adaptação do F-07). Com 8 ou mais, sem parecer cópia, não aparece:
+**P-03b**, roteiro abaixo de 8 na melhor das 3 rodadas, ou "parece cópia" (adaptação do F-07). Com 8 ou mais, sem parecer cópia, não aparece:
 > Conferi o roteiro com um avaliador 3 vezes. A nota ficou {{nota}} de 10. Os 2 maiores problemas:
 > 1. {{problema}}
 > 2. {{problema}}

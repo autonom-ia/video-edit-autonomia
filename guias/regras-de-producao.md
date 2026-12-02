@@ -239,7 +239,7 @@ Porquê: o silêncio de 2 s é onde o corte entra limpo. O gancho é o trecho ma
 ## 9. Processo
 
 **53. Ninguém dá nota ao próprio trabalho.**
-Todo roteiro e todo vídeo passam pelo avaliador independente (skill `avaliar`) até 8,5 ou mais, em até 3 rodadas. No roteiro, a verdade é barreira: afirmação falsa reprova com qualquer nota. Roteiro com a verdade passando e nota de 8 ou mais na terceira rodada segue corrigido, porque o aluno ainda lê e aprova o texto. A nota de quem fez não conta; diferença de 0,1 é ruído. No vídeo, mexer só em som e texto leva a uns 8; para passar de 8,5 é preciso mexer na imagem (gancho, trechos parados, zoom). Depois que o aluno aprova a prévia, a imagem fica congelada e só muda com novo OK. Postagem nova e com dúvida vai como Reel de teste, uma vez só; nunca repostar.
+Todo roteiro e todo vídeo passam pelo avaliador independente (skill `avaliar`) até 8,5 ou mais, em até 3 rodadas. No roteiro, a verdade é barreira: afirmação falsa reprova com qualquer nota. Roteiro com a verdade passando e nota de 8 ou mais depois das 3 rodadas (vale a melhor delas) segue corrigido, porque o aluno ainda lê e aprova o texto. A nota de quem fez não conta; diferença de 0,1 é ruído. No vídeo, mexer só em som e texto leva a uns 8; para passar de 8,5 é preciso mexer na imagem (gancho, trechos parados, zoom). Depois que o aluno aprova a prévia, a imagem fica congelada e só muda com novo OK. Postagem nova e com dúvida vai como Reel de teste, uma vez só; nunca repostar.
 Porquê: o mesmo roteiro levou 7,9 de quem o via sozinho e 5,5 lado a lado com outra ideia. Polir 8 vezes escondia um problema de conceito que só um olhar de fora viu.
 
 ## 10. Efeitos de cena

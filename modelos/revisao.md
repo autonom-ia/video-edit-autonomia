@@ -13,7 +13,7 @@
 - Nota ponderada: {{n,n}} {{(premissa não leva nota)}}
 - Notas por critério: {{critério nota · critério nota · ...}}
 - Verdade e riscos (só no roteiro): {{passa | reprova: a frase e o motivo}}
-- Passou (8,5 ou mais, não parece cópia e, no roteiro, verdade passa): {{sim | não | não, mas segue corrigido (roteiro de 8 ou mais na terceira rodada)}}
+- Passou (8,5 ou mais, não parece cópia e, no roteiro, verdade passa): {{sim | não | não, mas segue corrigido (roteiro de 8 ou mais depois de 3 rodadas)}}
 
 ## Problemas, do mais grave ao menos grave
 

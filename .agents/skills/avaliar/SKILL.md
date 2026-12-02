@@ -70,7 +70,7 @@ Uma linha: passou ou não, a nota, e os 2 maiores problemas.
 - No vídeo, mexer só em som e texto costuma parar em 8. Para passar de 8,5, a correção precisa mexer na imagem: gancho, trechos parados, zoom.
 - O derrubador não dá nota. Ele só tenta derrubar a premissa com dado.
 - Cada rodada usa um avaliador **novo**. Nunca reaproveite o da rodada anterior.
-- No máximo 3 rodadas por tipo. No roteiro, 8 ou mais na terceira segue corrigido (`criar-roteiro`, passo 5). Quem decide o que fazer depois é a skill que chamou.
+- No máximo 3 rodadas por tipo. No roteiro, 8 ou mais na melhor das 3 segue corrigido (`criar-roteiro`, passo 5). Quem decide o que fazer depois é a skill que chamou.
 
 ## Quando o aluno pede uma nota
 
