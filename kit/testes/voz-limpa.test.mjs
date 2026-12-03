@@ -19,9 +19,12 @@ test('com voz limpa, o som vem da segunda entrada e sem o filtro antigo', () => 
   assert.ok(!g.includes('afftdn'));
 });
 
-test('sem voz limpa, fica tudo como antes (som do vídeo e afftdn)', () => {
+// Gravação com som num canal só: o som do vídeo (0:a) deixava a voz só do lado esquerdo. O som do
+// bruto (som.wav) é mono e sai igual nos dois lados.
+test('sem voz limpa, o som vem do som do bruto, com o filtro antigo, e nunca do vídeo', () => {
   const g = grafoDeCorte(TRECHOS);
-  assert.ok(g.includes('[0:a]atrim=start=0.5:end=2'));
+  assert.ok(g.includes('[1:a]atrim=start=0.5:end=2'));
+  assert.ok(!g.includes('[0:a]'));
   assert.ok(g.includes('afftdn=nf=-25'));
 });
 

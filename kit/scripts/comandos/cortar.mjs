@@ -16,16 +16,16 @@ import { somDoBruto, RELOGIO_DO_ARQUIVO } from '../lib/som-do-bruto.mjs';
 
 const r3 = (n) => arred(n, 3);
 
-// vozLimpa: o som vem da segunda entrada (voz limpa do bruto, mesmo tempo); sem ela, do próprio
-// vídeo, com o filtro de ruído antigo (afftdn).
+// O som vem sempre da segunda entrada, mono e no tempo do bruto: a voz limpa (vozLimpa) ou, sem ela,
+// o som do bruto com o filtro de ruído antigo (afftdn). Nunca do vídeo: gravação com som num canal só
+// sairia com a voz de um lado só.
 export function grafoDeCorte(trechos, { hdr = false, cortarX = null, vozLimpa = false } = {}) {
   const partes = [];
   const pares = [];
-  const som = vozLimpa ? '1:a' : '0:a';
   trechos.forEach((t, i) => {
     const dur = r3(t.fim - t.inicio);
     partes.push(`[0:v]trim=start=${r3(t.inicio)}:end=${r3(t.fim)},setpts=PTS-STARTPTS[v${i}]`);
-    partes.push(`[${som}]atrim=start=${r3(t.inicio)}:end=${r3(t.fim)},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${r3(Math.max(0, dur - 0.03))}:d=0.03[a${i}]`);
+    partes.push(`[1:a]atrim=start=${r3(t.inicio)}:end=${r3(t.fim)},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${r3(Math.max(0, dur - 0.03))}:d=0.03[a${i}]`);
     pares.push(`[v${i}][a${i}]`);
   });
   partes.push(`${pares.join('')}concat=n=${trechos.length}:v=1:a=1[vc][ac]`);
@@ -105,7 +105,8 @@ export default async function cortar({ opcoes }) {
   fs.mkdirSync(projeto.arq('corte'), { recursive: true });
   const cortarX = await corteDoDeitado(projeto, bruto, info, ajuste.trechos, avisos);
   progresso('Limpando o ruído de fundo da sua voz...');
-  const limpa = await vozLimpa(projeto.arq('corte'), await somDoBruto(projeto, bruto));
+  const somWav = await somDoBruto(projeto, bruto);
+  const limpa = await vozLimpa(projeto.arq('corte'), somWav);
   if (limpa.erro) avisos.push(aviso('VOZ_SEM_LIMPEZA', { detalhe: limpa.erro }));
   const grafo = grafoDeCorte(ajuste.trechos, { hdr: info.hdr, cortarX, vozLimpa: Boolean(limpa.arquivo) });
   const arqGrafo = projeto.arq('corte', 'grafo.txt');
@@ -114,7 +115,7 @@ export default async function cortar({ opcoes }) {
   progresso('Cortando as pausas e os erros...');
   await ffmpegOk(
     [
-      '-y', '-i', bruto, ...(limpa.arquivo ? ['-i', limpa.arquivo] : []), '-/filter_complex', arqGrafo,
+      '-y', '-i', bruto, '-i', limpa.arquivo || somWav, '-/filter_complex', arqGrafo,
       '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(MASTER.crfTake), '-pix_fmt', 'yuv420p',
       '-r', String(MASTER.fps), '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
       '-c:a', 'aac', '-b:a', MASTER.bitrateAudio, '-ar', String(MASTER.taxaAudio), '-ac', '2', '-movflags', '+faststart', projeto.arq('take.mp4'),
