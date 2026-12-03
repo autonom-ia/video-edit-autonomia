@@ -63,7 +63,7 @@ A 2,75 palavras por segundo, são no máximo 8 palavras. O kit mede com `tempo-d
 Porquê: a decisão de ficar acontece nos 2 primeiros segundos.
 
 **13. Dois ganchos ao mesmo tempo, com frases diferentes.**
-O falado e o escrito. O escrito (`titulo_gancho.texto`) tem até 10 palavras e é lido antes de ser ouvido. O público (`titulo_gancho.publico`) tem até 12 palavras ou fica vazio.
+O falado e o escrito. O escrito (`titulo_gancho.texto`) tem até 10 palavras e é lido antes de ser ouvido. O público (`titulo_gancho.publico`) tem até 12 palavras ou fica vazio. O escrito também é a capa no perfil, onde ninguém ouve a fala: ele se entende sozinho. Não comece por "ele", "ela" ou "isso" sem dizer quem ou o quê ("Seu cliente não está te esperando", em vez de "Ele não está te esperando").
 Porquê: a maioria começa assistindo sem som. O escrito segura quem não ouve.
 
 **14. O primeiro quadro já é o conteúdo.**
@@ -106,7 +106,7 @@ A última frase ecoa uma palavra ou a cena do começo.
 Porquê: quem assiste de novo emenda o fim no começo sem tropeço, e isso conta como retenção.
 
 **23. O vídeo e a legenda não prometem mais do que entregam.**
-Se a tela mostra uma lista, a fala não diz "todos". Se é uma demonstração, a legenda não diz "meus clientes".
+Se a tela mostra uma lista, a fala não diz "todos". Se é uma demonstração, a legenda não diz "meus clientes". Se o vídeo ensina um pedido para a IA, rode o pedido antes e mostre um resultado que ele dá de verdade.
 Porquê: o público confere. Promessa maior que a entrega vira comentário negativo.
 
 ## 4. Direção de arte
@@ -163,7 +163,7 @@ Entrada de 0,5 a 0,7 s, saindo de 94% do tamanho com leve desfoque, uns 4 quadro
 Porquê: o olho chega na tela junto com o ouvido.
 
 **36. Texto parado fica o tempo de ser lido.**
-0,3 s por palavra, mínimo 0,8 s.
+0,3 s por palavra, mínimo 0,8 s. Vale também para a prova: o preço ou o resultado fica legível esse tempo em pelo menos um momento. No roteiro, ponha poucas palavras em cima da prova. Na gravação pronta, mantenha a pausa que houver ali, no meio de um trecho: nas pontas o `cortar` apara o silêncio.
 Porquê: texto que some antes de ser lido irrita; texto que fica demais para o ritmo.
 
 **37. Transições conferidas quadro a quadro.**
@@ -185,7 +185,7 @@ Fonte de título, caixa alta, marca-texto na cor de destaque. O kit confere: mai
 Porquê: se tudo é destaque, nada é.
 
 **41. Nomes, números e termos conferidos palavra por palavra.**
-Antes de montar, compare a transcrição com o briefing e o roteiro, e corrija em `correcoes.json`.
+Antes de montar, compare a transcrição com o briefing e o roteiro, e corrija em `correcoes.json`. O mesmo dado é igual na fala e em todas as telas: quando entrar uma gravação de tela ou um documento, compare linha por linha com o que já está lá. Se não baterem, use um só. Preço que pode ser lido dos dois jeitos diz se é por mês ou total.
 Porquê: o transcritor erra nome próprio e número. Legenda errada passa descuido.
 
 ## 7. Som
