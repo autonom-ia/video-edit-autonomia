@@ -63,7 +63,7 @@ A 2,75 palavras por segundo, são no máximo 8 palavras. O kit mede com `tempo-d
 Porquê: a decisão de ficar acontece nos 2 primeiros segundos.
 
 **13. Dois ganchos ao mesmo tempo, com frases diferentes.**
-O falado e o escrito. O escrito (`titulo_gancho.texto`) tem até 10 palavras e é lido antes de ser ouvido. O público (`titulo_gancho.publico`) tem até 12 palavras ou fica vazio. O escrito também é a capa no perfil, onde ninguém ouve a fala: ele se entende sozinho e traz o sujeito escrito ("Seu cliente não está te esperando", em vez de "Ele não está te esperando").
+O falado e o escrito. O escrito (`titulo_gancho.texto`) tem até 10 palavras e é lido antes de ser ouvido. O público (`titulo_gancho.publico`) tem até 12 palavras ou fica vazio. O escrito também é a capa no perfil, onde ninguém ouve a fala: ele se entende sozinho. Não comece por "ele", "ela" ou "isso" sem dizer quem ou o quê ("Seu cliente não está te esperando", em vez de "Ele não está te esperando").
 Porquê: a maioria começa assistindo sem som. O escrito segura quem não ouve.
 
 **14. O primeiro quadro já é o conteúdo.**
@@ -163,7 +163,7 @@ Entrada de 0,5 a 0,7 s, saindo de 94% do tamanho com leve desfoque, uns 4 quadro
 Porquê: o olho chega na tela junto com o ouvido.
 
 **36. Texto parado fica o tempo de ser lido.**
-0,3 s por palavra, mínimo 0,8 s. Vale também para a prova: o preço ou o resultado fica legível esse tempo em pelo menos um momento. Se a fala passa depressa por ela, deixe uma pausa na fala ali.
+0,3 s por palavra, mínimo 0,8 s. Vale também para a prova: o preço ou o resultado fica legível esse tempo em pelo menos um momento. No roteiro, ponha poucas palavras em cima da prova. Na gravação pronta, mantenha a pausa que houver ali, no meio de um trecho: nas pontas o `cortar` apara o silêncio.
 Porquê: texto que some antes de ser lido irrita; texto que fica demais para o ritmo.
 
 **37. Transições conferidas quadro a quadro.**

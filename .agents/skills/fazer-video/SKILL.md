@@ -43,7 +43,7 @@ Rode `./estudio receber --projeto P`. Ele olha a pasta 2-videos-brutos e também
 1. `./estudio transcrever --projeto P --fonte bruto`.
 2. Leia `projetos/P/transcricao-bruta.json` e escreva `projetos/P/trechos.json`. Além das palavras, ela traz `fala`: onde há voz, medido pelo detector de fala (mais preciso que o tempo das palavras). Use `fala` para achar as pausas:
    - a melhor tomada de cada bloco (caminho A: compare com `roteiro.md`; prefira a mais firme e natural, não a mais longa);
-   - sem respiro maior que 0,4 s dentro do trecho, a não ser a pausa de propósito (suspense, ou tempo para ler a prova na tela);
+   - sem respiro maior que 0,4 s dentro do trecho, a não ser a pausa de propósito (suspense, ou tempo para ler a prova na tela). Ela fica no meio do trecho: nas pontas o `cortar` apara o silêncio;
    - sem muleta ("é...", "tipo", "né" soltos, palavra repetida por gaguejo), sem falso começo, sem silêncio no fim;
    - começo e fim de trecho no silêncio entre dois pedaços de `fala`, nunca cortando sílaba. A folga exata de silêncio nas pontas o `cortar` acerta sozinho;
    - caminho B: pode reordenar para o melhor gancho ficar no começo (marque `motivo`).
@@ -68,7 +68,7 @@ Rode `./estudio receber --projeto P`. Ele olha a pasta 2-videos-brutos e também
 ### 5. Caminho B: roteiro, plano e GATE 1
 Só quando o vídeo foi gravado sem roteiro nosso (`caminho` = `B`).
 1. Escreva `projetos/P/roteiro.md` a partir da fala, pelo molde.
-2. Confira a verdade: toda afirmação tem prova no briefing? Pedido para a IA ensinado na fala: rode o pedido (regra 23). Se houver afirmação sobre o público, rode a skill `avaliar`, tipo `premissa`. Se cair, F-03 para regravar o trecho, ou tire o trecho.
+2. Confira a verdade: toda afirmação tem prova no briefing? Pedido para a IA ensinado na fala: rode o pedido, sem usar nada do briefing (regra 23). Se ele não faz o que a fala diz, é afirmação falsa: F-03. Se houver afirmação sobre o público, rode a skill `avaliar`, tipo `premissa`. Se cair, F-03 para regravar o trecho, ou tire o trecho.
 3. Escreva `cenas.json` (com os tempos do take) e `cenas.md`, pelo guia de `guias/camadas.md`. Ao escrever o gancho escrito (`titulo_gancho`), antes do F-04, siga as regras 11 e 16: pelo menos 6 candidatos, o teste do dedo e, quando der, o resultado no quadro 0. Depois do F-04 aprovado, ele não muda.
 4. `./estudio telas --projeto P` até passar. `./estudio amostras --tipo estilo --projeto P`. Depois `./estudio pagina-de-aprovacao --projeto P` (abre a página do vídeo no papel). Nunca abra `roteiro.md` nem `cenas.md` para o aluno.
 5. F-04. Mudança pedida: aplique e mostre só o que mudou. "Trocar o estilo": `amostras` de novo.

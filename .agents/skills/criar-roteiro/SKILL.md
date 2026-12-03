@@ -52,7 +52,7 @@ Rode `./estudio novo-projeto --titulo "<assunto em poucas palavras>" --caminho A
 O gancho escolhido vira o fio do roteiro e volta no fecho.
 
 1. Escreva `projetos/P/roteiro.md` pelo molde `modelos/roteiro.md`, na estrutura de `guias/roteiro-que-vende.md`: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Escreva pelo desejo do público (o que ele quer ganhar), nunca pela lista de funções. Junte ou pule um bloco quando o vídeo pedir, menos a cena e o mecanismo. Só a seção "Fala" usa linhas começadas por `> `, um bloco por linha. Preencha o código, o tipo (base ou teste), a variável e a hipótese (`guias/ganchos.md`, "Código e hipótese"). Se a pauta veio de uma tradução de `minha-marca/mercado.md`, escreva o código na coluna "Usada em" dela.
-   Se o vídeo ensina um pedido para a IA, rode o pedido você mesmo agora, com um exemplo inventado. Se o resultado não for bom, melhore o pedido antes de escrever a fala (regra 23).
+   Se o vídeo ensina um pedido para a IA, rode o pedido você mesmo agora, com um exemplo inventado. Responda só com o texto do pedido e o exemplo, sem usar nada do briefing: quem assiste não tem isso. Se o resultado não for bom, melhore o pedido antes de escrever a fala (regra 23).
 2. Faça o teste de cada frase ("isso me faz querer?") e corte o que não vende. Depois aplique `guias/naturalidade.md` em cada linha.
 3. Rode `./estudio tempo-de-fala --arquivo projetos/P/roteiro.md` e confira:
    - `gancho_s` até 3;
