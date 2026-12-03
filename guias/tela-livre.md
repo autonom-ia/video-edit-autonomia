@@ -113,6 +113,7 @@ Na tabela:
 - texto importante dentro da zona segura (y de 250 a 1500, 60 px da borda esquerda, 230 da direita);
 - letra legível no celular: título a partir de uns 60 px, texto a partir de uns 34 px;
 - contraste: texto claro sobre fundo escuro ou o contrário, nunca meio-termo;
+- de quem é a tela: quando ela passa de uma pessoa para outra (do seu celular para o do cliente), um rótulo curto diz isso ("No celular do cliente"). Quem assiste sem som não adivinha;
 - nada parado mais de 2 s;
 - legenda e rosto livres. A legenda fica por cima da tela: deixe espaço onde ela passa (na tela cheia, de y 1424 a 1500; veja `guias/regras-de-producao.md`, regra 39);
 - som em cada movimento: o estúdio põe um som na entrada da tela. Para cada batida dentro dela (clique, digitação, notificação), ponha um efeito em `sons` da cena.

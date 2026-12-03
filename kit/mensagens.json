@@ -313,7 +313,7 @@
   },
   "RESPIRO_LONGO": {
     "texto": "Ficou uma pausa longa dentro de um trecho.",
-    "acao": "Divida o trecho dados.trecho em dois, pulando a pausa de dados.duracao_s s que começa em dados.em_s (tempo do bruto), e rode ./estudio cortar de novo. Se a pausa for de propósito (suspense), deixe."
+    "acao": "Divida o trecho dados.trecho em dois, pulando a pausa de dados.duracao_s s que começa em dados.em_s (tempo do bruto), e rode ./estudio cortar de novo. Se a pausa for de propósito (suspense, ou tempo para ler a prova na tela), deixe."
   },
   "ROSTO_NAO_MEDIDO": {
     "texto": "Não consegui medir onde fica o seu rosto. O vídeo sai, mas confira a legenda e o zoom.",

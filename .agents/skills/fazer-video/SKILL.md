@@ -43,14 +43,14 @@ Rode `./estudio receber --projeto P`. Ele olha a pasta 2-videos-brutos e também
 1. `./estudio transcrever --projeto P --fonte bruto`.
 2. Leia `projetos/P/transcricao-bruta.json` e escreva `projetos/P/trechos.json`. Além das palavras, ela traz `fala`: onde há voz, medido pelo detector de fala (mais preciso que o tempo das palavras). Use `fala` para achar as pausas:
    - a melhor tomada de cada bloco (caminho A: compare com `roteiro.md`; prefira a mais firme e natural, não a mais longa);
-   - sem respiro maior que 0,4 s dentro do trecho;
+   - sem respiro maior que 0,4 s dentro do trecho, a não ser a pausa de propósito (suspense, ou tempo para ler a prova na tela);
    - sem muleta ("é...", "tipo", "né" soltos, palavra repetida por gaguejo), sem falso começo, sem silêncio no fim;
    - começo e fim de trecho no silêncio entre dois pedaços de `fala`, nunca cortando sílaba. A folga exata de silêncio nas pontas o `cortar` acerta sozinho;
    - caminho B: pode reordenar para o melhor gancho ficar no começo (marque `motivo`).
 3. F-03 só se um trecho mudar o sentido, ferir a verdade (afirmação sem prova, `palavras_proibidas`, `cuidados_do_nicho`) ou se não houver nenhuma tomada usável do gancho. Escolha de tomada comum nunca vira pergunta.
 4. `./estudio cortar --projeto P`. Ele acerta as bordas pelo mapa da fala: estica o fim que caiu perto do fim de uma fala, apara o silêncio sobrando nas pontas e grava o que mudou em `corte/trechos-ajustados.json` (o seu `trechos.json` fica como está).
    - `TRECHOS_INVALIDOS`: uma borda corta uma palavra no meio. Mude para a pausa mais perto e rode de novo.
-   - `RESPIRO_LONGO`: divida o trecho em dois, pulando a pausa, e rode de novo. Se a pausa é de propósito (suspense), deixe.
+   - `RESPIRO_LONGO`: divida o trecho em dois, pulando a pausa, e rode de novo. Se a pausa é de propósito (suspense, ou tempo para ler a prova na tela), deixe.
    - `CORTE_JUSTO`: a borda ficou colada na fala. Abra a folha de quadros ou ouça esse instante; palavra cortada, mude a borda.
    - `SEM_MAPA_DE_FALA`: a transcrição é antiga. Rode o item 1 de novo e depois o `cortar`.
    - O `cortar` também limpa o ruído de fundo da voz (ventilador, ar-condicionado, rua) e guarda a voz limpa para os próximos cortes. `VOZ_SEM_LIMPEZA`: o vídeo sai com o filtro simples; siga a `acao`.
@@ -68,7 +68,7 @@ Rode `./estudio receber --projeto P`. Ele olha a pasta 2-videos-brutos e também
 ### 5. Caminho B: roteiro, plano e GATE 1
 Só quando o vídeo foi gravado sem roteiro nosso (`caminho` = `B`).
 1. Escreva `projetos/P/roteiro.md` a partir da fala, pelo molde.
-2. Confira a verdade: toda afirmação tem prova no briefing? Se houver afirmação sobre o público, rode a skill `avaliar`, tipo `premissa`. Se cair, F-03 para regravar o trecho, ou tire o trecho.
+2. Confira a verdade: toda afirmação tem prova no briefing? Pedido para a IA ensinado na fala: rode o pedido (regra 23). Se houver afirmação sobre o público, rode a skill `avaliar`, tipo `premissa`. Se cair, F-03 para regravar o trecho, ou tire o trecho.
 3. Escreva `cenas.json` (com os tempos do take) e `cenas.md`, pelo guia de `guias/camadas.md`. Ao escrever o gancho escrito (`titulo_gancho`), antes do F-04, siga as regras 11 e 16: pelo menos 6 candidatos, o teste do dedo e, quando der, o resultado no quadro 0. Depois do F-04 aprovado, ele não muda.
 4. `./estudio telas --projeto P` até passar. `./estudio amostras --tipo estilo --projeto P`. Depois `./estudio pagina-de-aprovacao --projeto P` (abre a página do vídeo no papel). Nunca abra `roteiro.md` nem `cenas.md` para o aluno.
 5. F-04. Mudança pedida: aplique e mostre só o que mudou. "Trocar o estilo": `amostras` de novo.
@@ -101,6 +101,8 @@ No caminho B, faça isto antes do F-04 (passo 5.3), para o aluno aprovar o plano
    - trecho parado mais de 2 s;
    - tela livre: letra pequena demais para o celular, contraste fraco, legenda passando por cima do que importa;
    - gravação de tela: dado pessoal à mostra, parte importante cortada pelo `encaixe`;
+   - o mesmo preço, nome ou data diferente em duas telas ou na fala, e preço que não deixa claro se é por mês ou total (regra 41);
+   - tela que muda de dono sem dizer de quem é (`guias/tela-livre.md`);
    - efeito de cena: o texto que devia ficar atrás da cabeça está atrás, o rosto ficou livre, a saída é limpa antes da próxima cena. A folha já traz a chegada, o meio e a saída de cada efeito.
 5. Achou: corrija em `cenas.json` (tempo, faixa, tela, zoom) e repita de 1 a 4. No máximo 3 vezes. Se sobrar defeito, ele vai para o avaliador.
 

@@ -217,9 +217,12 @@ Logo depois, diga o F-00 no sentido do computador para o celular. Se sobrarem s�
 > {{texto de postagem.txt, inteiro}}
 >
 > Como postar:
+> {{Se o vídeo promete mandar algo: "Antes de postar, abra {{o que a pessoa recebe}} uma vez, como se você fosse ela, e confira se está pronto para mandar."}}
 > 1. Mande o vídeo e a capa para o seu celular (eu explico como logo abaixo).
 > 2. No Instagram, crie um Reel com o vídeo e cole o texto da legenda.
 > 3. {{Se for teste: "Escolha a opção 'Reel de teste'. Se for bem em 3 dias, toque em 'Compartilhar com todos'. Nunca poste o mesmo vídeo de novo."}}
+>
+> {{Se o vídeo promete mandar algo: "Depois de postar, peça para alguém {{comentar PALAVRA ou te chamar no Direct}} e veja se a entrega chega."}}
 >
 > Eu não posto por você. Quem decide é você.
 >

@@ -27,12 +27,14 @@ Leia uma vez antes de começar. Leva 3 minutos. Tudo aqui é para o seu vídeo s
 - Se der, deixe o celular a uns 1,5 metro de você e use o zoom 2x. De perto, a lente aumenta o nariz.
 - Grave na maior qualidade que o celular tiver, a 30 quadros por segundo.
 - Não use filtro nem efeito de beleza. O estúdio cuida da imagem.
+- Grave no modo Vídeo comum, não no Cinema nem no Retrato. Eles borram o fundo e podem estragar a borda do cabelo e da orelha se o vídeo trocar o fundo.
 
 ## O enquadramento
 
 - Do peito para cima.
 - Rosto no meio da tela, com um palmo livre acima da cabeça.
 - Mãos baixas e nada importante nas bordas.
+- Se der, fique longe da parede, com um fundo liso atrás da cabeça, sem estante nem objeto perto dela.
 - Olhe para a lente, não para a tela. A lente é o olho de quem assiste.
 
 ## O som
@@ -40,7 +42,7 @@ Leia uma vez antes de começar. Leva 3 minutos. Tudo aqui é para o seu vídeo s
 - Microfone de lapela é o melhor: prenda na roupa, um palmo abaixo do queixo.
 - Fone de ouvido com fio também serve: deixe o microfone do fio perto da boca, sem encostar na roupa.
 - Sem microfone, deixe o celular a no máximo 1 metro da sua boca.
-- Faça um teste de 5 segundos e ouça antes de gravar tudo.
+- Faça um teste de 5 segundos antes de gravar tudo. Ouça: a sua voz está clara? Olhe: o seu rosto está claro e inteiro na tela?
 
 ## Na hora de falar
 

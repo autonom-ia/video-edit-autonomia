@@ -69,6 +69,8 @@ Cada passo é uma frase e uma tela. A tela mostra acontecendo, e a fala anda um 
 
 Uma frase curta, concreta, de preferência com uma negação dupla ("Não abriu o sistema. Não digitou nada.") ou um antes e depois. É a frase que vai escrita na tela.
 
+Se o vídeo é sobre atender um cliente, a história só acaba quando o cliente recebe: a resposta, o preço, o plano pronto. Parar quando o trabalho chega na mão de quem vende conta só metade.
+
 ### Pedido e fecho
 
 Um pedido só, de pouco esforço, com a palavra do briefing dita e escrita. Diga o que ela recebe de um jeito que dê para ver: o que ela põe e o que volta, ou o que tem dentro ("você cola o cardápio, e ele devolve as trocas"). "Uma planilha que te ajuda" é vago e ninguém pede. Se não couber em 4 segundos, use dois blocos. O fecho volta à palavra do gancho. Anunciar o próximo vídeo ("o próximo é…") é promessa, não é pedido, e pode entrar. "Segue" só entra se o pedido for seguir.
