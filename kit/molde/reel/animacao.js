@@ -72,29 +72,78 @@
 
   // Mãos medidas pelo ./estudio maos: quadros [{ t, maos: [{ palma, tamanho, angulo, pontos }] }].
   // qual: 'maior' (a mais perto da câmera, o padrão), 'esquerda' ou 'direita' (da tela).
-  // 'maior' escolhe a maior só no começo; depois segue a mesma mão (a palma mais perto da
-  // anterior), para o objeto não pular de uma mão para a outra quando as duas têm o mesmo tamanho.
-  var escolherMao = function (lista, qual, anterior) {
-    if (!lista || !lista.length) return null;
-    if (qual === 'esquerda') return lista[0];
-    if (qual === 'direita') return lista[lista.length - 1];
-    var melhor = lista[0];
-    for (var i = 1; i < lista.length; i++) {
-      var m = lista[i];
-      if (anterior) {
-        var dm = Math.hypot(m.palma[0] - anterior.palma[0], m.palma[1] - anterior.palma[1]);
-        var db = Math.hypot(melhor.palma[0] - anterior.palma[0], melhor.palma[1] - anterior.palma[1]);
-        if (dm < db) melhor = m;
-      } else if (m.tamanho > melhor.tamanho) melhor = m;
+  // A escolha vale só no começo; depois cada mão é seguida de quadro em quadro (a palma mais perto
+  // de onde ela estava). Uma palma longe demais é a outra mão: o quadro fica sem esta mão (ela
+  // sumiu, borrou ou virou de um jeito que o detector não vê) em vez de o objeto pular de mão.
+  var distancia = function (a, b) { return Math.hypot(a.palma[0] - b.palma[0], a.palma[1] - b.palma[1]); };
+  // quanto a mesma mão pode andar desde a última vez que foi vista (px do take)
+  var alcance = function (anterior, dt) { return Math.max(200, 2.5 * anterior.m.tamanho) + 600 * dt; };
+  var cabe = function (anterior, m, t) { return !anterior || distancia(anterior.m, m) <= alcance(anterior, t - anterior.t); };
+  // A mesma mão achada duas vezes no quadro (uma caixa pequena dentro da grande) conta uma vez só:
+  // fica a maior. Mesma regra do kit/py/maos.py (MESMA_MAO), para maos.json medidos antes dela.
+  var caixaDaMao = function (m) {
+    var c = [Infinity, Infinity, -Infinity, -Infinity];
+    m.pontos.forEach(function (p) { c[0] = Math.min(c[0], p[0]); c[1] = Math.min(c[1], p[1]); c[2] = Math.max(c[2], p[0]); c[3] = Math.max(c[3], p[1]); });
+    return c;
+  };
+  var area = function (c) { return Math.max(0, c[2] - c[0]) * Math.max(0, c[3] - c[1]); };
+  var mesmaMao = function (a, b) {
+    var ca = caixaDaMao(a), cb = caixaDaMao(b);
+    var inter = Math.max(0, Math.min(ca[2], cb[2]) - Math.max(ca[0], cb[0])) * Math.max(0, Math.min(ca[3], cb[3]) - Math.max(ca[1], cb[1]));
+    var menor = Math.min(area(ca), area(cb));
+    return menor > 0 && inter / menor > 0.4;
+  };
+  var semRepetidas = function (lista) {
+    var ordem = (lista || []).slice().sort(function (a, b) { return area(caixaDaMao(b)) - area(caixaDaMao(a)); });
+    var ficam = [];
+    ordem.forEach(function (m) { if (!ficam.some(function (f) { return mesmaMao(f, m); })) ficam.push(m); });
+    return ficam;
+  };
+  var seguirAsMaos = function (quadros, qual) {
+    var crua = [];
+    quadros = (quadros || []).map(function (q) { return { t: q.t, maos: semRepetidas(q.maos) }; });
+    if (qual === 'esquerda' || qual === 'direita') {
+      // as duas são seguidas juntas: uma mão sozinha no quadro fica com a dona mais perto
+      var ult = { esquerda: null, direita: null };
+      (quadros || []).forEach(function (q) {
+        var lista = (q.maos || []).slice().sort(function (a, b) { return a.palma[0] - b.palma[0]; });
+        var dono = {};
+        if (lista.length >= 2) { dono.esquerda = lista[0]; dono.direita = lista[lista.length - 1]; }
+        else if (lista.length === 1) {
+          var m = lista[0];
+          var de = ult.esquerda ? distancia(ult.esquerda.m, m) : Infinity;
+          var dd = ult.direita ? distancia(ult.direita.m, m) : Infinity;
+          if (de === Infinity && dd === Infinity) dono[m.palma[0] < 540 ? 'esquerda' : 'direita'] = m;
+          else dono[de <= dd ? 'esquerda' : 'direita'] = m;
+        }
+        ['esquerda', 'direita'].forEach(function (lado) {
+          var m = dono[lado];
+          if (m && cabe(ult[lado], m, q.t)) ult[lado] = { t: q.t, m: m };
+          else return;
+          if (lado === qual) crua.push({ t: q.t, m: m });
+        });
+      });
+      return crua;
     }
-    return melhor;
+    var anterior = null;
+    (quadros || []).forEach(function (q) {
+      var lista = q.maos || [];
+      if (!lista.length) return;
+      var melhor = lista[0];
+      for (var i = 1; i < lista.length; i++) {
+        var m = lista[i];
+        if (anterior ? distancia(m, anterior.m) < distancia(melhor, anterior.m) : m.tamanho > melhor.tamanho) melhor = m;
+      }
+      if (!cabe(anterior, melhor, q.t)) return;
+      anterior = { t: q.t, m: melhor };
+      crua.push(anterior);
+    });
+    return crua;
   };
   // Série suavizada (média de até 5 quadros vizinhos, pesos 1-2-3-2-1) da mão escolhida.
   // Sai de todos os quadros de uma vez: não depende da ordem em que o vídeo é montado.
   var serieDaMao = function (quadros, qual) {
-    var crua = [];
-    var anterior = null;
-    (quadros || []).forEach(function (q) { var m = escolherMao(q.maos, qual, anterior); if (m) { crua.push({ t: q.t, m: m }); anterior = m; } });
+    var crua = seguirAsMaos(quadros, qual);
     var PESOS = [1, 2, 3, 2, 1];
     return crua.map(function (a, i) {
       var soma = 0, x = 0, y = 0, tam = 0, sen = 0, cos = 0, pts = a.m.pontos.map(function () { return [0, 0]; });

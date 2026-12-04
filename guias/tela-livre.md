@@ -177,8 +177,10 @@ Com `"camada": "atras"` nos `campos`, a tela fica entre o vídeo e a pessoa reco
 Com `"maos": true` nos `campos`, a tela recebe onde estão as mãos em cada quadro. Rode `./estudio maos --projeto P` antes do `montar`. Ele mede as mãos no tempo da tela, em poucos segundos, e avisa `MAO_POUCO_VISTA` quando a mão quase não aparece.
 
 - `ctx.maoEm(t, qual, segurar)` devolve a mão na tela no tempo `t`: `{ x, y, tamanho, angulo, pontos }`. `x` e `y` são o meio da palma; `tamanho` é do pulso à base do dedo médio, em pixels; `angulo` é para onde os dedos apontam (0 é para cima). `pontos` são os 21 pontos do MediaPipe: 0 é o pulso; 4, 8, 12, 16 e 20 são as pontas dos dedos; 9 é a base do dedo médio.
-  - `qual`: `'maior'` (a mais perto da câmera, o padrão), `'esquerda'` ou `'direita'` (da tela).
+  - `qual`: `'maior'` (a mais perto da câmera, o padrão), `'esquerda'` ou `'direita'` (da tela). A escolha vale no começo da tela; depois cada mão é seguida de quadro em quadro. Quando a mão seguida some (a palma virada para cima, como bandeja, é a que o detector mais perde), a outra mão não toma o lugar dela: `esquerda` e `direita` nunca viram a mesma mão, e o objeto não pula de mão.
   - Sem a mão por mais de 0,2 s, devolve `null`. Com `segurar` igual a `true`, devolve onde ela foi vista por último.
+  - Para o objeto assentar na palma, use os `pontos` em vez do `x, y`: o meio da palma é a média do pulso (0) com as juntas da base dos dedos (5, 9, 13 e 17), e a largura da mão é a distância entre 5 e 17. O `tamanho` encolhe quando a mão fica de lado e não serve de escala.
+- O efeito tem que cair no instante do gesto, não numa janela de tempo. Antes de montar, tenha o instante de cada gesto: peça ao aluno os segundos de cada um ou meça (pico do som para palma e estalo; maior velocidade da mão para rasgo e puxão). Depois confira cada gesto numa tira de quadros densa, de 10 por segundo.
   - Use dentro de `ctx.desenhar`: ali o zoom e a câmera do momento já estão na conta.
 - `ctx.seguirMao('.selo', { ponto: 8, dy: -60, girar: true, escala: true })` prende um elemento de HTML à mão: o meio dele vai para a palma (ou para o ponto pedido). Sem a mão no quadro, ele fica onde ela foi vista por último.
 - `ctx.maos` traz os quadros crus, no tempo do vídeo, para achar quando a mão aparece ou fecha.

@@ -15,6 +15,7 @@ import { paginaDaTelaLivre } from '../scripts/comandos/telas.mjs';
 import { marcadoresDoMolde } from '../scripts/comandos/montar.mjs';
 import { TELA_LIVRE } from '../scripts/lib/regras.mjs';
 import { daRaiz } from '../scripts/lib/caminhos.mjs';
+import { lerContagem } from '../scripts/lib/ffmpeg.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const KIT = path.join(AQUI, '..');
@@ -278,6 +279,32 @@ test('maoEm: com duas mãos do mesmo tamanho, segue a mesma mão (não pula para
   for (let k = 0; k <= 20; k += 1) assert.ok(Math.abs(ctx.maoEm(k / 30).x - 800) < 1e-6, `quadro ${k}`);
 });
 
+test('maoEm: a mão seguida some e outra aparece longe — o objeto não pula de mão', () => {
+  const quadros = [];
+  // a palma para cima (600, 1500) é vista até 0,5 s; depois só a outra mão, lá embaixo à esquerda
+  for (let k = 0; k <= 15; k += 1) quadros.push({ t: k / 30, maos: [mao(600, 1500, 120)] });
+  for (let k = 16; k <= 30; k += 1) quadros.push({ t: k / 30, maos: [mao(50, 1780, 90)] });
+  const { ctx } = animacaoComTela(telaComMaos(quadros));
+  assert.equal(ctx.maoEm(27 / 30), null, 'a outra mão não vira esta');
+  const segura = ctx.maoEm(27 / 30, 'maior', true);
+  assert.ok(Math.abs(segura.x - 600) < 1e-6 && Math.abs(segura.y - 1500) < 1e-6, JSON.stringify(segura));
+});
+
+test('maoEm: esquerda e direita não viram a mesma mão quando uma some', () => {
+  const quadros = [];
+  for (let k = 0; k <= 10; k += 1) quadros.push({ t: k / 30, maos: [mao(150, 1500), mao(600, 1580)] });
+  // a da direita (palma para cima) some; só a da esquerda é vista
+  for (let k = 11; k <= 30; k += 1) quadros.push({ t: k / 30, maos: [mao(160, 1510)] });
+  // e depois o contrário: só a da direita
+  for (let k = 31; k <= 50; k += 1) quadros.push({ t: k / 30, maos: [mao(590, 1585)] });
+  const { ctx } = animacaoComTela(telaComMaos(quadros));
+  assert.equal(ctx.maoEm(25 / 30, 'direita'), null);
+  assert.ok(Math.abs(ctx.maoEm(25 / 30, 'esquerda').x - 160) < 1e-6);
+  assert.ok(Math.abs(ctx.maoEm(25 / 30, 'direita', true).x - 600) < 1e-6, 'segura a direita onde ela estava');
+  assert.equal(ctx.maoEm(45 / 30, 'esquerda'), null);
+  assert.ok(Math.abs(ctx.maoEm(45 / 30, 'direita').x - 590) < 1e-6);
+});
+
 test('tela atrás que encosta numa cena de faixa dividida reprova, mesmo começando no rosto cheio', () => {
   const pasta = projetoTemporario({ 'telas-livres/t01.html': fragmento('t01') });
   try {
@@ -312,4 +339,24 @@ test('desenhar também roda pelo onUpdate da linha do tempo (prévia que toca se
   agora = 4;
   aoAtualizar();
   assert.deepEqual(vistos, [1.2]);
+});
+
+test('contagem de quadros: vídeo de celular com campo vazio depois do número ("255,")', () => {
+  assert.equal(lerContagem('255\n'), 255);
+  assert.equal(lerContagem('255,\n'), 255);
+  assert.equal(lerContagem('255,,\n'), 255);
+  assert.ok(Number.isNaN(lerContagem('')));
+  assert.ok(Number.isNaN(lerContagem('N/A,')));
+});
+
+test('maoEm: a mesma mão achada duas vezes no quadro conta uma vez (a direita não se perde)', () => {
+  const comCaixa = (x, y, w, h, tamanho) => ({ palma: [x + w / 2, y + h / 2], tamanho, angulo: 0, pontos: Array.from({ length: 21 }, (_, k) => [x + (k % 2) * w, y + (k % 3 ? h : 0)]) });
+  const quadros = [
+    // bandeja de 04/12, 20,37 s: duas leituras da mesma mão, caixas [670..833] e [754..908]
+    { t: 0, maos: [comCaixa(670, 1357, 163, 145, 16), comCaixa(754, 1335, 154, 136, 73)] },
+  ];
+  for (let k = 1; k <= 30; k += 1) quadros.push({ t: k / 30, maos: [comCaixa(700 - k, 1360 + k * 3, 160, 140, 90)] });
+  const { ctx } = animacaoComTela(telaComMaos(quadros));
+  assert.ok(ctx.maoEm(25 / 30, 'direita'), 'a direita segue a mão');
+  assert.equal(ctx.maoEm(25 / 30, 'esquerda'), null, 'não aparece uma segunda mão');
 });

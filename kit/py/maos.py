@@ -47,6 +47,8 @@ NOTA_PALMA_FRACA = 0.05
 NOTA_MAO_COM_PALMA_FRACA = 0.8
 CANDIDATAS = 4
 SOBREPOSICAO_MAXIMA = 0.3
+# parte da caixa menor dentro da maior a partir da qual as duas são a mesma mão
+MESMA_MAO = 0.4
 MAOS_POR_QUADRO = 2
 # Da palma à mão inteira (valores do MediaPipe, os mesmos do OpenCV Zoo): a caixa dos pontos da
 # palma, já endireitada, sobe 0,4 do próprio tamanho na direção dos dedos e cresce 3 vezes.
@@ -116,12 +118,17 @@ def sem_repetidos(caixas, notas):
 
 
 def sobrepoe(caixa, outras) -> bool:
-    """A caixa cobre alguma das outras além da sobreposição máxima? (a mesma regra do NMS)"""
-    if not len(outras):
-        return False
-    juntas = np.array(list(outras) + [caixa], float)
-    # as outras com nota 1 e a nova com 0: se o NMS descarta a nova, ela repete alguma
-    return len(sem_repetidos(juntas, np.r_[np.ones(len(outras)), 0.0])) <= len(outras)
+    """A caixa é a mesma mão que alguma das outras? Vale a parte da caixa menor que fica dentro da
+    maior: duas palmas candidatas da mesma mão dão uma caixa grande e outra pequena dentro dela,
+    e pela sobreposição comum (interseção sobre união) a pequena passava como outra mão."""
+    area = lambda c: max(0.0, c[2] - c[0]) * max(0.0, c[3] - c[1])  # noqa: E731
+    for o in outras:
+        iw = max(0.0, min(caixa[2], o[2]) - max(caixa[0], o[0]))
+        ih = max(0.0, min(caixa[3], o[3]) - max(caixa[1], o[1]))
+        menor = min(area(caixa), area(o))
+        if menor > 0 and iw * ih / menor > MESMA_MAO:
+            return True
+    return False
 
 
 def nota_minima_da_mao(nota_palma: float) -> float:
@@ -311,6 +318,10 @@ def autoteste() -> None:
     assert sobrepoe(np.array([5, 5, 105, 105]), [np.array([0, 0, 100, 100])])
     assert not sobrepoe(np.array([300, 300, 350, 350]), [np.array([0, 0, 100, 100])])
     assert not sobrepoe(np.array([0, 0, 100, 100]), [])
+    # a mesma mão achada pequena, dentro da grande (bandeja de 04/12): é a mesma
+    assert sobrepoe(np.array([40, 40, 70, 70]), [np.array([0, 0, 200, 200])])
+    # duas mãos encostadas (palma com palma) não viram uma
+    assert not sobrepoe(np.array([100, 0, 200, 200]), [np.array([0, 0, 110, 200])])
     # palma fraca (bandeja) só vale com o modelo de pontos bem certo
     assert nota_minima_da_mao(0.9) == NOTA_MAO and nota_minima_da_mao(0.1) == NOTA_MAO_COM_PALMA_FRACA
     assert NOTA_MAO_COM_PALMA_FRACA > NOTA_MAO and NOTA_PALMA_FRACA < NOTA_PALMA

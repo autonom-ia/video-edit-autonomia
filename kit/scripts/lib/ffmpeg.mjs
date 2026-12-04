@@ -34,10 +34,17 @@ export async function sondar(arquivo) {
 export async function contarQuadros(arquivo) {
   const r = await rodar(ffprobeBin(), ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', arquivo], { timeoutMs: 10 * 60 * 1000 });
   if (r.naoAchou) falha('FERRAMENTA_FALTANDO', { ferramenta: 'ffprobe' });
-  const texto = String(r.saida).trim();
-  const n = Number(texto);
-  if (r.codigo !== 0 || !texto || !Number.isInteger(n)) falha('VIDEO_NAO_LIDO', { detalhe: ultimasLinhas(r.erro, 4) });
+  const n = lerContagem(r.saida);
+  if (r.codigo !== 0 || !Number.isInteger(n)) falha('VIDEO_NAO_LIDO', { detalhe: ultimasLinhas(r.erro, 4) || `contagem ilegível: ${String(r.saida).trim()}` });
   return n;
+}
+
+// A contagem vem como "255", mas em vídeo de celular com dados extras na trilha (HDR, rotação)
+// o ffprobe põe campos vazios depois: "255,". Vale o primeiro campo da primeira linha.
+export function lerContagem(saida) {
+  const campo = String(saida ?? '').trim().split('\n')[0].split(',')[0].trim();
+  if (!campo) return NaN;
+  return Number(campo);
 }
 
 function fracao(texto) {
