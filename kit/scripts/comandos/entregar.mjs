@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PASTAS, relativoARaiz } from '../lib/caminhos.mjs';
-import { abrirProjeto, lerEstado, exigirArquivo, mudarEtapa, lerMarca, ehCarrossel } from '../lib/projeto.mjs';
+import { abrirProjeto, lerEstado, exigirArquivo, mudarEtapa, ehCarrossel } from '../lib/projeto.mjs';
 import { reprovado, falha } from '../lib/saida.mjs';
 import { conferirEntrega, conferirEntregaDoCarrossel } from '../lib/decisoes.mjs';
 import { ffmpegOk } from '../lib/ffmpeg.mjs';
@@ -13,7 +13,7 @@ import { lerJson, escreverTexto } from '../lib/json.mjs';
 import { abrir } from '../lib/abrir.mjs';
 import { slug, hoje } from '../lib/texto.mjs';
 import { progresso } from '../lib/executar.mjs';
-import { digitalDoCarrossel } from '../lib/carrossel.mjs';
+import { carrosselDesenhado } from '../lib/peca-do-carrossel.mjs';
 import { CARROSSEL } from '../lib/regras.mjs';
 
 async function qaDoFinal(projeto, final) {
@@ -42,11 +42,10 @@ function nomeLivre(base, fim) {
 
 function entregarCarrossel(projeto, estado) {
   const pronto = projeto.arq(CARROSSEL.pasta);
-  const manifesto = lerJson(exigirArquivo(path.join(pronto, 'manifesto.json')));
-  const dados = lerJson(projeto.arq('carrossel.json'));
-  if (manifesto.digital !== digitalDoCarrossel(dados, projeto.pasta, lerMarca())) falha('CARROSSEL_DESATUALIZADO', {});
-  barrar(conferirEntregaDoCarrossel(estado, Date.parse(manifesto.gerado_em)));
-  const nome = nomeLivre(`${hoje()}-${slug(estado.titulo || projeto.nome)}-carrossel`, '');
+  const { manifesto, dados } = carrosselDesenhado(projeto);
+  barrar(conferirEntregaDoCarrossel(estado, manifesto.peca));
+  const assunto = slug(estado.titulo || projeto.nome);
+  const nome = nomeLivre(`${hoje()}-${assunto}${assunto.endsWith('carrossel') ? '' : '-carrossel'}`, '');
   const destino = path.join(PASTAS.prontos, nome);
   fs.mkdirSync(destino, { recursive: true });
   // Só o número no nome: na galeria e na hora de escolher, a ordem fica clara.

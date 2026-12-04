@@ -30,7 +30,7 @@ Se o aluno ainda não mandou, diga o M-01. O jeito padrão é ele escrever os n�
 
 Se o vídeo foi postado há menos de 24 horas e está com 0 visualizações: diga que é atraso comum do Instagram e peça para voltar em 1 dia. Não tire regra.
 
-**Carrossel:** diga o M-01c no lugar do M-01 e leia por `guias/postagem.md`, "No carrossel". A mediana é só dos outros carrosséis do aluno. O resto dos passos é igual, trocando "vídeo" por "carrossel" no que você diz.
+**Carrossel:** diga o M-01c no lugar do M-01 e leia por `guias/postagem.md`, "No carrossel". O resto dos passos é igual, trocando "vídeo" por "carrossel" no que você diz.
 
 ### 3. Ler
 - Leia os números do texto ou da imagem, do jeito que estão. Não invente o que faltar: escreva "não informado".
@@ -38,7 +38,7 @@ Se o vídeo foi postado há menos de 24 horas e está com 0 visualizações: dig
 - Grave `projetos/P/medicao.md` pelo molde `modelos/medicao.md`.
 
 ### 4. Comparar pelos portões
-- Compare cada número com a **mediana** das medições anteriores do aluno (`projetos/*/medicao.md`). Nunca com perfis grandes.
+- Compare cada número com a **mediana** das medições anteriores do aluno no mesmo formato (`projetos/*/medicao.md`, linha "Formato"; sem essa linha, é Reel). Reel só com Reel, carrossel só com carrossel. Nunca com perfis grandes.
 - Leia os 4 portões em ordem e pare no primeiro que quebrou (`guias/postagem.md`, "Ler pelos portões"). Ele aponta o pedaço do vídeo a consertar.
 - O portão 2 usa a % do vídeo vista (tempo médio dividido pela duração), nunca os segundos soltos. Medição antiga sem tempo médio não entra na mediana desse portão. Com menos de 3 medições que tenham o número, trate o portão 2 como primeiro vídeo ("a confirmar").
 - Suspeita de público errado (3 s acima da mediana e % do vídeo vista abaixo): siga `guias/postagem.md`, "Ler pelos portões". O M-01 já pede o print do gráfico de retenção. Sem gráfico, anote as duas hipóteses e não mande trocar o gancho.

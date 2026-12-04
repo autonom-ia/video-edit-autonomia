@@ -192,6 +192,14 @@
                 }
               }
             }
+          },
+          "desenho": {
+            "type": "string",
+            "description": "Desenho do assistente (HTML com SVG e CSS) em slides/<nome>.html. Na capa ocupa o alto, de ponta a ponta (1080x740); nos outros, entra embaixo do texto."
+          },
+          "moldura": {
+            "type": "boolean",
+            "description": "Slide livre dentro da moldura do estúdio: o alto com a numeração, a assinatura e o fio. Sem ela, a página inteira é sua."
           }
         }
       }

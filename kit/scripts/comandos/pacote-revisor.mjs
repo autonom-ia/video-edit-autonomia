@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PASTAS } from '../lib/caminhos.mjs';
 import { CARROSSEL } from '../lib/regras.mjs';
-import { abrirProjeto, lerEstado, salvarEstado, lerBriefing, lerMarca, exigirArquivo } from '../lib/projeto.mjs';
+import { abrirProjeto, lerEstado, salvarEstado, lerBriefing, ehCarrossel } from '../lib/projeto.mjs';
 import { escolha, inteiro } from '../lib/args.mjs';
 import { lerJson, escreverJson, escreverTexto } from '../lib/json.mjs';
-import { aviso, falha } from '../lib/saida.mjs';
-import { digitalDoCarrossel } from '../lib/carrossel.mjs';
+import { aviso } from '../lib/saida.mjs';
+import { carrosselDesenhado, exigirCarrossel, guardarRodada } from '../lib/peca-do-carrossel.mjs';
 import { folhaDeQuadros } from '../lib/chrome.mjs';
 import { reguaDoPacote, regrasDoPacote, roteiroDoPacote } from '../lib/pacote.mjs';
 
@@ -49,20 +49,19 @@ function resumoDoBriefing(b) {
 
 // Guias que entram no pacote, por tipo: [arquivo em guias/, nome no pacote, filtro].
 // O roteiro leva o guia de venda porque a régua de roteiro mede "Vende" por ele.
-export function guiasDoPacote(tipo) {
+export function guiasDoPacote(tipo, doCarrossel = tipo === 'carrossel') {
   const guias = [['regua-do-revisor.md', 'regua.md', (texto) => reguaDoPacote(texto, tipo)]];
   // As regras de produção falam de fala, som e quadros: no carrossel não dizem nada.
-  if (tipo !== 'carrossel') guias.unshift(['regras-de-producao.md', 'regras.md', regrasDoPacote]);
+  if (!doCarrossel) guias.unshift(['regras-de-producao.md', 'regras.md', regrasDoPacote]);
   if (tipo === 'roteiro') guias.push(['roteiro-que-vende.md', 'roteiro-que-vende.md', (texto) => texto]);
   return guias;
 }
 
 // O que o avaliador do carrossel vê: os slides prontos, o texto do post e de onde veio cada número.
-function pecasDoCarrossel(projeto, pasta) {
+function pecasDoCarrossel(projeto, pasta, rodada) {
   const pronto = projeto.arq(CARROSSEL.pasta);
-  const manifesto = lerJson(exigirArquivo(path.join(pronto, 'manifesto.json')));
-  const dados = lerJson(projeto.arq('carrossel.json'));
-  if (manifesto.digital !== digitalDoCarrossel(dados, projeto.pasta, lerMarca())) falha('CARROSSEL_DESATUALIZADO', {});
+  const { manifesto } = carrosselDesenhado(projeto);
+  guardarRodada(projeto, rodada, manifesto.peca);
   manifesto.slides.forEach((s, i) => fs.copyFileSync(path.join(pronto, s), path.join(pasta, `slide-${String(i + 1).padStart(2, '0')}.png`)));
   for (const nome of ['folha.jpg', 'capa-no-perfil.png', 'texto-alternativo.txt']) fs.copyFileSync(path.join(pronto, nome), path.join(pasta, nome));
   escreverJson(path.join(pasta, 'origens.json'), manifesto.origens);
@@ -72,16 +71,17 @@ export default async function pacoteRevisor({ opcoes }) {
   const projeto = abrirProjeto(opcoes);
   const tipo = escolha(opcoes, 'tipo', ['premissa', 'roteiro', 'video', 'carrossel']);
   const rodada = inteiro(opcoes, 'rodada', undefined, 1, 20);
+  if (tipo === 'carrossel') exigirCarrossel(lerEstado(projeto));
   const pasta = projeto.arq('revisor', `${tipo}-rodada-${rodada}`);
   fs.rmSync(pasta, { recursive: true, force: true });
   fs.mkdirSync(pasta, { recursive: true });
   const avisos = [];
   escreverJson(path.join(pasta, 'briefing-resumo.json'), resumoDoBriefing(lerBriefing(false)));
-  for (const [guia, nome, filtro] of guiasDoPacote(tipo)) {
+  for (const [guia, nome, filtro] of guiasDoPacote(tipo, ehCarrossel(lerEstado(projeto)))) {
     copiarFiltrado(path.join(PASTAS.guias, guia), path.join(pasta, nome), filtro, avisos, `guias/${guia}`);
   }
   // Na premissa, quem chama escreve pautas.md na pasta: a pauta escolhida ainda não existe.
-  if (tipo === 'carrossel') pecasDoCarrossel(projeto, pasta);
+  if (tipo === 'carrossel') pecasDoCarrossel(projeto, pasta, rodada);
   if (tipo === 'roteiro' || tipo === 'video') copiarFiltrado(projeto.arq('roteiro.md'), path.join(pasta, 'roteiro.md'), roteiroDoPacote, avisos, 'roteiro.md');
   copiarSeExiste(projeto.arq('postagem.txt'), path.join(pasta, 'legenda.txt'), null, 'postagem.txt');
   const cenas = lerJson(projeto.arq('cenas.json'), null);

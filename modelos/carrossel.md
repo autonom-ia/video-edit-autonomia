@@ -16,7 +16,7 @@
 
 ## Para aprender depois
 
-- Código: {{AAAA-MM-DD-assunto-curto-c + número da fórmula da capa}}
+- Código: {{AAAA-MM-DD-assunto-curto-c + número da fórmula da capa; por exemplo, 2026-12-04-preco-minimo-c12}}
 - Tipo: {{base ou teste}} · Variável: {{capa, formato, pedido ou assunto}}
 - Hipótese: Se for bem, aprendemos que {{...}}
 

@@ -13,7 +13,7 @@
 
 ## Números
 
-| Número | Valor | Mediana dos vídeos anteriores |
+| Número | Valor | Mediana dos anteriores do mesmo formato |
 |---|---|---|
 | Visualizações | {{...}} | {{... ou "primeiro vídeo"}} |
 | Retenção nos 3 primeiros segundos | {{... ou "não informado"}} | {{...}} |

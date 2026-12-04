@@ -57,7 +57,7 @@ Avaliador também erra fato. Para cada correção:
 - aplique só o que conferiu.
 
 ### 6. Gravar
-Escreva `projetos/P/revisao-<tipo>-N.md` pelo molde `modelos/revisao.md`, com o que foi conferido e o que foi aplicado. Nos tipos `roteiro`, `video` e `carrossel`, grave também a nota: `./estudio estado --projeto P --tipo <roteiro|video|carrossel> --nota-revisor <nota> --parece-copia <sim|nao>`. No roteiro e no carrossel, acrescente `--verdade <passa|reprova>`: com a verdade reprovada, ele não passa, qualquer que seja a nota. O `entregar` lê essa nota.
+Escreva `projetos/P/revisao-<tipo>-N.md` pelo molde `modelos/revisao.md`, com o que foi conferido e o que foi aplicado. Nos tipos `roteiro`, `video` e `carrossel`, grave também a nota: `./estudio estado --projeto P --tipo <roteiro|video|carrossel> --nota-revisor <nota> --parece-copia <sim|nao>`. No roteiro e no carrossel, acrescente `--verdade <passa|reprova>` (no carrossel é obrigatório): com a verdade reprovada, ele não passa, qualquer que seja a nota. No carrossel, a nota vale para os slides exatos desta rodada, que ficam guardados em `projetos/P/versoes/rodada-N/`. O `entregar` lê essa nota.
 
 ### 7. Devolver para a skill que chamou
 Uma linha: passou ou não, a nota, e os 2 maiores problemas.
@@ -71,7 +71,7 @@ Uma linha: passou ou não, a nota, e os 2 maiores problemas.
 - No vídeo, mexer só em som e texto costuma parar em 8. Para passar de 8,5, a correção precisa mexer na imagem: gancho, trechos parados, zoom.
 - O derrubador não dá nota. Ele só tenta derrubar a premissa com dado.
 - Cada rodada usa um avaliador **novo**. Nunca reaproveite o da rodada anterior.
-- No máximo 3 rodadas por tipo. No roteiro, 8 ou mais na melhor das 3 segue corrigido (`criar-roteiro`, passo 5). Quem decide o que fazer depois é a skill que chamou.
+- No máximo 3 rodadas por tipo. No carrossel, a rodada que nasce de um pedido do aluno (`fazer-carrossel`, passo 6) não entra nessa conta. No roteiro, 8 ou mais na melhor das 3 segue corrigido (`criar-roteiro`, passo 5). Quem decide o que fazer depois é a skill que chamou.
 
 ## Quando o aluno pede uma nota
 

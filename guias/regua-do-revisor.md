@@ -59,7 +59,7 @@ Cada critério leva uma nota de 0 a 10. A nota final é a soma de (nota × peso)
 ### Régua de carrossel (tipo `carrossel`)
 
 **Barreira: Verdade e riscos** (passa ou reprova, sem nota). Reprova se qualquer item falhar:
-- todo número tem origem em `origens.json`, e o slide não diz mais do que ela sustenta;
+- todo número que afirma algo sobre a vida real tem origem em `origens.json`, e o slide não diz mais do que ela sustenta (conta de exemplo, com "Exemplo" escrito no slide, e número de instrução, como "espere 3 dias", não são afirmação);
 - nada de `cuidados_do_nicho` inventado, nada inventado apresentado como real;
 - o texto bate com o print, valor por valor;
 - nenhum dado pessoal à mostra, nenhuma promessa exagerada, nada que exponha quem publica.
@@ -181,7 +181,7 @@ Use o formato de "O que o avaliador devolve" em regua.md. Escreva em português.
 Você é um checador cético. Seu único trabalho é tentar derrubar premissas. Você não dá nota de qualidade e não sugere pautas novas.
 
 A pasta {{caminho do pacote}} tem:
-- pautas.md (as pautas, cada uma com a premissa (o que precisa ser verdade sobre o público para o vídeo funcionar));
+- pautas.md (as pautas, cada uma com a premissa (o que precisa ser verdade sobre o público para o vídeo ou o post funcionar));
 - briefing-resumo.json (quem é o público, o que o incomoda, as provas que o dono do perfil tem).
 
 Para cada premissa:

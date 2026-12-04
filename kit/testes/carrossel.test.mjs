@@ -8,7 +8,8 @@ import path from 'node:path';
 import { KIT, RAIZ, PASTAS } from '../scripts/lib/caminhos.mjs';
 import { conferirCarrossel, conferirCapas, textoAlternativo, origens, digitalDoCarrossel, linhasDoResumo } from '../scripts/lib/carrossel.mjs';
 import { coresDoSlide, paginaDoSlide } from '../scripts/lib/slides.mjs';
-import { checarMarcaDoCarrossel } from '../scripts/comandos/carrossel.mjs';
+import { guardarRodada, voltarParaRodada, pecaDaRodada } from '../scripts/lib/peca-do-carrossel.mjs';
+import { checarMarcaDoCarrossel, trocarPasta } from '../scripts/comandos/carrossel.mjs';
 import { contraste } from '../scripts/lib/cores.mjs';
 import { CARROSSEL, SLIDES, SLIDES_OBRIGATORIOS, AVALIACAO } from '../scripts/lib/regras.mjs';
 import { estadoNovo, GATES } from '../scripts/lib/projeto.mjs';
@@ -153,6 +154,7 @@ test('as cores se leem em todas as paletas e temas, e até numa marca difícil',
         for (const t of ['texto', 'texto-2', 'texto-3']) assert.ok(contraste(c[t], c.fundo) >= CARROSSEL.contrasteMinimo, `${t} em ${onde}`);
         assert.ok(contraste(c.texto, c.caixa) >= CARROSSEL.contrasteMinimo, `caixa em ${onde}`);
         assert.ok(contraste(c['forte-texto'], c.forte) >= CARROSSEL.contrasteMinimo, `forte em ${onde}`);
+        assert.ok(contraste(c['papel-texto'], c.papel) >= CARROSSEL.contrasteMinimo, `papel em ${onde}`);
         assert.ok(contraste(c['marcador-texto'], c.marcador) >= CARROSSEL.contrasteMinimo, `marcador em ${onde}`);
         assert.ok(contraste(c['forte-letra'], c.fundo) >= CARROSSEL.contrasteMinimoGrande, `forte-letra em ${onde}`);
       }
@@ -197,6 +199,27 @@ test('a digital muda com o texto, a marca e a imagem', () => comPasta((pasta) =>
   assert.notEqual(digitalDoCarrossel(dados, pasta, marca), antes);
 }));
 
+test('só o que os slides usam muda a versão: arquivo do sistema e rascunho solto, não', () => comPasta((pasta) => {
+  const gravar = (nome, texto) => {
+    fs.mkdirSync(path.dirname(path.join(pasta, nome)), { recursive: true });
+    fs.writeFileSync(path.join(pasta, nome), texto);
+  };
+  gravar('slides/a.html', '<link rel="stylesheet" href="slides/base.css"><img src="midia/foto%20um.png">');
+  gravar('slides/base.css', '.x { background: url(../midia/fundo.png) }');
+  gravar('midia/foto um.png', '1');
+  gravar('midia/fundo.png', '1');
+  const dados = umCom({ tipo: 'ideia', titulo: 'x', desenho: 'slides/a.html', alt: 'x' });
+  const agora = () => digitalDoCarrossel(dados, pasta, marca);
+  const antes = agora();
+  for (const nome of ['midia/.DS_Store', 'slides/Thumbs.db', 'slides/capa-b.html', 'midia/solta.png']) gravar(nome, 'x');
+  assert.equal(agora(), antes);
+  for (const nome of ['midia/foto um.png', 'midia/fundo.png', 'slides/base.css']) {
+    const ultima = agora();
+    gravar(nome, `${fs.readFileSync(path.join(pasta, nome), 'utf8')} 2`);
+    assert.notEqual(agora(), ultima, nome);
+  }
+}));
+
 test('projeto de carrossel nasce na pauta, com o gate dele, e cabe no esquema do estado', () => {
   const e = estadoNovo('p', 'P', 'C');
   assert.equal(e.etapa, 'pauta');
@@ -209,24 +232,84 @@ test('projeto de carrossel nasce na pauta, com o gate dele, e cabe no esquema do
   assert.deepEqual(validarCom('estado', { ...resto, gates }), []);
 });
 
-test('entrega: aprovação e nota precisam ser dos slides como estão agora', () => {
+test('entrega: a nota e a aprovação valem para a versão exata dos slides, e voltar a ela não pede nota nova', () => {
   const t = (min) => new Date(Date.UTC(2026, 11, 4, 10, min)).toISOString();
-  const gerado = Date.parse(t(10));
-  const codigo = (e) => (conferirEntregaDoCarrossel(e, gerado) || {}).codigo;
-  const aprovar = (e, min) => aplicarGate(e, 'carrossel', 'aprovado', 'pode postar', t(min)).estado;
-  const avaliar = (e, nota, min, extra = {}) => registrarAvaliacao(e, { tipo: 'carrossel', nota, pareceCopia: false, quando: t(min), ...extra }).estado;
+  const codigo = (e, peca) => (conferirEntregaDoCarrossel(e, peca) || {}).codigo;
+  const gate = (e, nome, valor, min, peca) => aplicarGate(e, nome, valor, 'pode postar', t(min), peca).estado;
+  const avaliar = (e, nota, min, peca, verdadeReprovada = false) => registrarAvaliacao(e, { tipo: 'carrossel', nota, quando: t(min), peca, verdadeReprovada }).estado;
   const novo = estadoNovo('p', 'P', 'C');
-  assert.equal(codigo(novo), 'CARROSSEL_NAO_APROVADO');
-  assert.equal(codigo(aprovar(novo, 5)), 'CARROSSEL_NAO_APROVADO');
-  assert.equal(codigo(aprovar(novo, 20)), 'AVALIACAO_FALTANDO');
-  assert.equal(codigo(aprovar(avaliar(novo, 9, 5), 20)), 'AVALIACAO_FALTANDO');
-  assert.equal(codigo(aprovar(avaliar(novo, 9, 15), 20)), undefined);
-  const baixa = aprovar(avaliar(novo, AVALIACAO.notaMinima - 1, 15), 20);
-  assert.equal(codigo(baixa), 'NOTA_ABAIXO_DO_MINIMO');
-  assert.equal(codigo(aplicarGate(baixa, 'postar_assim', 'sim', 'posta assim', t(21)).estado), undefined);
-  const falsa = aprovar(avaliar(novo, 9.5, 15, { verdadeReprovada: true }), 20);
-  assert.equal(codigo(aplicarGate(falsa, 'postar_assim', 'sim', 'posta assim', t(21)).estado), 'VERDADE_REPROVADA');
+  assert.equal(codigo(novo, 'a'), 'CARROSSEL_NAO_APROVADO');
+  assert.equal(codigo(gate(novo, 'carrossel', 'aprovado', 1, 'a'), 'a'), 'AVALIACAO_FALTANDO');
+  const boa = gate(avaliar(novo, 9, 1, 'a'), 'carrossel', 'aprovado', 2, 'a');
+  assert.equal(codigo(boa, 'a'), undefined);
+  assert.equal(codigo(boa, 'b'), 'CARROSSEL_NAO_APROVADO');
+  assert.equal(codigo(gate(boa, 'carrossel', 'aprovado', 3, 'b'), 'b'), 'AVALIACAO_FALTANDO');
+  // A rodada 2 piorou: volta à versão "a" e entrega com a nota que ela já tinha.
+  const pior = avaliar(boa, 6, 3, 'b');
+  assert.equal(codigo(gate(pior, 'carrossel', 'aprovado', 4, 'a'), 'a'), undefined);
+  const baixa = gate(pior, 'carrossel', 'aprovado', 4, 'b');
+  assert.equal(codigo(baixa, 'b'), 'NOTA_ABAIXO_DO_MINIMO');
+  assert.equal(codigo(gate(baixa, 'postar_assim', 'sim', 5, 'b'), 'b'), undefined);
+  assert.equal(codigo(gate(baixa, 'postar_assim', 'sim', 5, 'a'), 'b'), 'NOTA_ABAIXO_DO_MINIMO');
+  const falsa = gate(gate(avaliar(novo, 9.5, 1, 'a', true), 'carrossel', 'aprovado', 2, 'a'), 'postar_assim', 'sim', 3, 'a');
+  assert.equal(codigo(falsa, 'a'), 'VERDADE_REPROVADA');
 });
+
+test('voltar à rodada traz o texto e os desenhos dela, e guarda o que estava no projeto', () => comPasta((pasta) => {
+  const projeto = { pasta, arq: (...p) => path.join(pasta, ...p), rel: (...p) => p.join('/') };
+  const gravar = (texto, desenho) => {
+    fs.mkdirSync(projeto.arq('slides'), { recursive: true });
+    fs.writeFileSync(projeto.arq('carrossel.json'), JSON.stringify({ texto }));
+    fs.writeFileSync(projeto.arq('slides', 'a.html'), desenho);
+  };
+  const ler = (...p) => fs.readFileSync(projeto.arq(...p), 'utf8');
+  gravar('um', '<p>1</p>');
+  guardarRodada(projeto, 1, 'codigo-1');
+  assert.equal(pecaDaRodada(projeto, { rodadas: { carrossel: 1 } }), 'codigo-1');
+  gravar('dois', '<p>2</p>');
+  fs.writeFileSync(projeto.arq('slides', 'novo.html'), 'x');
+  voltarParaRodada(projeto, 1);
+  assert.deepEqual([JSON.parse(ler('carrossel.json')).texto, ler('slides', 'a.html')], ['um', '<p>1</p>']);
+  assert.ok(!fs.existsSync(projeto.arq('slides', 'novo.html')));
+  assert.equal(JSON.parse(ler('versoes', 'antes-de-voltar', 'carrossel.json')).texto, 'dois');
+  // Pedir a mesma volta outra vez não apaga o texto que ainda não tinha rodada.
+  assert.equal(voltarParaRodada(projeto, 1), 'codigo-1');
+  assert.equal(JSON.parse(ler('versoes', 'antes-de-voltar', 'carrossel.json')).texto, 'dois');
+}));
+
+test('a troca de pasta deixa a versão nova no lugar, sem sobra', () => comPasta((pasta) => {
+  const [nova, atual] = ['novo', 'atual'].map((n) => path.join(pasta, n));
+  for (const [p, nome] of [[nova, '2.png'], [atual, '1.png']]) {
+    fs.mkdirSync(p);
+    fs.writeFileSync(path.join(p, nome), 'x');
+  }
+  trocarPasta(nova, atual);
+  assert.deepEqual([fs.readdirSync(pasta), fs.readdirSync(atual)], [['atual'], ['2.png']]);
+}));
+
+test('desenho: no miolo, na capa e no resumo, com alt, e com a origem do número que mostra', () => comPasta((pasta) => {
+  fs.mkdirSync(path.join(pasta, 'slides'));
+  const gravar = (html) => fs.writeFileSync(path.join(pasta, 'slides', 'd.html'), html);
+  const s = { tipo: 'ideia', titulo: 'Olha a conta', desenho: 'slides/d.html', alt: 'Uma conta de exemplo' };
+  gravar('<p>Custo</p>');
+  assert.deepEqual(problemasDe(umCom(s), pasta), []);
+  temUm(problemasDe(umCom({ ...s, alt: '' }), pasta), '"desenho" sem "alt"');
+  gravar('<p>R$ 40</p>');
+  temUm(problemasDe(umCom(s), pasta), 'mostra número e falta "origem"');
+  assert.deepEqual(problemasDe(umCom({ ...s, origem: 'conta de exemplo' }), pasta), []);
+  gravar('<!doctype html><html><body><p>Oi</p></body></html>');
+  temUm(problemasDe(umCom(s), pasta), 'é só o miolo');
+  gravar('<p>{{o recibo}}</p>');
+  temUm(problemasDe(umCom(s), pasta), 'sobrou marca {{ }}');
+  gravar('<header>Oi</header>');
+  assert.deepEqual(problemasDe(umCom(s), pasta), []);
+  const resumo = { tipo: 'resumo', titulo: 'Resumo', desenho: 'slides/d.html', alt: 'O resumo' };
+  assert.deepEqual(problemasDe(umCom(resumo), pasta), []);
+  temUm(problemasDe(umCom({ ...resumo, itens: ['um', 'dois'] }), pasta), 'não os dois');
+  const capas = { versao: 1, tema: 'claro', apps_reais: [], legenda: '-', slides: [{ tipo: 'capa', titulo: 'Uma', desenho: 'slides/d.html', alt: 'x' }, { tipo: 'livre', arquivo: 'slides/d.html', alt: 'x' }] };
+  assert.deepEqual(conferirCapas(capas, pasta), []);
+  assert.ok(paginaDoSlide(umCom(s), 2, { marca, pasta }).html.includes('<header>Oi</header>'));
+}));
 
 test('o avaliador do carrossel recebe a régua dele, sem a nota mínima e sem as regras de vídeo', () => {
   const regua = reguaDoPacote(fs.readFileSync(path.join(RAIZ, 'guias', 'regua-do-revisor.md'), 'utf8'), 'carrossel');
@@ -238,4 +321,5 @@ test('o avaliador do carrossel recebe a régua dele, sem a nota mínima e sem as
   assert.equal(pesos.reduce((a, b) => a + b, 0), 10);
   assert.deepEqual(guiasDoPacote('carrossel').map((g) => g[1]), ['regua.md']);
   assert.ok(guiasDoPacote('video').some((g) => g[1] === 'regras.md'));
+  assert.ok(!guiasDoPacote('premissa', true).some((g) => g[1] === 'regras.md'));
 });

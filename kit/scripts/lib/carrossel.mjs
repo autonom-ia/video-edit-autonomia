@@ -4,11 +4,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { PASTAS } from './caminhos.mjs';
+import { PASTAS, daRaiz } from './caminhos.mjs';
 import { CARROSSEL, SLIDES, SLIDES_OBRIGATORIOS, SLIDES_LISTAS, SLIDES_ORIGEM } from './regras.mjs';
 import { validarCom } from './validar.mjs';
 import { caminhoNoProjeto, enderecosExternos } from './telas-livres.mjs';
-import { contarPalavras, palavras } from './texto.mjs';
+import { contarPalavras, palavras, terminaComPontuacao } from './texto.mjs';
+import { textoVisivel } from './texto-visivel.mjs';
 
 const IMAGENS = ['.png', '.jpg', '.jpeg', '.webp'];
 const FOTOS_DA_MARCA = 'minha-marca/';
@@ -56,6 +57,17 @@ function conferirArquivos(s, pasta, anotar) {
   }
 }
 
+// O HTML do assistente também segue as regras: sem internet, sem script e com a origem dos números.
+function conferirHtml(s, pasta, anotar) {
+  for (const campo of ['arquivo', 'desenho']) {
+    if (vazio(s[campo])) continue;
+    const { conteudo, problemas } = lerHtml(s[campo], pasta);
+    problemas.forEach(anotar);
+    if (campo === 'desenho' && vazio(s.alt)) anotar('"desenho" sem "alt": descreva o desenho para quem não enxerga');
+    if (temNumero(textoVisivel(conteudo)) && vazio(s.origem)) anotar(`"${s[campo]}" mostra número e falta "origem" (de onde ele veio, ou "conta de exemplo").${campo === 'arquivo' && !s.moldura ? ' Se for só a numeração do slide, tire e use "moldura": true' : ''}`);
+  }
+}
+
 function conferirSlide(s, pasta, anotar) {
   const campos = SLIDES[s.tipo];
   for (const chave of Object.keys(s)) {
@@ -69,22 +81,33 @@ function conferirSlide(s, pasta, anotar) {
   if (!vazio(s.enfase) && ![s.titulo, s.virada].some((t) => String(t || '').includes(s.enfase))) anotar('"enfase" precisa ser um trecho exato do título');
   conferirLista(s, anotar);
   conferirArquivos(s, pasta, anotar);
+  conferirHtml(s, pasta, anotar);
+  if (textosDoSlide(s).some((t) => t.includes(MARCA_DE_MOLDE))) anotar('sobrou marca {{ }} do molde');
   for (const campo of SLIDES_ORIGEM[s.tipo] || []) {
     if (temNumero(s[campo]) && vazio(s.origem)) anotar(`"${campo}" tem número e falta "origem" (de onde ele veio; não aparece no slide)`);
   }
   if (s.tipo === 'numero' && !vazio(s.numero) && !temNumero(s.numero)) anotar('"numero" precisa ter um número, como "7 de cada 10"');
+  if (!vazio(s.desenho) && !vazio(s.foto || s.imagem)) anotar('use "desenho" ou a imagem, não os dois');
   if (vazio(s.extra) !== vazio(s.extra_curta)) anotar('"extra" e "extra_curta" andam juntos: a situação e o que fazer');
 }
 
-// Slide livre: o HTML do assistente. Devolve { conteudo, problemas }.
-export function lerSlideLivre(s, pasta) {
-  const arquivo = caminhoNoProjeto(pasta, s.arquivo);
+const TAGS_DE_PAGINA = ['<!doctype', '<html', '<head', '<body'];
+const FIM_DO_NOME = ['>', '/', ' ', '\n', '\r', '\t'];
+// "<head>" sim, "<header>" não.
+const temTag = (html, tag) => html.split(tag).slice(1).some((resto) => resto === '' || FIM_DO_NOME.includes(resto[0]));
+
+// HTML do assistente (slide livre ou desenho). Devolve { conteudo, problemas }.
+export function lerHtml(relativo, pasta) {
+  const arquivo = caminhoNoProjeto(pasta, relativo);
   if (!arquivo || !fs.existsSync(arquivo) || path.extname(arquivo).toLowerCase() !== '.html') {
-    return { conteudo: '', problemas: [`o arquivo "${s.arquivo}" precisa ser um .html que existe dentro do projeto`] };
+    return { conteudo: '', problemas: [`o arquivo "${relativo}" precisa ser um .html que existe dentro do projeto`] };
   }
   const conteudo = fs.readFileSync(arquivo, 'utf8');
   const problemas = enderecosExternos(conteudo).map((e) => `busca coisa na internet (${e}): ponha o arquivo em midia/, dentro do projeto`);
-  if (conteudo.toLowerCase().includes('<script')) problemas.push('slide é imagem parada: use só HTML e CSS, sem <script>');
+  const minusculo = conteudo.toLowerCase();
+  if (TAGS_DE_PAGINA.some((t) => temTag(minusculo, t))) problemas.push(`"${relativo}" é só o miolo: sem <html>, <head> nem <body>. Para o fundo, use um <div> que ocupe tudo`);
+  if (temTag(minusculo, '<script')) problemas.push('slide é imagem parada: use só HTML e CSS, sem <script>');
+  if (conteudo.includes(MARCA_DE_MOLDE)) problemas.push(`sobrou marca {{ }} em "${relativo}"`);
   return { conteudo, problemas };
 }
 
@@ -100,7 +123,8 @@ function conferirConjunto(dados, anotar) {
   if (tipos.filter((t) => t === 'resumo').length > 1) anotar('', 'só um resumo por carrossel');
   const pares = tipos.filter((t) => t === 'par').length;
   dados.slides.forEach((s, i) => {
-    if (s.tipo === 'resumo' && vazio(s.itens) && pares < 2) anotar(i + 1, 'sem "itens", o resumo usa os slides "par": precisa de 2 ou mais');
+    if (s.tipo === 'resumo' && vazio(s.desenho) && vazio(s.itens) && pares < 2) anotar(i + 1, 'sem "itens" e sem "desenho", o resumo usa os slides "par": precisa de 2 ou mais');
+    if (s.tipo === 'resumo' && !vazio(s.desenho) && !vazio(s.itens)) anotar(i + 1, 'no resumo, use "itens" ou "desenho", não os dois');
     if (s.tipo === 'resumo' && !vazio(s.itens) && !vazio(s.extra)) anotar(i + 1, '"extra" só entra no resumo montado com os "par"; com "itens", ponha a linha nos itens');
     // Texto dentro de imagem não se copia: o pedido para a IA vai inteiro na legenda.
     if (s.tipo === 'comando' && !vazio(s.comando) && !umaLinha(dados.legenda).includes(umaLinha(s.comando))) {
@@ -110,7 +134,7 @@ function conferirConjunto(dados, anotar) {
   if ([...dados.legenda].length > CARROSSEL.legendaMax) anotar('', `a legenda tem ${[...dados.legenda].length} caracteres; o Instagram aceita ${CARROSSEL.legendaMax}`);
 }
 
-// Só as capas candidatas (./estudio capas): cada slide por si, sem as regras do conjunto.
+// Só as capas candidatas (./estudio capas): cada uma por si, sem as regras do conjunto.
 export function conferirCapas(dados, pasta) {
   const doEsquema = validarCom('carrossel', { ...dados, slides: [...dados.slides, { tipo: 'cta' }] });
   if (doEsquema.length) return doEsquema.map((e) => ({ slide: 'capas', problema: `${e.caminho}: ${e.problema}` }));
@@ -127,8 +151,6 @@ export function conferirCarrossel(dados, pasta) {
   if (doEsquema.length) return { problemas: doEsquema.map((e) => ({ slide: 'carrossel', problema: `${e.caminho}: ${e.problema}` })), avisos: [] };
   dados.slides.forEach((s, i) => {
     conferirSlide(s, pasta, (p) => anotar(i + 1, p));
-    if (textosDoSlide(s).some((t) => t.includes(MARCA_DE_MOLDE))) anotar(i + 1, 'sobrou marca {{ }} do molde');
-    if (s.tipo === 'livre' && !vazio(s.arquivo)) lerSlideLivre(s, pasta).problemas.forEach((p) => anotar(i + 1, p));
   });
   if (dados.legenda.includes(MARCA_DE_MOLDE)) anotar('', 'sobrou marca {{ }} do molde na legenda');
   conferirConjunto(dados, anotar);
@@ -143,8 +165,9 @@ export function conferirCarrossel(dados, pasta) {
 
 const comAspas = (s) => (s.aspas === false ? s.frase : `“${s.frase}”`);
 
-// As linhas do resumo: os itens escritos ou, sem eles, uma por slide "par".
+// As linhas do resumo: os itens escritos ou, sem eles, uma por slide "par". Com desenho, é ele que mostra.
 export function linhasDoResumo(s, slides) {
+  if (!vazio(s.desenho)) return [];
   if (!vazio(s.itens)) return s.itens.map((texto) => ({ titulo: '', texto }));
   const linhas = slides.filter((x) => x.tipo === 'par').map((p) => ({ titulo: comAspas(p), texto: p.curta }));
   if (!vazio(s.extra)) linhas.push({ titulo: s.extra, texto: s.extra_curta });
@@ -169,7 +192,8 @@ export function textoAlternativo(dados) {
   return dados.slides.map((s, i) => {
     const escrito = s.tipo === 'livre' ? '' : leitura(s, dados.slides);
     const imagem = vazio(s.alt) ? '' : s.tipo === 'livre' ? s.alt : `Imagem: ${s.alt}`;
-    return `Slide ${i + 1}: ${[escrito, imagem].filter(Boolean).join('. ')}`;
+    const liga = escrito && imagem ? (terminaComPontuacao(escrito) ? ' ' : '. ') : '';
+    return `Slide ${i + 1}: ${escrito}${liga}${imagem}`;
   }).join('\n');
 }
 
@@ -177,26 +201,40 @@ export function origens(dados) {
   return dados.slides.map((s, i) => ({ slide: i + 1, origem: s.origem })).filter((o) => !vazio(o.origem));
 }
 
-// Muda quando muda qualquer coisa que aparece nos slides: o texto, uma imagem, um HTML ou a marca.
-// O entregar usa isto para não entregar slide velho.
+const COM_TEXTO = ['.html', '.css', '.svg'];
+
+function arquivosDe(pasta) {
+  if (!fs.existsSync(pasta)) return [];
+  return fs.readdirSync(pasta, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))
+    .flatMap((item) => (item.isDirectory() ? arquivosDe(path.join(pasta, item.name)) : [path.join(pasta, item.name)]));
+}
+
+// Os arquivos que o HTML do assistente usa: ele, o que ele cita e o que os citados citam. Rascunho
+// solto e arquivo que o sistema cria sozinho (.DS_Store, Thumbs.db) não mudam os slides.
+function arquivosDoHtml(dados, pasta) {
+  const usados = dados.slides.flatMap((s) => [s.arquivo, s.desenho]).filter(Boolean).map((r) => caminhoNoProjeto(pasta, r)).filter((a) => a && fs.existsSync(a));
+  if (!usados.length) return [];
+  const possiveis = ['slides', 'midia'].flatMap((n) => arquivosDe(path.join(pasta, n)));
+  for (let i = 0; i < usados.length; i += 1) {
+    if (!COM_TEXTO.includes(path.extname(usados[i]).toLowerCase())) continue;
+    const texto = fs.readFileSync(usados[i], 'utf8');
+    for (const a of possiveis) {
+      const nome = path.basename(a);
+      if (!usados.includes(a) && (texto.includes(nome) || texto.includes(encodeURIComponent(nome)) || texto.includes(encodeURI(nome)))) usados.push(a);
+    }
+  }
+  return [...new Set(usados)];
+}
+
+// Muda quando muda qualquer coisa que aparece nos slides: o texto, uma imagem, um HTML, o logo ou a
+// letra. A nota do avaliador e a aprovação do aluno valem para esta versão da peça, e só para ela.
 export function digitalDoCarrossel(dados, pasta, marca) {
   const h = crypto.createHash('sha256');
   h.update(JSON.stringify(dados));
   h.update(JSON.stringify({ nome: marca.nome, arroba: marca.arroba, logo: marca.logo, cores: marca.cores, fontes: marca.fontes }));
-  for (const s of dados.slides) {
-    for (const campo of ['foto', 'imagem', 'arquivo']) {
-      if (vazio(s[campo])) continue;
-      const arquivo = acharArquivo(pasta, s[campo]);
-      if (arquivo && fs.existsSync(arquivo)) h.update(fs.readFileSync(arquivo));
-    }
-  }
-  // O slide livre usa imagens que só o HTML dele cita: a pasta de mídia inteira entra na conta.
-  const midia = path.join(pasta, 'midia');
-  if (dados.slides.some((s) => s.tipo === 'livre') && fs.existsSync(midia)) {
-    for (const nome of fs.readdirSync(midia).sort()) {
-      const arquivo = path.join(midia, nome);
-      if (fs.statSync(arquivo).isFile()) h.update(nome).update(fs.readFileSync(arquivo));
-    }
-  }
+  const daMarca = [marca.logo, marca.fontes.titulo.arquivo, marca.fontes.leitura.arquivo].filter(Boolean).map(daRaiz);
+  const dosSlides = dados.slides.flatMap((s) => [s.foto, s.imagem]).filter(Boolean).map((r) => acharArquivo(pasta, r));
+  for (const arquivo of [...daMarca, ...dosSlides]) if (arquivo && fs.existsSync(arquivo)) h.update(fs.readFileSync(arquivo));
+  for (const arquivo of arquivosDoHtml(dados, pasta)) h.update(path.basename(arquivo)).update(fs.readFileSync(arquivo));
   return h.digest('hex');
 }

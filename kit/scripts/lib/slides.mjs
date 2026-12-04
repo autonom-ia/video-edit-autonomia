@@ -11,7 +11,7 @@ import { contraste, hexParaRgb, rgbParaHex } from './cores.mjs';
 import { escaparHtml as e } from './texto.mjs';
 import { fotografarELerDom } from './chrome.mjs';
 import { falha } from './saida.mjs';
-import { acharArquivo, lerSlideLivre, linhasDoResumo } from './carrossel.mjs';
+import { acharArquivo, lerHtml, linhasDoResumo } from './carrossel.mjs';
 
 const MOLDE = path.join(KIT, 'molde', 'carrossel');
 const AO_MESMO_TEMPO = 3;
@@ -62,10 +62,9 @@ export function coresDoSlide(marca, tema, ehPonta) {
     'forte-letra': primeiraQueAparece([c.principal, c.destaque, texto], fundo, 3.1),
     'forte-texto': textoSobre(forte, c),
     papel: c.papel,
+    'papel-texto': textoSobre(c.papel, c, 7),
   };
 }
-
-const ehEscuro = (cor) => contraste(cor, '#ffffff') > contraste(cor, '#000000');
 
 // ---------- HTML de cada tipo ----------
 
@@ -82,10 +81,10 @@ const titulo = (s, minimo = 56) => (s.titulo ? `<h2 data-ajuste="${minimo}">${co
 const aspas = (s, html) => (s.aspas === false ? html : `“${html}”`);
 const SETA = '<svg class="seta" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 12h56M48 3l11 9-11 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-function assinatura(marca, fundo) {
+// Se o logo some neste fundo, a conferencia.js põe uma chapa atrás dele.
+function assinatura(marca) {
   if (!marca.logo) return `<span class="nome">${e(marca.nome)}</span>`;
-  const chapa = ehEscuro(fundo) ? ' chapa' : '';
-  return `<span class="logo${chapa}"><img data-logo src="${e(url(daRaiz(marca.logo)))}" alt=""></span>`;
+  return `<span class="logo"><img data-logo src="${e(url(daRaiz(marca.logo)))}" alt=""></span>`;
 }
 
 function imagem(s, campo, ctx, classe) {
@@ -93,9 +92,12 @@ function imagem(s, campo, ctx, classe) {
   return `<figure class="${classe}"><img src="${e(url(acharArquivo(ctx.pasta, s[campo])))}" alt="${e(s.alt)}" style="object-position:50% ${foco}%"></figure>`;
 }
 
+const desenho = (s, ctx, classe = 'desenho') => (s.desenho ? `<div class="${classe}">${lerHtml(s.desenho, ctx.pasta).conteudo}</div>` : '');
+
 const CORPOS = {
-  ideia: (s) => `${titulo(s, 72)}${paragrafo('texto', s.texto)}`,
-  passo: (s, ctx) => `<span class="numero-do-passo">${ctx.passo}</span>${titulo(s)}${paragrafo('texto', s.texto)}${s.imagem ? imagem(s, 'imagem', ctx, 'print') : ''}`,
+  livre: (s, ctx) => lerHtml(s.arquivo, ctx.pasta).conteudo,
+  ideia: (s, ctx) => `${titulo(s, 72)}${paragrafo('texto', s.texto)}${desenho(s, ctx)}`,
+  passo: (s, ctx) => `<span class="numero-do-passo">${ctx.passo}</span>${titulo(s)}${paragrafo('texto', s.texto)}${s.imagem ? imagem(s, 'imagem', ctx, 'print') : ''}${desenho(s, ctx)}`,
   print: (s, ctx) => `${titulo(s, 48)}${imagem(s, 'imagem', ctx, 'print')}${paragrafo('texto', s.texto)}`,
   foto: (s) => `${titulo(s)}${paragrafo('texto', s.texto)}`,
   lista: (s) => `${titulo(s)}<ul class="lista">${s.itens.map((i) => `<li data-ajuste="36">${e(i)}</li>`).join('')}</ul>`,
@@ -106,9 +108,9 @@ const CORPOS = {
   conversa: (s) => `${titulo(s, 48)}<div class="conversa">${s.nome ? `<p class="quem">${e(s.nome)}</p>` : ''}${s.mensagens
     .map((m) => `<p class="balao ${m.de}" data-ajuste="34">${e(m.texto)}</p>`).join('')}</div>${paragrafo('texto', s.texto)}`,
   comando: (s) => `${titulo(s, 48)}<div class="comando" data-ajuste="32">${e(s.comando)}</div>${paragrafo('texto', s.texto)}`,
-  resumo: (s, ctx) => `${titulo(s, 48)}<ol class="resumo">${linhasDoResumo(s, ctx.slides)
-    .map((l) => `<li><div>${paragrafo('q', l.titulo, 34)}${paragrafo('r', l.texto, 34)}</div></li>`).join('')}</ol>`,
-  cta: (s) => `${titulo(s, 84)}${s.palavra ? `<p class="palavra"><span>Comente</span><b data-ajuste="52">${e(s.palavra)}</b></p>` : ''}${paragrafo('texto', s.texto)}`,
+  resumo: (s, ctx) => (s.desenho ? `${titulo(s, 48)}${desenho(s, ctx)}` : `${titulo(s, 48)}<ol class="resumo">${linhasDoResumo(s, ctx.slides)
+    .map((l) => `<li><div>${paragrafo('q', l.titulo, 34)}${paragrafo('r', l.texto, 34)}</div></li>`).join('')}</ol>`),
+  cta: (s, ctx) => `${titulo(s, 84)}${s.palavra ? `<p class="palavra"><span>Comente</span><b data-ajuste="52">${e(s.palavra)}</b></p>` : ''}${paragrafo('texto', s.texto)}${desenho(s, ctx)}`,
 };
 
 const ROTULOS = { comando: 'Para copiar da legenda', resumo: 'Resumo para salvar' };
@@ -120,9 +122,9 @@ function rotuloDe(s, ctx) {
 }
 
 function capa(s, ctx) {
-  const foto = s.foto ? imagem(s, 'foto', ctx, 'retrato') : '';
+  const foto = s.foto ? imagem(s, 'foto', ctx, 'retrato') : desenho(s, ctx, 'arte');
   return `<main class="slide t-capa${foto ? ' com-foto' : ''}">${foto}
-    ${foto ? '' : `<div class="topo">${assinatura(ctx.marca, ctx.fundo)}</div>`}
+    ${foto ? '' : `<div class="topo">${assinatura(ctx.marca)}</div>`}
     <div class="corpo">${s.rotulo ? `<p class="publico">${e(s.rotulo)}</p>` : ''}
       <h1 data-ajuste="76">${aspas({ aspas: s.aspas === true }, comEnfase(s.titulo, s.enfase))}</h1>
       ${s.virada ? `<p class="virada">${comEnfase(s.virada, s.enfase)}</p>` : ''}</div>
@@ -131,14 +133,13 @@ function capa(s, ctx) {
 
 function corpoDoSlide(s, ctx) {
   const fio = `<div class="fio" style="width:${Math.round((ctx.n / ctx.total) * 100)}%"></div>`;
-  if (s.tipo === 'livre') return `<main class="slide t-livre">${lerSlideLivre(s, ctx.pasta).conteudo}</main>`;
+  if (s.tipo === 'livre' && !s.moldura) return `<main class="slide t-livre">${CORPOS.livre(s, ctx)}</main>`;
   if (s.tipo === 'capa') return capa(s, ctx);
   const retrato = s.tipo === 'foto' ? imagem(s, 'imagem', ctx, 'retrato') : '';
-  const sobre = retrato ? ' data-sobre-foto' : '';
-  return `<main class="slide t-${s.tipo}${s.imagem ? ' com-imagem' : ''}">${retrato}
-    <div class="topo"${sobre}><span class="rotulo" data-pequeno>${e(rotuloDe(s, ctx))}</span><span class="conta" data-pequeno>${ctx.n}/${ctx.total}</span></div>
+  return `<main class="slide ${s.tipo === 'livre' ? 't-emoldurado' : `t-${s.tipo}`}${s.imagem || s.desenho ? ' com-imagem' : ''}">${retrato}
+    <div class="topo"><span class="rotulo" data-pequeno>${e(rotuloDe(s, ctx))}</span><span class="conta" data-pequeno>${ctx.n}/${ctx.total}</span></div>
     <div class="corpo"><div class="miolo">${CORPOS[s.tipo](s, ctx)}</div></div>
-    <div class="pe">${assinatura(ctx.marca, ctx.fundo)}<span class="arroba" data-pequeno>${e(ctx.marca.arroba)}</span></div>${fio}</main>`;
+    <div class="pe">${assinatura(ctx.marca)}<span class="arroba" data-pequeno>${e(ctx.marca.arroba)}</span></div>${fio}</main>`;
 }
 
 // A página inteira de um slide. "corpo" vai separado para a checagem de marca, que não olha o CSS do molde.
@@ -147,9 +148,9 @@ export function paginaDoSlide(dados, n, { marca, pasta, todasSaoCapa = false }) 
   const total = dados.slides.length;
   const cores = coresDoSlide(marca, dados.tema, todasSaoCapa || n === 1 || n === total);
   const passos = dados.slides.map((x, i) => (x.tipo === 'passo' ? i + 1 : 0)).filter(Boolean);
-  const corpo = corpoDoSlide(s, { n, total, marca, pasta, fundo: cores.fundo, slides: dados.slides, passo: passos.indexOf(n) + 1, passos: passos.length });
+  const corpo = corpoDoSlide(s, { n, total, marca, pasta, slides: dados.slides, passo: passos.indexOf(n) + 1, passos: passos.length });
   const tokens = Object.entries(cores).map(([k, v]) => `--${k}: ${v};`).join(' ');
-  const limites = JSON.stringify({ fonte: CARROSSEL.fonteMinima, pequena: CARROSSEL.fonteMinimaPequena, contraste: CARROSSEL.contrasteMinimo, contrasteGrande: CARROSSEL.contrasteMinimoGrande, esticada: CARROSSEL.imagemEsticadaMax });
+  const limites = JSON.stringify({ fonte: CARROSSEL.fonteMinima, pequena: CARROSSEL.fonteMinimaPequena, contraste: CARROSSEL.contrasteMinimo, contrasteGrande: CARROSSEL.contrasteMinimoGrande, esticada: CARROSSEL.imagemEsticadaMax, printLargura: CARROSSEL.printLarguraMin });
   const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><base href="${e(`${url(pasta)}/`)}">
 <style>${fontFaces(marca, (rel) => url(daRaiz(rel)))}
@@ -160,11 +161,14 @@ ${fs.readFileSync(path.join(MOLDE, 'conferencia.js'), 'utf8')}</script></body></
   return { html, corpo };
 }
 
+const INICIO = '@@CONFERIDO:';
+const FIM = ':FIM@@';
+
 function problemasDoDom(dom) {
-  const marcador = '<body data-conferencia="';
-  const i = dom.indexOf(marcador);
-  if (i === -1) falha('CHROME_NAO_ABRIU', { detalhe: 'o slide não terminou de carregar' });
-  return JSON.parse(decodeURIComponent(dom.slice(i + marcador.length, dom.indexOf('"', i + marcador.length))));
+  const i = dom.lastIndexOf(INICIO);
+  const f = dom.indexOf(FIM, i);
+  if (i === -1 || f === -1) falha('SLIDE_NAO_ABRIU', {});
+  return JSON.parse(decodeURIComponent(dom.slice(i + INICIO.length, f)));
 }
 
 export const nomeDoSlide = (n, tipo) => `${String(n).padStart(2, '0')}-${tipo}.png`;

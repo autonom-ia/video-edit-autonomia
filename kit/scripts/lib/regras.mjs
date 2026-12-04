@@ -259,24 +259,25 @@ export const CARROSSEL = Object.freeze({
   contrasteMinimo: 4.5,
   contrasteMinimoGrande: 3, // letra de 56 px ou mais
   imagemEsticadaMax: 1.05,
+  printLarguraMin: 600, // print de celular inteiro, em pé, fica mais estreito que isto e não se lê
   temas: ['claro', 'escuro', 'cor'],
 });
 
 // Cada tipo de slide: campo -> máximo de palavras (null = sem limite de palavras).
 export const SLIDES = Object.freeze({
-  capa: { rotulo: 12, titulo: 12, aspas: null, virada: 12, enfase: null, foto: null, foco: null, alt: 60, origem: null },
-  ideia: { rotulo: 5, titulo: 10, texto: 35, enfase: null, origem: null },
-  passo: { rotulo: 5, titulo: 10, texto: 30, enfase: null, imagem: null, alt: 60, origem: null },
+  capa: { rotulo: 12, titulo: 12, aspas: null, virada: 12, enfase: null, foto: null, foco: null, desenho: null, alt: 60, origem: null },
+  ideia: { rotulo: 5, titulo: 10, texto: 35, enfase: null, desenho: null, alt: 60, origem: null },
+  passo: { rotulo: 5, titulo: 10, texto: 30, enfase: null, imagem: null, desenho: null, alt: 60, origem: null },
   print: { rotulo: 5, titulo: 10, imagem: null, alt: 60, texto: 20, enfase: null, origem: null },
   foto: { rotulo: 5, titulo: 10, texto: 25, imagem: null, foco: null, alt: 60, enfase: null, origem: null },
   lista: { rotulo: 5, titulo: 10, itens: null, enfase: null, origem: null },
   numero: { rotulo: 5, numero: 4, base: 16, texto: 20, origem: null },
   par: { rotulo: 5, frase: 10, aspas: null, nao: 14, sim: 25, curta: 10, rotulo_nao: 3, rotulo_sim: 3, origem: null },
   conversa: { rotulo: 5, titulo: 10, nome: 3, mensagens: null, texto: 20, enfase: null, origem: null },
-  comando: { rotulo: 5, titulo: 10, comando: 80, texto: 20, enfase: null },
-  resumo: { rotulo: 5, titulo: 10, itens: null, extra: 8, extra_curta: 10, enfase: null, origem: null },
-  cta: { rotulo: 5, titulo: 10, palavra: 1, texto: 25, enfase: null, origem: null },
-  livre: { arquivo: null, alt: 60, origem: null },
+  comando: { rotulo: 5, titulo: 10, comando: 80, texto: 20, enfase: null, origem: null },
+  resumo: { rotulo: 5, titulo: 10, itens: null, extra: 8, extra_curta: 10, enfase: null, desenho: null, alt: 60, origem: null },
+  cta: { rotulo: 5, titulo: 10, palavra: 1, texto: 25, enfase: null, desenho: null, alt: 60, origem: null },
+  livre: { rotulo: 5, arquivo: null, moldura: null, alt: 60, origem: null },
 });
 
 export const SLIDES_OBRIGATORIOS = Object.freeze({
@@ -302,12 +303,14 @@ export const SLIDES_LISTAS = Object.freeze({
   conversa: { campo: 'mensagens', min: 1, max: 5, palavras: 35 },
 });
 
-// Onde um número é afirmação de dado e precisa de "origem" (não aparece no slide). Em par, passo,
-// print, conversa e comando o número costuma ser exemplo ou instrução.
+// Onde um número costuma ser afirmação de dado e precisa de "origem" (não aparece no slide). Em par,
+// passo, print, conversa e comando ele costuma ser exemplo ou instrução, e a origem é opcional.
+// No slide livre e no desenho vale o texto que aparece (conferirHtml, em carrossel.mjs).
 export const SLIDES_ORIGEM = Object.freeze({
   capa: ['rotulo', 'titulo', 'virada'],
   ideia: ['titulo', 'texto'],
   foto: ['titulo', 'texto'],
   lista: ['titulo', 'itens'],
+  resumo: ['titulo', 'itens', 'extra_curta'],
   cta: ['titulo', 'texto'],
 });
