@@ -4,12 +4,12 @@ import path from 'node:path';
 import { PASTAS, relativoARaiz } from '../lib/caminhos.mjs';
 import { exigir, escolha } from '../lib/args.mjs';
 import { escreverJson } from '../lib/json.mjs';
-import { estadoNovo } from '../lib/projeto.mjs';
+import { estadoNovo, CAMINHOS } from '../lib/projeto.mjs';
 import { slug, hoje } from '../lib/texto.mjs';
 
 export default async function novoProjeto({ opcoes }) {
   const titulo = exigir(opcoes, 'titulo').trim();
-  const caminho = escolha(opcoes, 'caminho', ['A', 'B']);
+  const caminho = escolha(opcoes, 'caminho', CAMINHOS);
   const base = `${hoje()}-${slug(titulo)}`;
   let nome = base;
   let n = 2;

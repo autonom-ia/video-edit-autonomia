@@ -1,0 +1,62 @@
+{
+  "versao": 1,
+  "tema": "claro",
+  "molde": "nao-responda-isso",
+  "apps_reais": [],
+  "legenda": "{{linha 1: o pedido, ou a frase que resume o que a pessoa leva}}\n\n{{2 a 4 parágrafos curtos, com as palavras que alguém digitaria na busca}}\n\n{{o mesmo pedido do último slide}}",
+  "slides": [
+    {
+      "tipo": "capa",
+      "rotulo": "{{para quem é}}",
+      "titulo": "{{a frase que essa pessoa ouve toda semana}}",
+      "aspas": true,
+      "virada": "{{o que não fazer}}"
+    },
+    {
+      "tipo": "ideia",
+      "titulo": "{{o que ela perde quando responde no automático}}",
+      "texto": "{{por que isso acontece}}"
+    },
+    {
+      "tipo": "par",
+      "rotulo": "{{quando o cliente disser}}",
+      "frase": "{{frase 1}}",
+      "nao": "{{a resposta comum}}",
+      "sim": "{{a resposta que anda, com uma pergunta no fim}}",
+      "curta": "{{a resposta em poucas palavras, para o resumo}}",
+      "rotulo_nao": "Não mande",
+      "rotulo_sim": "Mande"
+    },
+    {
+      "tipo": "par",
+      "rotulo": "{{quando o cliente disser}}",
+      "frase": "{{frase 2}}",
+      "nao": "{{...}}",
+      "sim": "{{...}}",
+      "curta": "{{...}}",
+      "rotulo_nao": "Não mande",
+      "rotulo_sim": "Mande"
+    },
+    {
+      "tipo": "par",
+      "rotulo": "{{quando o cliente disser}}",
+      "frase": "{{frase 3}}",
+      "nao": "{{...}}",
+      "sim": "{{...}}",
+      "curta": "{{...}}",
+      "rotulo_nao": "Não mande",
+      "rotulo_sim": "Mande"
+    },
+    {
+      "tipo": "resumo",
+      "titulo": "{{título que se entende sozinho}}",
+      "extra": "{{situação sem frase, como quem some}}",
+      "extra_curta": "{{o que fazer}}"
+    },
+    {
+      "tipo": "cta",
+      "titulo": "{{um pedido só}}",
+      "texto": "{{quando usar}}"
+    }
+  ]
+}

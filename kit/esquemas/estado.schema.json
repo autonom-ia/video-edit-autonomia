@@ -28,7 +28,8 @@
     "caminho": {
       "enum": [
         "A",
-        "B"
+        "B",
+        "C"
       ]
     },
     "etapa": {
@@ -47,6 +48,7 @@
         "previa",
         "trilha",
         "qa",
+        "slides",
         "revisao",
         "final",
         "postagem",
@@ -94,6 +96,12 @@
             "string",
             "null"
           ]
+        },
+        "carrossel": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -110,6 +118,10 @@
           "minimum": 0
         },
         "video": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "carrossel": {
           "type": "integer",
           "minimum": 0
         }
