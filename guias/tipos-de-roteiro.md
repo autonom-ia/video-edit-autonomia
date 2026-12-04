@@ -15,7 +15,7 @@ Antes de escrever, decida três coisas em silêncio: **a ideia que se conta**, *
 - **Tem uma coisa dentro:** um objeto, um gesto, um lugar. "Pão com ovo é jantar" se conta. "Escolha antes que a fome escolha por você" é frase de cartaz: todo mundo concorda e ninguém repete.
 - **Cabe em até 8 palavras** e faz alguém discordar, rir ou se sentir aliviado.
 - **É uma só.** Se apareceram duas boas, a segunda é outro vídeo.
-- Se o aluno tem uma frase ou uma decisão que só ele diria (em `minha-marca/voz.md` ou no briefing), ela entra no vídeo. Não troque por uma sua.
+- Se o aluno tem uma frase ou uma decisão que só ele diria (em `minha-marca/voz.md` ou no briefing), ela entra no vídeo, no ponto da cena que a explica. Solta antes do pedido, vira slogan. Não troque por uma sua.
 
 ## 1. O trabalho do vídeo
 
