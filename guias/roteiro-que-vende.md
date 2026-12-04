@@ -16,6 +16,8 @@ Quatro sinais de que a frase não vende:
 
 ## A estrutura
 
+Esta é a ordem da **demonstração**. Para atrair gente nova, contar um bastidor, defender uma opinião ou contar uma história, a ordem é outra e está em `guias/tipos-de-roteiro.md`. O teste de cada frase, o gancho, a entrega até o segundo 8 e o pedido valem para todos.
+
 Todo roteiro de demonstração, caso ou dica nasce nesta ordem. É um esqueleto, não uma fôrma: junte ou pule um bloco quando o vídeo pedir. O mais pulado é a chamada. A cena e o mecanismo ficam sempre.
 
 | # | Bloco | O que faz | Exemplo (nicho de nutrição) |
@@ -83,6 +85,6 @@ Gancho, chamada e cena juntos passam de 8 segundos. A entrega chega antes pela t
 
 1. Leia a fala inteira em voz alta, como o aluno falaria.
 2. Faça o teste de cada frase. Corte as que não fazem querer.
-3. Confira se cada bloco da estrutura existe ou se foi pulado de propósito. Leia o gancho e a frase seguinte juntos: a segunda continua a primeira? A cena está lá?
+3. Confira se cada bloco da estrutura existe ou se foi pulado de propósito. Leia o gancho e a frase seguinte juntos: a segunda continua a primeira? Na demonstração, a cena está lá?
 4. Conte os passos falados do mecanismo: até 3, sem conta de cabeça.
 5. Confira a verdade: nada inventado, nada além das provas, cena sem dizer que é cliente.

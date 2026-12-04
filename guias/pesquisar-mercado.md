@@ -43,7 +43,7 @@ Para cada anúncio, anote:
 
 ## 4. Orgânico das referências (o que o mercado posta)
 
-Leia os últimos Reels de cada perfil da lista do aluno, só lendo. Nunca peça senha. Nunca use robô de coleta.
+Leia os últimos Reels de cada perfil da lista do aluno, só lendo. Nunca peça senha. Nunca use robô de coleta no Instagram.
 
 - **Múltiplo:** as visualizações do Reel divididas pela mediana do próprio perfil. Acima de 3x é sinal. De 1,5x a 3x é acima do normal e só conta junto com outro sinal (salvamento, compartilhamento, outra conta fazendo igual). Abaixo de 1,5x é o dia normal da conta.
 - **Salvamento e compartilhamento valem mais que curtida.**
@@ -56,6 +56,20 @@ Leia os últimos Reels de cada perfil da lista do aluno, só lendo. Nunca peça 
 | Conversa | meses | um tema que o público discute há muito tempo |
 
 - Formato que veio de um nicho vizinho vale mais que um já gasto no nicho do aluno.
+
+## 4b. O que estourou no YouTube (medido)
+
+O YouTube mostra as visualizações de todo vídeo, e o assunto que estoura lá costuma servir para o Reel. O `./estudio estouros` faz a conta sozinho: lê os 30 vídeos mais recentes de cada canal, pula os 3 mais novos, tira a mediana dos 12 seguintes e marca o que passou de 3 vezes.
+
+Como ler o resultado:
+- **Junte por assunto, não por frase.** "A IA fez este vídeo inteiro" é um assunto. O título de alguém não é.
+- **Três vídeos em dois canais ou mais é receita.** Um canal só é aposta.
+- **`sinal_fraco`:** o canal costuma ter menos de 500 visualizações, então o múltiplo impressiona mais do que o vídeo andou. Vale como pista de assunto, nunca como prova.
+- **Olhe também os `fracos`.** O tipo de vídeo que afunda sempre ensina tanto quanto o que estoura.
+- **É YouTube, não Instagram.** Com `--aba videos`, é vídeo longo. Diga isso nas anotações e não prometa o mesmo número no Reel.
+- **O múltiplo não diz o porquê.** Pode ter sido o assunto, uma notícia, uma parceria ou anúncio.
+
+É pesquisa, não coleta em volume: no máximo 12 canais por vez e uma rodada por mês. Medir mais canais no mesmo dia soma ao arquivo daquele dia.
 
 ## 5. Contar direito
 

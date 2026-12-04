@@ -25,7 +25,7 @@ Comandos: no Mac e no Windows com Git Bash, `./estudio <comando>`. No PowerShell
 ## Passo a passo
 
 ### 1. Montar o pacote
-Rode `./estudio pacote-revisor --projeto P --tipo <tipo> --rodada N`. Ele cria `projetos/P/revisor/<tipo>-rodada-N/` com o roteiro, a legenda (se houver), o resumo do briefing, a direção de arte, as regras e a régua. No tipo `roteiro`, também o guia `roteiro-que-vende.md`. No tipo `video`, também as folhas de quadros, a transcrição e a folha de som. No tipo `carrossel`, o pacote é outro: os slides, a capa no perfil, a legenda, o texto alternativo, a origem dos números, o resumo do briefing e a régua. Ele nunca põe vídeo de referência, a nota mínima, as suas notas dos ganchos, os ganchos preteridos nem a hipótese: não acrescente nada disso.
+Rode `./estudio pacote-revisor --projeto P --tipo <tipo> --rodada N`. Ele cria `projetos/P/revisor/<tipo>-rodada-N/` com o roteiro, a legenda (se houver), o resumo do briefing, a direção de arte, as regras e a régua. No tipo `roteiro`, também os guias `roteiro-que-vende.md` e `tipos-de-roteiro.md`. No tipo `video`, também as folhas de quadros, a transcrição e a folha de som. No tipo `carrossel`, o pacote é outro: os slides, a capa no perfil, a legenda, o texto alternativo, a origem dos números, o resumo do briefing e a régua. Ele nunca põe vídeo de referência, a nota mínima, as suas notas dos ganchos, os ganchos preteridos, a hipótese nem o `copy.md`: não acrescente nada disso.
 
 `N` é o número de pastas `projetos/P/revisor/<tipo>-rodada-*` que já existem, mais 1. Depois de montar, registre com `./estudio estado --projeto P --nota "avaliacao <tipo> rodada N"`.
 

@@ -1,6 +1,6 @@
 ---
 name: pesquisar-mercado
-description: Descobre com o aluno com quem ele disputa atenção, lê o que esse mercado está anunciando na biblioteca de anúncios da Meta e postando nos perfis de referência, e traduz o que funciona para o nicho dele, em pautas prontas para a criação de roteiro. Use quando o aluno perguntar o que está funcionando no mercado dele, o que os concorrentes anunciam, o que está em alta, pedir pesquisa de mercado ou ideias a partir do que outros perfis fazem.
+description: Descobre com o aluno com quem ele disputa atenção, lê o que esse mercado está anunciando na biblioteca de anúncios da Meta e postando nos perfis de referência, mede o que estourou no YouTube no assunto dele, e traduz o que funciona para o nicho dele, em pautas prontas para a criação de roteiro. Use quando o aluno perguntar o que está funcionando no mercado dele, o que os concorrentes anunciam, o que está em alta, perguntar o que está estourando, pedir pesquisa de mercado ou ideias a partir do que outros perfis fazem.
 ---
 
 # Pesquisar o mercado
@@ -33,11 +33,17 @@ Se o arquivo já existir completo, não pergunte nada: siga para o passo 2.
 ### 2. Biblioteca de anúncios
 1. Escolha de 3 a 6 buscas: palavras do mercado amplo e palavras do nicho.
 2. **Com navegador na sessão:** abra `facebook.com/ads/library`, só anúncios ativos, país do aluno, e leia em ritmo normal.
-3. **Sem navegador:** diga o R-03 com os links de busca já preenchidos e leia as fotos de tela que o aluno mandar. Sem print de anúncio, siga só com o orgânico e anote o limite. Sem print de anúncio e sem nada do orgânico (nem print nem o que o aluno contou), não grave rodada nem diga o R-04: diga em uma frase que sem os prints não dá para olhar o mercado e que é só mandar quando puder.
+3. **Sem navegador:** diga o R-03 com os links de busca já preenchidos e leia as fotos de tela que o aluno mandar. Sem print de anúncio, siga só com o orgânico e anote o limite. Sem print de anúncio e sem nada do orgânico (nem print nem o que o aluno contou), faça o passo 3b assim mesmo: com a medição do YouTube, grave a rodada e siga, anotando o que ficou de fora. Só se ela também falhar, não grave rodada nem diga o R-04: diga em uma frase que sem os prints não dá para olhar o mercado e que é só mandar quando puder.
 4. Anote o que o guia pede (seção 3). Separe grupo A, grupo B e teste.
 
 ### 3. Orgânico
-Leia os Reels recentes de cada referência confirmada (seção 4 do guia). Sem navegador, use os prints que o aluno mandou no R-03 ou o que ele contar. Nunca use robô de coleta, nunca peça senha.
+Leia os Reels recentes de cada referência confirmada (seção 4 do guia). Sem navegador, use os prints que o aluno mandou no R-03 ou o que ele contar. Nunca use robô de coleta no Instagram, nunca peça senha.
+
+### 3b. O que estourou no YouTube
+Em silêncio, de graça e sem login (`guias/pesquisar-mercado.md`, seção 4b):
+1. `./estudio estouros --buscar "<assunto do mercado amplo>"`, de 2 a 4 buscas. Escolha de 6 a 12 canais no idioma do aluno: alguns do nicho dele, alguns vizinhos, uns 2 bem maiores.
+2. `./estudio estouros --canais "<@um,@outro>"`. `NENHUM_CANAL_MEDIDO`: repita com `--aba videos` ou procure outros canais.
+3. Preencha "O que estourou" na rodada. `YOUTUBE_NAO_RESPONDEU`: siga sem esta parte e anote o limite. Nunca prenda o aluno nisso.
 
 ### 4. Contar e traduzir
 1. Conte um voto por conta (seção 5 do guia). Marque "sem contraste" quando o grupo B tiver menos de 8 contas.
@@ -65,7 +71,7 @@ Se ele aceitar, rode a skill `criar-roteiro`: as traduções entram nas pautas e
 
 ## Saídas
 
-`minha-marca/mercado.md`.
+`minha-marca/mercado.md` e `minha-marca/estouros/`.
 
 ## Onde você para e pergunta
 

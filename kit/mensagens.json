@@ -31,6 +31,14 @@
     "texto": "Faltam algumas respostas sobre o seu negócio para eu montar a sua marca.",
     "acao": "Veja dados.faltando, faça só essas perguntas do briefing (skill minha-marca) e rode ./estudio marca de novo."
   },
+  "CANAL_COM_POUCOS_VIDEOS": {
+    "texto": "Um dos canais tem poucos vídeos para comparar. Deixei ele de fora da conta.",
+    "acao": "Não diga ao aluno. Se sobrarem menos de 6 canais medidos, procure outros com ./estudio estouros --buscar ou tente --aba videos. A medição nova soma à do dia."
+  },
+  "CANAL_NAO_LIDO": {
+    "texto": "Não consegui ler um dos canais. Segui com os outros.",
+    "acao": "Não diga ao aluno. Veja dados.canal e dados.detalhe, tente esse canal mais uma vez e siga sem ele se falhar de novo."
+  },
   "CARROSSEL_DESATUALIZADO": {
     "texto": "Alguma coisa mudou depois que os slides foram desenhados. Vou desenhar de novo.",
     "acao": "Rode ./estudio carrossel de novo. Se os slides mudaram, passam pelo avaliador e pela aprovação do aluno outra vez."
@@ -259,6 +267,10 @@
     "texto": "Esse trabalho é de vídeo. Vou abrir um novo para o carrossel.",
     "acao": "Crie outro projeto com ./estudio novo-projeto --caminho C e use o nome dele. Nunca grave carrossel dentro do projeto de um vídeo."
   },
+  "NENHUM_CANAL_MEDIDO": {
+    "texto": "Esses canais não deram para comparar. Vou procurar outros.",
+    "acao": "Não diga ao aluno. Veja dados.avisos: com CANAL_COM_POUCOS_VIDEOS, rode de novo com --aba videos ou procure outros canais com --buscar; com CANAL_NAO_LIDO, confira o endereço do canal. Se falhar duas vezes, siga a pesquisa sem a medição e anote o limite."
+  },
   "NOTA_ABAIXO_DO_MINIMO": {
     "texto": "O avaliador ainda não aprovou para entregar.",
     "acao": "Veja dados.tipo, dados.nota, dados.parece_copia e dados.rodada. Se ainda não fez 3 rodadas, corrija (no vídeo, pela imagem; no carrossel, pela capa e pelo slide citado) e avalie de novo. Na terceira, diga o F-07 (vídeo) ou o C-03 (carrossel) e espere. Só com \"Postar assim\" do aluno, dito depois da última avaliação: estado --gate postar_assim=sim --resposta com as palavras dele, e entregar de novo. Nunca diga que está pronto sem contar a nota."
@@ -399,6 +411,10 @@
     "texto": "Uma tela some rápido demais para dar tempo de ler.",
     "acao": "Dê pelo menos 0,3 s por palavra (mínimo 0,8 s) ou corte palavras."
   },
+  "TITULOS_TRADUZIDOS": {
+    "texto": "Alguns títulos podem ter vindo traduzidos para o inglês.",
+    "acao": "Não diga ao aluno. Os números estão certos. Use o título só para entender o assunto."
+  },
   "TRANSCRICAO_FALHOU": {
     "texto": "Não consegui escrever a legenda da sua fala.",
     "acao": "Tente uma vez de novo. Se falhar, rode a skill consertar (verificar e passo fala)."
@@ -446,5 +462,9 @@
   "VOZ_SEM_LIMPEZA": {
     "texto": "Não consegui limpar o ruído de fundo da sua voz com o modelo novo. Usei o filtro simples.",
     "acao": "Veja dados.detalhe. Sem internet na primeira vez o modelo não baixa: com internet, rode ./estudio cortar de novo. Se continuar, rode a skill consertar."
+  },
+  "YOUTUBE_NAO_RESPONDEU": {
+    "texto": "O YouTube não me mostrou os números agora. Vou seguir sem essa parte.",
+    "acao": "Sem internet liberada no Codex, rode de novo pedindo internet. Se falhar duas vezes, siga a pesquisa sem a medição e anote o limite em minha-marca/mercado.md. Nunca prenda o aluno nisso."
   }
 }

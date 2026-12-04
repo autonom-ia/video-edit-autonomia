@@ -34,9 +34,9 @@ test('o guia roteiro-que-vende existe e traz a estrutura inteira', () => {
   assert.ok(guia.includes('isso me faz querer?'));
 });
 
-test('pacote do avaliador: só o roteiro leva o guia de venda', () => {
+test('pacote do avaliador: só o roteiro leva os guias de roteiro', () => {
   const nomes = (tipo) => guiasDoPacote(tipo).map(([, nome]) => nome);
-  assert.deepEqual(nomes('roteiro'), ['regras.md', 'regua.md', 'roteiro-que-vende.md']);
+  assert.deepEqual(nomes('roteiro'), ['regras.md', 'regua.md', 'roteiro-que-vende.md', 'tipos-de-roteiro.md']);
   assert.deepEqual(nomes('video'), ['regras.md', 'regua.md']);
   assert.deepEqual(nomes('premissa'), ['regras.md', 'regua.md']);
   for (const [guia] of guiasDoPacote('roteiro')) assert.ok(fs.existsSync(path.join(RAIZ, 'guias', guia)), `guias/${guia} não existe`);

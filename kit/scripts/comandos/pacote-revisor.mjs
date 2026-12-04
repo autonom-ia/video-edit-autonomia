@@ -48,12 +48,14 @@ function resumoDoBriefing(b) {
 }
 
 // Guias que entram no pacote, por tipo: [arquivo em guias/, nome no pacote, filtro].
-// O roteiro leva o guia de venda porque a régua de roteiro mede "Vende" por ele.
+// O roteiro leva o guia de venda e o dos tipos porque a régua de roteiro mede "Vende" por eles.
 export function guiasDoPacote(tipo, doCarrossel = tipo === 'carrossel') {
   const guias = [['regua-do-revisor.md', 'regua.md', (texto) => reguaDoPacote(texto, tipo)]];
   // As regras de produção falam de fala, som e quadros: no carrossel não dizem nada.
   if (!doCarrossel) guias.unshift(['regras-de-producao.md', 'regras.md', regrasDoPacote]);
-  if (tipo === 'roteiro') guias.push(['roteiro-que-vende.md', 'roteiro-que-vende.md', (texto) => texto]);
+  if (tipo === 'roteiro') {
+    for (const nome of ['roteiro-que-vende.md', 'tipos-de-roteiro.md']) guias.push([nome, nome, (texto) => texto]);
+  }
   return guias;
 }
 

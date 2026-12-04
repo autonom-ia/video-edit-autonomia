@@ -94,7 +94,7 @@ Depois, em silêncio: roteiro, naturalidade, `tempo-de-fala`, avaliador até 8,5
 > 1. Trocar o assunto ★
 > 2. Seguir com este, já corrigido
 
-**P-03c**, roteiro com uma frase que o avaliador não conseguiu provar depois de 3 rodadas. Não existe "seguir com este":
+**P-03c**, roteiro com uma frase que o avaliador não conseguiu provar depois de 3 rodadas, ou texto pronto do aluno com uma frase que não se sustenta (aí, logo no começo). Não existe "seguir com este":
 > O avaliador achou uma frase que a gente não consegue provar: "{{frase}}". Sem ela, o vídeo perde força.
 >
 > O que você prefere?

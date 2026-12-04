@@ -43,7 +43,8 @@ O falado e o visual são **duas variáveis diferentes**. Um gancho bom pode morr
 | Entrega em 8 s | a promessa cabe numa entrega até o segundo 8 | precisa de até 15 s | precisa de mais |
 
 - **O filtro de público** existe por causa da medição. Gancho que para qualquer curioso tem retenção alta nos 3 s e cai logo depois, e isso afunda o vídeo (ver `guias/postagem.md`, "Ler pelos portões").
-- **No empate,** vence quem filtra melhor o público e depois quem mostra o resultado no quadro 0.
+- **Porta larga** (`guias/tipos-de-roteiro.md`): o gancho fala com mais gente de propósito. No lugar do "Filtro de público", use os testes dos 15 segundos e de "um dia": dois "sim" valem 2, e um "não" descarta. No empate, vence a porta maior.
+- **No empate,** nos outros tipos, vence quem filtra melhor o público e depois quem mostra o resultado no quadro 0.
 - **Nunca mude a frase só para subir a nota.**
 - A leva inteira fica em `projetos/P/leva-de-ganchos.md`, com a nota de cada critério. Nada é apagado: gancho bom que não foi usado volta numa pauta parecida.
 
