@@ -39,6 +39,13 @@ LADO_PALMA = 192  # entrada fixa do detector de palma
 LADO_MAO = 224  # entrada fixa do modelo de pontos
 NOTA_PALMA = 0.5
 NOTA_MAO = 0.6
+# Palma vista de lado ou para cima (a "bandeja") sai com nota baixa no detector de palma, mas o
+# modelo de pontos confirma a mão com certeza alta. Palma fraca vale se o modelo de pontos passar
+# desta nota mais alta. Medido no teste de gestos de 04/12: bandeja com palma 0,06 a 0,15 e mão
+# 0,8 a 0,95; quadros sem mão nenhuma não passam.
+NOTA_PALMA_FRACA = 0.05
+NOTA_MAO_COM_PALMA_FRACA = 0.8
+CANDIDATAS = 4
 SOBREPOSICAO_MAXIMA = 0.3
 MAOS_POR_QUADRO = 2
 # Da palma à mão inteira (valores do MediaPipe, os mesmos do OpenCV Zoo): a caixa dos pontos da
@@ -106,6 +113,20 @@ def sem_repetidos(caixas, notas):
                 resto.append(j)
         ordem = resto
     return ficam
+
+
+def sobrepoe(caixa, outras) -> bool:
+    """A caixa cobre alguma das outras além da sobreposição máxima? (a mesma regra do NMS)"""
+    if not len(outras):
+        return False
+    juntas = np.array(list(outras) + [caixa], float)
+    # as outras com nota 1 e a nova com 0: se o NMS descarta a nova, ela repete alguma
+    return len(sem_repetidos(juntas, np.r_[np.ones(len(outras)), 0.0])) <= len(outras)
+
+
+def nota_minima_da_mao(nota_palma: float) -> float:
+    """Palma forte pede a nota normal do modelo de pontos; palma fraca pede certeza maior."""
+    return NOTA_MAO if nota_palma >= NOTA_PALMA else NOTA_MAO_COM_PALMA_FRACA
 
 
 def regiao_da_mao(caixa, pontos_palma):
@@ -190,23 +211,31 @@ class Detector:
         entrada, sobra = preparar_palma(rgb_pequeno)
         caixas_delta, notas_brutas = self.palma.run(None, {self.entrada_palma: entrada})
         caixas, pontos, notas = decodificar_palmas(caixas_delta[0], notas_brutas[0, :, 0], escala, sobra)
-        boas = notas >= NOTA_PALMA
+        boas = notas >= NOTA_PALMA_FRACA
         if not boas.any():
             return []
         caixas, pontos, notas = caixas[boas], pontos[boas], notas[boas]
-        ficam = sem_repetidos(caixas, notas)[:MAOS_POR_QUADRO]
-        return [(caixas[i], pontos[i]) for i in ficam]
+        ficam = sem_repetidos(caixas, notas)[:CANDIDATAS]
+        return [(caixas[i], pontos[i], float(notas[i])) for i in ficam]
 
     def maos(self, rgb, rgb_pequeno, escala):
         achadas = []
-        for caixa, pontos_palma in self.palmas(rgb_pequeno, escala):
+        caixas = []
+        for caixa, pontos_palma, nota_palma in self.palmas(rgb_pequeno, escala):
+            if len(achadas) >= MAOS_POR_QUADRO:
+                break
             regiao = regiao_da_mao(caixa, pontos_palma)
             entrada = recortar_regiao(rgb, regiao)[None]
             pontos, conf, _lado, _mundo = self.mao.run(None, {self.entrada_mao: entrada})
             conf = float(np.asarray(conf).ravel()[0])
-            if conf < NOTA_MAO:
+            if conf < nota_minima_da_mao(nota_palma):
                 continue
             no_quadro = pontos_no_quadro(np.asarray(pontos).reshape(21, 3)[:, :2], regiao)
+            # duas palmas candidatas podem achar a mesma mão: fica a primeira (a de nota maior)
+            caixa_mao = np.r_[no_quadro.min(axis=0), no_quadro.max(axis=0)]
+            if sobrepoe(caixa_mao, caixas):
+                continue
+            caixas.append(caixa_mao)
             achadas.append(resumo_da_mao(no_quadro, conf))
         return sorted(achadas, key=lambda m: m["palma"][0])
 
@@ -278,6 +307,13 @@ def autoteste() -> None:
     assert np.allclose(pontos[1152][0], [80, 80]), pontos[1152][0]
     caixas_nms = np.array([[0, 0, 100, 100], [5, 5, 105, 105], [300, 300, 350, 350]], float)
     assert sem_repetidos(caixas_nms, np.array([0.9, 0.8, 0.7])) == [0, 2]
+    # a mesma mão achada por duas palmas é descartada; outra mão longe fica
+    assert sobrepoe(np.array([5, 5, 105, 105]), [np.array([0, 0, 100, 100])])
+    assert not sobrepoe(np.array([300, 300, 350, 350]), [np.array([0, 0, 100, 100])])
+    assert not sobrepoe(np.array([0, 0, 100, 100]), [])
+    # palma fraca (bandeja) só vale com o modelo de pontos bem certo
+    assert nota_minima_da_mao(0.9) == NOTA_MAO and nota_minima_da_mao(0.1) == NOTA_MAO_COM_PALMA_FRACA
+    assert NOTA_MAO_COM_PALMA_FRACA > NOTA_MAO and NOTA_PALMA_FRACA < NOTA_PALMA
     # girar e desgirar volta ao mesmo ponto
     p = np.array([[10.0, 20.0], [-5.0, 7.0]])
     assert np.allclose(desgirar_pontos(girar_pontos(p, np.array([3.0, 4.0]), 0.7), np.array([3.0, 4.0]), 0.7), p)
