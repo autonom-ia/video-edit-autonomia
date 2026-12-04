@@ -68,22 +68,15 @@
   function naoCabe() {
     var corpo = slide.querySelector('.corpo');
     if (!corpo) return null;
-    // Letra de enfeite pode sair da área: não conta.
-    var enfeites = lista(corpo.querySelectorAll('[data-enfeite]')).map(function (el) { return { el: el, antes: el.style.display }; });
-    enfeites.forEach(function (x) { x.el.style.display = 'none'; });
-    var pior = oQuePassa(corpo);
-    enfeites.forEach(function (x) { x.el.style.display = x.antes; });
-    return pior;
-  }
-
-  function oQuePassa(corpo) {
     var area = corpo.getBoundingClientRect();
     var alto = area.top + parseFloat(getComputedStyle(corpo).paddingTop);
     var pior = null;
     lista(corpo.querySelectorAll('*')).forEach(function (el) {
       if (['SPAN', 'B', 'I', 'STRONG', 'EM', 'STYLE', 'BR'].indexOf(el.tagName) !== -1 || (el.ownerSVGElement)) return;
+      // Letra de enfeite pode sair da área, e o que está escondido não ocupa lugar.
+      if (el.closest('[data-enfeite]') || !el.getClientRects().length) return;
       var r = el.getBoundingClientRect();
-      var rola = getComputedStyle(el).display === 'inline' ? 0 : el.scrollWidth - el.clientWidth;
+      var rola = getComputedStyle(el).display === 'inline' || el.querySelector('[data-enfeite]') ? 0 : el.scrollWidth - el.clientWidth;
       var quanto = Math.max(alto - r.top, r.bottom - area.bottom, r.right - area.right, rola);
       if (quanto > 1 && (!pior || quanto > pior.quanto)) pior = { el: el, quanto: quanto };
     });
@@ -142,16 +135,18 @@
     return total;
   }
 
-  // Cartão pintado com ::before ou ::after que ocupa o elemento todo, ou null.
+  // Cartão pintado com ::before ou ::after que ocupa o elemento todo: { cor, parte }, 'imagem' ou null.
   function pinturaDoPseudo(el) {
     var caixa = el.getBoundingClientRect();
     var achada = null;
     ['::before', '::after'].forEach(function (qual) {
       var st = getComputedStyle(el, qual);
       if (st.content === 'none' || st.content === 'normal') return;
-      if (parseFloat(st.width) < caixa.width * 0.8 || parseFloat(st.height) < caixa.height * 0.8) return;
+      // Selo pequeno, ou na linha do texto (largura "auto"), não é o fundo do cartão.
+      if (!(parseFloat(st.width) >= caixa.width * 0.8 && parseFloat(st.height) >= caixa.height * 0.8)) return;
+      if (Number(st.opacity) === 0) return;
       if (st.backgroundImage !== 'none') achada = 'imagem';
-      else if (cor(st.backgroundColor).a > 0) achada = cor(st.backgroundColor);
+      else if (cor(st.backgroundColor).a > 0) achada = { cor: cor(st.backgroundColor), parte: cor(st.backgroundColor).a * Number(st.opacity) };
     });
     return achada;
   }
@@ -174,7 +169,7 @@
       } else {
         var pseudo = pinturaDoPseudo(el);
         if (pseudo === 'imagem' || st.backgroundImage !== 'none') return null;
-        if (pseudo) pinturas.push({ cor: pseudo, parte: pseudo.a * opacidade(el) });
+        if (pseudo) pinturas.push({ cor: pseudo.cor, parte: pseudo.parte * opacidade(el) });
         pinturas.push({ cor: cor(st.backgroundColor), parte: cor(st.backgroundColor).a * opacidade(el) });
       }
       pinturas.forEach(function (c) {

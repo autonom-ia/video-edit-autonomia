@@ -30,7 +30,7 @@ export default async function estado({ opcoes }) {
     const valor = texto.slice(i + 1).trim();
     if (!GATES.includes(nome)) falha('ARGUMENTO_INVALIDO', { argumento: '--gate', valor: nome, opcoes: GATES });
     // Aprovar os slides (ou dizer "postar assim") vale para os slides que estão desenhados agora.
-    const peca = valor && ['carrossel', 'postar_assim'].includes(nome) ? pecaDesenhada(projeto, atual) : undefined;
+    const peca = !['', 'null'].includes(valor) && ['carrossel', 'postar_assim'].includes(nome) ? pecaDesenhada(projeto, atual) : undefined;
     const r = aplicarGate(atual, nome, valor, opcoes.resposta, new Date().toISOString(), peca);
     if (r.erro) falha(r.erro.codigo, r.erro.dados);
     atual = r.estado;

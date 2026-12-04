@@ -106,6 +106,7 @@ export function lerHtml(relativo, pasta) {
   const problemas = enderecosExternos(conteudo).map((e) => `busca coisa na internet (${e}): ponha o arquivo em midia/, dentro do projeto`);
   const minusculo = conteudo.toLowerCase();
   if (TAGS_DE_PAGINA.some((t) => temTag(minusculo, t))) problemas.push(`"${relativo}" é só o miolo: sem <html>, <head> nem <body>. Para o fundo, use um <div> que ocupe tudo`);
+  if (conteudo.includes('../')) problemas.push(`"${relativo}" usa "../": os caminhos partem da pasta do projeto, então escreva midia/<arquivo> ou slides/<arquivo>`);
   if (temTag(minusculo, '<script')) problemas.push('slide é imagem parada: use só HTML e CSS, sem <script>');
   if (conteudo.includes(MARCA_DE_MOLDE)) problemas.push(`sobrou marca {{ }} em "${relativo}"`);
   return { conteudo, problemas };
@@ -201,29 +202,22 @@ export function origens(dados) {
   return dados.slides.map((s, i) => ({ slide: i + 1, origem: s.origem })).filter((o) => !vazio(o.origem));
 }
 
-const COM_TEXTO = ['.html', '.css', '.svg'];
+const DO_SISTEMA = ['.DS_Store', 'Thumbs.db', 'desktop.ini'];
+const ehHtml = (arquivo) => path.extname(arquivo).toLowerCase() === '.html';
 
 function arquivosDe(pasta) {
   if (!fs.existsSync(pasta)) return [];
-  return fs.readdirSync(pasta, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))
+  return fs.readdirSync(pasta, { withFileTypes: true }).filter((item) => !DO_SISTEMA.includes(item.name)).sort((a, b) => (a.name < b.name ? -1 : 1))
     .flatMap((item) => (item.isDirectory() ? arquivosDe(path.join(pasta, item.name)) : [path.join(pasta, item.name)]));
 }
 
-// Os arquivos que o HTML do assistente usa: ele, o que ele cita e o que os citados citam. Rascunho
-// solto e arquivo que o sistema cria sozinho (.DS_Store, Thumbs.db) não mudam os slides.
+// O HTML dos slides e tudo o que ele pode puxar de slides/ e midia/. Rascunho de HTML e arquivo que o
+// sistema cria sozinho ficam de fora. Imagem solta entra: pedir nota de novo é melhor do que entregar
+// a foto antiga porque o nome dela foi escrito de outro jeito no HTML.
 function arquivosDoHtml(dados, pasta) {
   const usados = dados.slides.flatMap((s) => [s.arquivo, s.desenho]).filter(Boolean).map((r) => caminhoNoProjeto(pasta, r)).filter((a) => a && fs.existsSync(a));
   if (!usados.length) return [];
-  const possiveis = ['slides', 'midia'].flatMap((n) => arquivosDe(path.join(pasta, n)));
-  for (let i = 0; i < usados.length; i += 1) {
-    if (!COM_TEXTO.includes(path.extname(usados[i]).toLowerCase())) continue;
-    const texto = fs.readFileSync(usados[i], 'utf8');
-    for (const a of possiveis) {
-      const nome = path.basename(a);
-      if (!usados.includes(a) && (texto.includes(nome) || texto.includes(encodeURIComponent(nome)) || texto.includes(encodeURI(nome)))) usados.push(a);
-    }
-  }
-  return [...new Set(usados)];
+  return [...new Set([...usados, ...['slides', 'midia'].flatMap((n) => arquivosDe(path.join(pasta, n))).filter((a) => !ehHtml(a))])];
 }
 
 // Muda quando muda qualquer coisa que aparece nos slides: o texto, uma imagem, um HTML, o logo ou a

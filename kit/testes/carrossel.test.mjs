@@ -199,7 +199,7 @@ test('a digital muda com o texto, a marca e a imagem', () => comPasta((pasta) =>
   assert.notEqual(digitalDoCarrossel(dados, pasta, marca), antes);
 }));
 
-test('só o que os slides usam muda a versão: arquivo do sistema e rascunho solto, não', () => comPasta((pasta) => {
+test('a versão muda com qualquer arquivo que o slide possa usar; arquivo do sistema e rascunho de HTML, não', () => comPasta((pasta) => {
   const gravar = (nome, texto) => {
     fs.mkdirSync(path.dirname(path.join(pasta, nome)), { recursive: true });
     fs.writeFileSync(path.join(pasta, nome), texto);
@@ -211,7 +211,7 @@ test('só o que os slides usam muda a versão: arquivo do sistema e rascunho sol
   const dados = umCom({ tipo: 'ideia', titulo: 'x', desenho: 'slides/a.html', alt: 'x' });
   const agora = () => digitalDoCarrossel(dados, pasta, marca);
   const antes = agora();
-  for (const nome of ['midia/.DS_Store', 'slides/Thumbs.db', 'slides/capa-b.html', 'midia/solta.png']) gravar(nome, 'x');
+  for (const nome of ['midia/.DS_Store', 'slides/Thumbs.db', 'slides/capa-b.html']) gravar(nome, 'x');
   assert.equal(agora(), antes);
   for (const nome of ['midia/foto um.png', 'midia/fundo.png', 'slides/base.css']) {
     const ultima = agora();
@@ -301,6 +301,8 @@ test('desenho: no miolo, na capa e no resumo, com alt, e com a origem do número
   temUm(problemasDe(umCom(s), pasta), 'é só o miolo');
   gravar('<p>{{o recibo}}</p>');
   temUm(problemasDe(umCom(s), pasta), 'sobrou marca {{ }}');
+  gravar('<img src="../../minha-marca/fotos/eu.png">');
+  temUm(problemasDe(umCom(s), pasta), 'usa "../"');
   gravar('<header>Oi</header>');
   assert.deepEqual(problemasDe(umCom(s), pasta), []);
   const resumo = { tipo: 'resumo', titulo: 'Resumo', desenho: 'slides/d.html', alt: 'O resumo' };
