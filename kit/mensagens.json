@@ -24,12 +24,28 @@
     "acao": "Veja dados.arquivo. Se é um arquivo seu (roteiro, cenas, trechos), escreva-o; se é do kit, rode o passo anterior."
   },
   "AVALIACAO_FALTANDO": {
-    "texto": "Antes de entregar, o vídeo passa pelo avaliador independente.",
-    "acao": "Rode a skill avaliar, tipo video, e grave a nota com estado --nota-revisor <nota> --parece-copia sim|nao. Com dados.desatualizada = true, o som ou a imagem mudaram depois da última avaliação: avalie de novo (rodada seguinte)."
+    "texto": "Antes de entregar, o trabalho passa pelo avaliador independente.",
+    "acao": "Rode a skill avaliar no tipo de dados.tipo (video ou carrossel) e grave a nota com estado --tipo <tipo> --nota-revisor <nota> --parece-copia sim|nao (no carrossel, também --verdade passa|reprova). Com dados.desatualizada = true, a peça mudou depois da última avaliação: avalie de novo (rodada seguinte)."
   },
   "BRIEFING_INCOMPLETO": {
     "texto": "Faltam algumas respostas sobre o seu negócio para eu montar a sua marca.",
     "acao": "Veja dados.faltando, faça só essas perguntas do briefing (skill minha-marca) e rode ./estudio marca de novo."
+  },
+  "CARROSSEL_DESATUALIZADO": {
+    "texto": "O texto mudou depois que os slides foram desenhados. Vou desenhar de novo.",
+    "acao": "Rode ./estudio carrossel de novo. Se os slides mudaram, passam pelo avaliador e pela aprovação do aluno outra vez."
+  },
+  "CARROSSEL_FORA_DA_META": {
+    "texto": "O carrossel passou da medida que costuma funcionar.",
+    "acao": "Veja dados.texto. É aviso, não trava: encurte se couber; se o assunto pede, siga."
+  },
+  "CARROSSEL_INVALIDO": {
+    "texto": "O texto do carrossel tem um problema. Vou corrigir antes de mostrar.",
+    "acao": "Corrija cada item de dados.problemas[] em projetos/P/carrossel.json e rode de novo. Os campos de cada slide estão em guias/carrossel.md."
+  },
+  "CARROSSEL_NAO_APROVADO": {
+    "texto": "Antes de entregar, você precisa aprovar os slides.",
+    "acao": "Rode ./estudio carrossel --projeto P --abrir, diga o C-02 e espere a resposta. Se os slides mudaram depois da aprovação, mostre de novo."
   },
   "CENAS_INVALIDAS": {
     "texto": "O plano das cenas tem um problema. Vou corrigir antes de mostrar.",
@@ -347,6 +363,10 @@
     "texto": "Não achei o seu vídeo na pasta 2-videos-brutos.",
     "acao": "O ./estudio receber já olha a pasta Downloads (últimas 24 h). Se não achou, mostre o texto F-01c, abra a pasta com ./estudio abrir 2-videos-brutos e espere o aluno dizer pronto."
   },
+  "SLIDE_REPROVADO": {
+    "texto": "Um slide não ficou bom de ler. Vou ajustar.",
+    "acao": "Veja dados.problemas[] e as imagens em dados.imagens. Encurte o texto, divida em dois slides ou troque a imagem, e rode de novo. Nunca diminua a letra."
+  },
   "SOM_DO_BRUTO_FALHOU": {
     "texto": "Não consegui ler o som do seu vídeo.",
     "acao": "Veja dados.detalhe. Confira se o vídeo tem som (receber avisa VIDEO_SEM_SOM) e rode de novo. Se falhar, rode a skill consertar."
@@ -382,6 +402,10 @@
   "TRECHO_SEM_FALA": {
     "texto": "Um trecho escolhido não tem fala.",
     "acao": "Confira o trecho dados.trecho em trechos.json: se foi engano, tire; se é uma imagem de propósito, deixe."
+  },
+  "VERDADE_REPROVADA": {
+    "texto": "O avaliador achou uma frase que a gente não consegue provar.",
+    "acao": "Tire ou troque a frase, desenhe e avalie de novo. Se ela não tem como sair, diga o C-03b. Frase sem prova não vai ao ar, nem com o 'postar assim'."
   },
   "VIDEO_DEITADO": {
     "texto": "O vídeo foi gravado com o celular deitado. O Reel é em pé, então vou cortar as laterais.",

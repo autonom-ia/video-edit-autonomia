@@ -1,4 +1,4 @@
-// Projeto de vídeo: pasta em projetos/<P>/ e o estado.json.
+// Projeto (vídeo ou carrossel): pasta em projetos/<P>/ e o estado.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pastaProjeto, nomeDeProjetoValido, PASTAS, relativoARaiz } from './caminhos.mjs';
@@ -8,10 +8,14 @@ import { exigir } from './args.mjs';
 
 export const ETAPAS = [
   'pauta', 'gancho', 'roteiro', 'cenas', 'gravacao', 'recebido', 'corte', 'transcricao', 'alinhamento',
-  'telas', 'montagem', 'previa', 'trilha', 'qa', 'revisao', 'final', 'postagem', 'medicao', 'concluido',
+  'telas', 'montagem', 'previa', 'trilha', 'qa', 'slides', 'revisao', 'final', 'postagem', 'medicao', 'concluido',
 ];
 
-export const GATES = ['pauta', 'gancho', 'cenas', 'previa', 'trilha', 'postar_assim'];
+// A: vídeo que ainda vai ser gravado. B: vídeo já gravado. C: carrossel.
+export const CAMINHOS = ['A', 'B', 'C'];
+export const ehCarrossel = (estado) => estado.caminho === 'C';
+
+export const GATES = ['pauta', 'gancho', 'cenas', 'previa', 'trilha', 'carrossel', 'postar_assim'];
 
 export function abrirProjeto(opcoes) {
   const nome = exigir(opcoes, 'projeto');
@@ -32,10 +36,10 @@ export function estadoNovo(nome, titulo, caminho) {
     projeto: nome,
     titulo,
     caminho,
-    etapa: caminho === 'A' ? 'pauta' : 'gravacao',
-    gates: { pauta: null, gancho: null, cenas: null, previa: null, trilha: null, postar_assim: null },
+    etapa: caminho === 'B' ? 'gravacao' : 'pauta',
+    gates: Object.fromEntries(GATES.map((g) => [g, null])),
     respostas: {},
-    rodadas: { roteiro: 0, video: 0 },
+    rodadas: { roteiro: 0, video: 0, carrossel: 0 },
     avaliacoes: [],
     notas: [],
     atualizado_em: new Date().toISOString(),

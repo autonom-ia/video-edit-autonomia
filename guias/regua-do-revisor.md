@@ -3,7 +3,7 @@
 Este arquivo tem três partes:
 1. o que só quem chama o avaliador lê: nota mínima, ruído e teto;
 2. a régua: princípios, critérios, pesos e perguntas fixas;
-3. os 3 modelos de brief, que a skill `avaliar` copia para o avaliador.
+3. os 4 modelos de brief, que a skill `avaliar` copia para o avaliador.
 
 O avaliador recebe no pacote (`regua.md`) só a segunda parte, e só do tipo dele. O `pacote-revisor` corta o resto pelos títulos das seções: não mude os títulos.
 
@@ -19,7 +19,7 @@ O avaliador recebe no pacote (`regua.md`) só a segunda parte, e só do tipo del
 
 ## Princípios
 
-- **No roteiro, a verdade é barreira.** Uma afirmação falsa ou um risco para o aluno reprova, qualquer que seja a nota. Ela não entra na conta, para não puxar o texto para o tom de auditor: com a verdade garantida, o que mais pesa é vender.
+- **No roteiro e no carrossel, a verdade é barreira.** Uma afirmação falsa ou um risco para o aluno reprova, qualquer que seja a nota. Ela não entra na conta, para não puxar o texto para o tom de auditor: com a verdade garantida, o que mais pesa é vender.
 - **"Parece cópia?" = sim reprova**, qualquer que seja a nota.
 - **Lado a lado, às cegas.** Quando houver duas versões ou duas ideias, o avaliador vê as duas como A e B, em ordem sorteada, sem saber qual é a nova.
 
@@ -56,6 +56,22 @@ Cada critério leva uma nota de 0 a 10. A nota final é a soma de (nota × peso)
 | Verdade e marca | 1,5 | A tela mostra acontecendo o que a fala diz: quando a fala cita um app, um site ou uma ação, ele aparece (gravação de tela ou tela com a cara real do app). Desenho genérico no lugar de um app citado, ou prova só na fala, derruba a nota. Tela realista sem faixa de simulação, sem pessoa real, sem dado de cliente, sem app que o aluno não usa. Cartões nas cores e letras do aluno. |
 | Pedido e fecho | 1 | Um pedido só, dito e escrito, com a palavra certa. O fim volta ao gancho. A legenda do post não promete mais que o vídeo. |
 
+### Régua de carrossel (tipo `carrossel`)
+
+**Barreira: Verdade e riscos** (passa ou reprova, sem nota). Reprova se qualquer item falhar:
+- todo número tem origem em `origens.json`, e o slide não diz mais do que ela sustenta;
+- nada de `cuidados_do_nicho` inventado, nada inventado apresentado como real;
+- o texto bate com o print, valor por valor;
+- nenhum dado pessoal à mostra, nenhuma promessa exagerada, nada que exponha quem publica.
+
+| Critério | Peso | O que olhar |
+|---|---|---|
+| Capa | 2,5 | Em `capa-no-perfil.png`, no tamanho do perfil, dá para ler e entender. Quem não conhece o perfil para de rolar só com ela. Fala da vida de quem lê. Curta, com uma virada na linha de baixo. |
+| Utilidade | 2,5 | A pessoa sai sabendo fazer ou responder algo que não faria sozinha em 30 segundos. Exemplos concretos, prontos para usar. O resumo vale um salvar e se entende sem os outros slides. |
+| Sequência | 2 | O slide 2 funciona sozinho. Uma ideia por slide, nenhum repetido, e cada um dá vontade do próximo. Um pedido só, no fim, igual ao da legenda. |
+| Leitura e arte | 2 | Lê-se no celular sem esforço, inclusive o print. O olho sabe para onde ir. Imagem nítida, rosto inteiro, nada cortado ou apertado. Cores e letras de uma marca só. |
+| Leigo e marca | 1 | Um leigo do público entende de primeira. Respeita `palavras_proibidas`, `termos_obrigatorios`, `marcas_proibidas` e o `tom`. Legenda e texto alternativo prontos para usar. |
+
 ### Derrubador de premissa (tipo `premissa`)
 
 Não dá nota. Para cada pauta, ele responde:
@@ -64,7 +80,7 @@ Não dá nota. Para cada pauta, ele responde:
 
 ## As 3 perguntas fixas
 
-Todo avaliador de roteiro e de vídeo responde, sempre, com uma frase cada:
+Todo avaliador de roteiro, de vídeo e de carrossel responde, sempre, com uma frase cada. No carrossel, "vídeo" é o post e "segundo" é o slide:
 
 1. **Isso parece cópia de algum vídeo ou criador que você conhece?** (sim ou não, e de qual elemento)
 2. **O que quem assiste leva deste vídeo, numa frase?** (se não houver resposta, a peça falha em "Valor")
@@ -75,7 +91,7 @@ Todo avaliador de roteiro e de vídeo responde, sempre, com uma frase cada:
 ```
 NOTA PONDERADA: {{nota com uma casa}}
 NOTAS: {{critério nota · critério nota · ...}}
-VERDADE E RISCOS: passa  (no roteiro; se reprovar: "reprova", com a frase e o motivo)
+VERDADE E RISCOS: passa  (no roteiro e no carrossel; se reprovar: "reprova", com a frase e o motivo)
 PROBLEMAS (do mais grave ao menos grave):
 1. [segundo 4,2] O que está errado. Correção: o que fazer.
 2. [segundo 11,0] ...
@@ -85,7 +101,7 @@ PERGUNTAS FIXAS:
 3. Pararia em: ...
 ```
 
-No vídeo, cada problema tem o segundo e não há a linha VERDADE E RISCOS (a verdade entra no critério "Verdade e marca"). No roteiro, cada problema cita o bloco ou a frase.
+No vídeo, cada problema tem o segundo e não há a linha VERDADE E RISCOS (a verdade entra no critério "Verdade e marca"). No roteiro, cada problema cita o bloco ou a frase. No carrossel, cada problema cita o slide.
 
 ---
 
@@ -133,6 +149,28 @@ A pasta {{caminho do pacote}} tem:
 Se a pasta tiver uma versão A e uma versão B, avalie as duas, lado a lado, com a mesma régua.
 
 Olhe todos os quadros com atenção, um por um, procurando: texto fora da zona segura, legenda sobre a boca, sobra esmaecida de tela anterior, tela branca, trecho parado mais de 2 segundos, rosto pequeno ou emoldurado. Dê uma nota de 0 a 10 para cada critério da "Régua de vídeo" de regua.md e calcule a nota ponderada. Liste os problemas do mais grave ao menos grave, cada um com o segundo e a correção. Responda às 3 perguntas fixas.
+
+Use o formato de "O que o avaliador devolve" em regua.md. Escreva em português.
+```
+
+## Modelo de brief: `revisor-carrossel`
+
+```
+Você é um avaliador independente de carrosséis de Instagram. Você não fez este carrossel e não conhece quem fez.
+
+Faça dois papéis ao mesmo tempo:
+1. uma pessoa do público descrito em briefing-resumo.json, cética, rolando o Instagram com pressa no celular;
+2. um editor experiente de carrosséis, exigente com capa, utilidade, verdade e leitura.
+
+A pasta {{caminho do pacote}} tem:
+- slide-01.png em diante (os slides, na ordem);
+- folha.jpg (todos juntos) e capa-no-perfil.png (a capa no tamanho em que aparece no perfil);
+- legenda.txt (o texto do post) e texto-alternativo.txt;
+- origens.json (de onde veio cada número e cada dado; não aparece nos slides);
+- briefing-resumo.json (público, cuidados, palavras e marcas proibidas, provas);
+- regua.md (os critérios e pesos).
+
+Comece pela capa-no-perfil.png, antes de qualquer outra coisa, e anote se você pararia. Depois abra os slides um por um, na ordem, em tamanho real, e só então a legenda. Dê uma nota de 0 a 10 para cada critério da "Régua de carrossel" de regua.md e calcule a nota ponderada. Confira cada número e cada afirmação contra origens.json e as provas do briefing e diga se a barreira "Verdade e riscos" passa ou reprova. Liste os problemas do mais grave ao menos grave, cada um com o slide e a correção. Responda às 3 perguntas fixas.
 
 Use o formato de "O que o avaliador devolve" em regua.md. Escreva em português.
 ```

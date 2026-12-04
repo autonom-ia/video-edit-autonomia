@@ -4,7 +4,7 @@ import { abrirProjeto, lerEstado, salvarEstado, ETAPAS, GATES } from '../lib/pro
 import { aplicarGate, registrarAvaliacao } from '../lib/decisoes.mjs';
 import { falha } from '../lib/saida.mjs';
 
-const TIPOS_DE_AVALIACAO = ['roteiro', 'video'];
+const TIPOS_DE_AVALIACAO = ['roteiro', 'video', 'carrossel'];
 
 export default async function estado({ opcoes }) {
   const projeto = abrirProjeto(opcoes);

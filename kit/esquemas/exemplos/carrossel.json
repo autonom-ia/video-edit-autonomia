@@ -1,0 +1,68 @@
+{
+  "versao": 1,
+  "tema": "claro",
+  "molde": "lista-para-salvar",
+  "apps_reais": [],
+  "legenda": "Salva este post para a próxima festa.\n\nSobrou meio bolo ou faltou para os últimos? Quase sempre é a conta de fatias que saiu de cabeça.\n\nCriança come menos, adulto come mais, e quem leva um pedaço para casa também conta. Com a lista de convidados na mão, a conta leva dois minutos.\n\nSalva para usar quando for encomendar o bolo.\n\n#bolodefesta #festainfantil",
+  "slides": [
+    {
+      "tipo": "capa",
+      "rotulo": "Para quem está organizando o aniversário do filho",
+      "titulo": "Vai faltar bolo na festa?",
+      "enfase": "faltar bolo",
+      "virada": "A conta certa antes de encomendar."
+    },
+    {
+      "tipo": "ideia",
+      "titulo": "O erro é contar cabeças.",
+      "texto": "Adulto, criança e quem leva um pedaço para casa comem quantidades diferentes. Contar todo mundo igual é o que faz sobrar ou faltar.",
+      "enfase": "contar cabeças"
+    },
+    {
+      "tipo": "passo",
+      "titulo": "Separe a lista em dois grupos.",
+      "texto": "Adultos de um lado, crianças do outro. Quem não confirmou fica de fora por enquanto."
+    },
+    {
+      "tipo": "passo",
+      "titulo": "Conte uma fatia por pessoa.",
+      "texto": "Se a mesa de doces for pequena, conte fatias maiores para os adultos."
+    },
+    {
+      "tipo": "passo",
+      "titulo": "Some quem leva para casa.",
+      "texto": "Avós, padrinhos e vizinhos. É a fatia que todo mundo esquece."
+    },
+    {
+      "tipo": "conversa",
+      "titulo": "Mande assim para quem faz o bolo:",
+      "nome": "Ateliê",
+      "mensagens": [
+        {
+          "de": "eu",
+          "texto": "Oi! Tenho 22 adultos e 14 crianças, e 6 pessoas vão levar um pedaço. Que tamanho de bolo você indica?"
+        },
+        {
+          "de": "outro",
+          "texto": "Assim ficou fácil! Já te respondo com o tamanho e uma foto de como fica."
+        }
+      ]
+    },
+    {
+      "tipo": "resumo",
+      "titulo": "A conta das fatias",
+      "itens": [
+        "Separe adultos e crianças",
+        "Uma fatia por pessoa",
+        "Some quem leva para casa",
+        "Mande os três números na encomenda"
+      ]
+    },
+    {
+      "tipo": "cta",
+      "titulo": "Salva para a próxima festa.",
+      "texto": "Na hora de encomendar, a conta já está pronta.",
+      "enfase": "Salva"
+    }
+  ]
+}

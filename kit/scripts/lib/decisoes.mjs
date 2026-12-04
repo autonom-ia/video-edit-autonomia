@@ -51,7 +51,8 @@ export function gateDoAluno(estado, nome, valor) {
 }
 
 // Grava a nota de uma rodada do avaliador. Devolve o estado novo ou { erro }.
-// verdadeReprovada: no roteiro, a barreira "Verdade e riscos" reprovou (reprova com qualquer nota).
+// verdadeReprovada: no roteiro e no carrossel, a barreira "Verdade e riscos" reprovou (reprova com
+// qualquer nota).
 export function registrarAvaliacao(estado, { tipo, nota, pareceCopia, verdadeReprovada = false, quando }) {
   const numero = Number(String(nota).replace(',', '.'));
   if (!Number.isFinite(numero) || numero < 0 || numero > 10) {
@@ -59,7 +60,7 @@ export function registrarAvaliacao(estado, { tipo, nota, pareceCopia, verdadeRep
   }
   const rodada = (estado.rodadas || {})[tipo] || 0;
   const avaliacao = { tipo, rodada, nota: numero, parece_copia: pareceCopia === true, quando };
-  if (tipo === 'roteiro') avaliacao.verdade_reprovada = verdadeReprovada === true;
+  if (tipo !== 'video') avaliacao.verdade_reprovada = verdadeReprovada === true;
   return { estado: { ...estado, avaliacoes: [...(estado.avaliacoes || []), avaliacao] } };
 }
 
@@ -82,12 +83,28 @@ export function conferirEntrega(estado, mixadoEm = null) {
   if (mixadoEm !== null && Date.parse(ultima.quando) < mixadoEm) {
     return { codigo: 'AVALIACAO_FALTANDO', dados: { tipo: 'video', desatualizada: true } };
   }
+  return conferirNota(estado, ultima);
+}
+
+function conferirNota(estado, ultima) {
   if (passou(ultima)) return null;
   if (decidiuDepois(estado, 'postar_assim', 'sim', ultima)) return null;
   return {
     codigo: 'NOTA_ABAIXO_DO_MINIMO',
     dados: { nota: ultima.nota, rodada: ultima.rodada, parece_copia: ultima.parece_copia, nota_minima: AVALIACAO.notaMinima, rodadas_max: AVALIACAO.rodadasMax },
   };
+}
+
+// Pode entregar o carrossel? A aprovação do aluno e a nota precisam ser dos slides como estão agora.
+// geradoEm: hora (ms) em que os slides foram desenhados. "Postar assim" não passa por cima de frase
+// sem prova: com a verdade reprovada, a frase sai.
+export function conferirEntregaDoCarrossel(estado, geradoEm) {
+  const aprovacao = (estado.respostas || {}).carrossel;
+  if (!gateDoAluno(estado, 'carrossel', 'aprovado') || Date.parse(aprovacao.quando) < geradoEm) return { codigo: 'CARROSSEL_NAO_APROVADO', dados: {} };
+  const ultima = ultimaAvaliacao(estado, 'carrossel');
+  if (!ultima || Date.parse(ultima.quando) < geradoEm) return { codigo: 'AVALIACAO_FALTANDO', dados: { tipo: 'carrossel', desatualizada: Boolean(ultima) } };
+  if (ultima.verdade_reprovada) return { codigo: 'VERDADE_REPROVADA', dados: { nota: ultima.nota, rodada: ultima.rodada } };
+  return conferirNota(estado, ultima);
 }
 
 // O aluno decidiu depois de ver esta avaliação.

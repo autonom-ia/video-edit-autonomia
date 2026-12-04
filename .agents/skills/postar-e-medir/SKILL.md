@@ -1,6 +1,6 @@
 ---
 name: postar-e-medir
-description: Lê os números de um Reel já postado (do jeito que o aluno mandar, inclusive foto da tela), acha pelos portões o pedaço do vídeo que falhou, fecha a hipótese do roteiro, compara com os vídeos anteriores dele e tira 1 ou 2 regras para o próximo vídeo. Também decide o vencedor de um teste com 3 versões. Use quando o aluno disser "como foi meu vídeo", colar números, mandar print dos insights do Instagram ou perguntar o que aprendeu.
+description: Lê os números de um Reel ou de um carrossel já postado (do jeito que o aluno mandar, inclusive foto da tela), acha pelos portões o pedaço que falhou, fecha a hipótese do roteiro, compara com os vídeos anteriores dele e tira 1 ou 2 regras para o próximo vídeo. Também decide o vencedor de um teste com 3 versões. Use quando o aluno disser "como foi meu vídeo", "como foi meu carrossel", colar números, mandar print dos insights do Instagram ou perguntar o que aprendeu.
 ---
 
 # Postar e medir
@@ -15,12 +15,12 @@ Comandos: no Mac e no Windows com Git Bash, `./estudio <comando>`. No PowerShell
 - `guias/textos-do-estudio.md` (M-01 e M-02).
 - `minha-marca/aprendizados.md`, se existir.
 - As medições anteriores: `projetos/*/medicao.md`.
-- O `roteiro.md` do projeto: código, variável e hipótese.
+- O `roteiro.md` do projeto: código, variável e hipótese. No carrossel (`caminho` = `C` no `estado.json`), elas estão em `carrossel.md`.
 
 ## Passo a passo
 
 ### 1. Achar o vídeo
-O projeto mais recente com `estado.etapa` = `postagem`. Se houver mais de um sem medição, pergunte qual, mostrando a capa de cada um (`./estudio abrir 3-videos-prontos/<nome>-capa.jpg`):
+O projeto mais recente com `estado.etapa` = `postagem`. Se houver mais de um sem medição, pergunte qual, mostrando a capa de cada um (`./estudio abrir 3-videos-prontos/<nome>-capa.jpg`; no carrossel, o `01.png` da pasta dele):
 > Qual vídeo você quer medir?
 > 1. {{título do mais novo}} ★
 > 2. {{título do outro}}
@@ -29,6 +29,8 @@ O projeto mais recente com `estado.etapa` = `postagem`. Se houver mais de um sem
 Se o aluno ainda não mandou, diga o M-01. O jeito padrão é ele escrever os números da lista; a foto da tela é alternativa. Se ele já colou números ou mandou foto, pule direto para ler.
 
 Se o vídeo foi postado há menos de 24 horas e está com 0 visualizações: diga que é atraso comum do Instagram e peça para voltar em 1 dia. Não tire regra.
+
+**Carrossel:** diga o M-01c no lugar do M-01 e leia por `guias/postagem.md`, "No carrossel". A mediana é só dos outros carrosséis do aluno. O resto dos passos é igual, trocando "vídeo" por "carrossel" no que você diz.
 
 ### 3. Ler
 - Leia os números do texto ou da imagem, do jeito que estão. Não invente o que faltar: escreva "não informado".
@@ -77,4 +79,4 @@ Rode `./estudio estado --projeto P --etapa concluido`.
 
 ## Onde você para e pergunta
 
-M-01 ou M-01b (e a escolha do vídeo, se houver mais de um sem medição).
+M-01, M-01b ou M-01c (e a escolha do vídeo, se houver mais de um sem medição).

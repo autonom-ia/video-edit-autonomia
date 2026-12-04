@@ -4,6 +4,7 @@
 
 - Projeto: {{P}}
 - Postado em: {{AAAA-MM-DD}} · Medido em: {{AAAA-MM-DD}} ({{N}} dias depois)
+- Formato: {{Reel ou carrossel}} (carrossel: use a seção "No carrossel" de `guias/postagem.md`, apague as linhas e os portões que só existem no vídeo e compare só com carrosséis)
 - Como foi postado: {{Reel de teste | feed}}
 - Gancho usado: {{fórmula}} · "{{gancho falado}}"
 - Duração: {{N}} s · Música: {{título ou "sem música"}}

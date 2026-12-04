@@ -4,7 +4,7 @@
 > Copyright (c) 2026 Jake Schincariol. Texto integral em `licencas/MIT-instagram-agent-skill.txt`.
 > Mudanças: português do Brasil, regras do estúdio, sem o script do original.
 
-Este guia é lido na hora de escrever `projetos/<P>/postagem.txt` e na hora de medir o resultado. O estúdio nunca posta: quem posta é o aluno.
+Este guia é lido na hora de escrever o texto do post (`projetos/<P>/postagem.txt`; no carrossel, o campo `legenda` do `carrossel.json`) e na hora de medir o resultado. O estúdio nunca posta: quem posta é o aluno.
 
 ## A legenda do post (`postagem.txt`)
 
@@ -105,6 +105,19 @@ Um número sozinho não diz o que mudar. Leia em ordem e pare no primeiro portã
 **Suspeita de público errado:** retenção nos 3 s acima da mediana e % do vídeo vista abaixo. Pode ser um gancho que parou gente de fora do público, ou um meio confuso. O gráfico de retenção do Reel só mostra **onde** as pessoas saem, não **por quê**. Ache o segundo em que a curva despenca e leia o trecho do roteiro nesse segundo: se ele entrega com clareza o que o gancho prometeu e mesmo assim as pessoas saem, a hipótese mais provável é público errado; se o trecho está confuso ou demora, a hipótese mais provável é o meio. Escreva as duas hipóteses com a mais provável primeiro e mude só uma coisa no próximo vídeo. Sem o gráfico, anote as duas e não troque nada ainda.
 
 Cada portão é comparado com a **mediana do próprio aluno**, nunca com perfis grandes. Sem mediana (primeiros vídeos), diga qual portão parece fraco e marque "a confirmar".
+
+### No carrossel
+
+O carrossel não tem retenção nem tempo assistido. Compare só com os **outros carrosséis do aluno**, nunca com os Reels, e leia em ordem:
+
+| Portão | Número | Pergunta | Se quebrou, o pedaço é |
+|---|---|---|---|
+| 1. Interromper | visualizações | a capa fez a pessoa parar? | a capa: título, foto, linha de baixo |
+| 2. Guardar | salvamentos mais compartilhamentos, por mil visualizações | valeu a pena guardar ou mandar para alguém? | o miolo e o resumo |
+| 3. Pedir | a ação que o post pediu, por mil visualizações (se foi salvar, só os salvamentos) | o pedido funcionou? | o último slide e a legenda |
+| 4. Fechar | mensagens ou vendas que vieram do post, se o aluno souber | quem pediu foi até o fim? | a entrega, a oferta |
+
+Variável e portão que decide: capa, o 1; formato, o 2; pedido, o 3; assunto, o 1 e o 2. O resto (10% de diferença, "a reconfirmar", 2 vitórias para virar regra) é igual ao do vídeo.
 
 ## Veredito da hipótese
 

@@ -2,10 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PASTAS } from '../lib/caminhos.mjs';
-import { abrirProjeto, lerEstado, salvarEstado, lerBriefing } from '../lib/projeto.mjs';
+import { CARROSSEL } from '../lib/regras.mjs';
+import { abrirProjeto, lerEstado, salvarEstado, lerBriefing, lerMarca, exigirArquivo } from '../lib/projeto.mjs';
 import { escolha, inteiro } from '../lib/args.mjs';
 import { lerJson, escreverJson, escreverTexto } from '../lib/json.mjs';
-import { aviso } from '../lib/saida.mjs';
+import { aviso, falha } from '../lib/saida.mjs';
+import { digitalDoCarrossel } from '../lib/carrossel.mjs';
 import { folhaDeQuadros } from '../lib/chrome.mjs';
 import { reguaDoPacote, regrasDoPacote, roteiroDoPacote } from '../lib/pacote.mjs';
 
@@ -48,17 +50,27 @@ function resumoDoBriefing(b) {
 // Guias que entram no pacote, por tipo: [arquivo em guias/, nome no pacote, filtro].
 // O roteiro leva o guia de venda porque a régua de roteiro mede "Vende" por ele.
 export function guiasDoPacote(tipo) {
-  const guias = [
-    ['regras-de-producao.md', 'regras.md', regrasDoPacote],
-    ['regua-do-revisor.md', 'regua.md', (texto) => reguaDoPacote(texto, tipo)],
-  ];
+  const guias = [['regua-do-revisor.md', 'regua.md', (texto) => reguaDoPacote(texto, tipo)]];
+  // As regras de produção falam de fala, som e quadros: no carrossel não dizem nada.
+  if (tipo !== 'carrossel') guias.unshift(['regras-de-producao.md', 'regras.md', regrasDoPacote]);
   if (tipo === 'roteiro') guias.push(['roteiro-que-vende.md', 'roteiro-que-vende.md', (texto) => texto]);
   return guias;
 }
 
+// O que o avaliador do carrossel vê: os slides prontos, o texto do post e de onde veio cada número.
+function pecasDoCarrossel(projeto, pasta) {
+  const pronto = projeto.arq(CARROSSEL.pasta);
+  const manifesto = lerJson(exigirArquivo(path.join(pronto, 'manifesto.json')));
+  const dados = lerJson(projeto.arq('carrossel.json'));
+  if (manifesto.digital !== digitalDoCarrossel(dados, projeto.pasta, lerMarca())) falha('CARROSSEL_DESATUALIZADO', {});
+  manifesto.slides.forEach((s, i) => fs.copyFileSync(path.join(pronto, s), path.join(pasta, `slide-${String(i + 1).padStart(2, '0')}.png`)));
+  for (const nome of ['folha.jpg', 'capa-no-perfil.png', 'texto-alternativo.txt']) fs.copyFileSync(path.join(pronto, nome), path.join(pasta, nome));
+  escreverJson(path.join(pasta, 'origens.json'), manifesto.origens);
+}
+
 export default async function pacoteRevisor({ opcoes }) {
   const projeto = abrirProjeto(opcoes);
-  const tipo = escolha(opcoes, 'tipo', ['premissa', 'roteiro', 'video']);
+  const tipo = escolha(opcoes, 'tipo', ['premissa', 'roteiro', 'video', 'carrossel']);
   const rodada = inteiro(opcoes, 'rodada', undefined, 1, 20);
   const pasta = projeto.arq('revisor', `${tipo}-rodada-${rodada}`);
   fs.rmSync(pasta, { recursive: true, force: true });
@@ -69,7 +81,8 @@ export default async function pacoteRevisor({ opcoes }) {
     copiarFiltrado(path.join(PASTAS.guias, guia), path.join(pasta, nome), filtro, avisos, `guias/${guia}`);
   }
   // Na premissa, quem chama escreve pautas.md na pasta: a pauta escolhida ainda não existe.
-  if (tipo !== 'premissa') copiarFiltrado(projeto.arq('roteiro.md'), path.join(pasta, 'roteiro.md'), roteiroDoPacote, avisos, 'roteiro.md');
+  if (tipo === 'carrossel') pecasDoCarrossel(projeto, pasta);
+  if (tipo === 'roteiro' || tipo === 'video') copiarFiltrado(projeto.arq('roteiro.md'), path.join(pasta, 'roteiro.md'), roteiroDoPacote, avisos, 'roteiro.md');
   copiarSeExiste(projeto.arq('postagem.txt'), path.join(pasta, 'legenda.txt'), null, 'postagem.txt');
   const cenas = lerJson(projeto.arq('cenas.json'), null);
   if (cenas) {
@@ -97,7 +110,7 @@ export default async function pacoteRevisor({ opcoes }) {
     copiarSeExiste(projeto.arq('qa', 'ouvido', 'sheet.png'), path.join(pasta, 'ouvido-folha.png'), null, 'sheet');
     copiarSeExiste(projeto.arq('qa', 'relatorio.md'), path.join(pasta, 'conferencia-tecnica.md'), null, 'qa');
   }
-  if (tipo === 'roteiro' || tipo === 'video') {
+  if (tipo !== 'premissa') {
     const estado = lerEstado(projeto);
     salvarEstado(projeto, { ...estado, rodadas: { ...estado.rodadas, [tipo]: rodada } });
   }

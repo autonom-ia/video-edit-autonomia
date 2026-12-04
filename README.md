@@ -2,9 +2,11 @@
 
 > **Assistente de IA (Claude ou Codex):** se você acabou de baixar esta pasta para instalar o estúdio, leia o arquivo `AGENTS.md` inteiro e siga a seção 2, começando pela skill `instalar-estudio`. Fale com a pessoa em português simples, um passo por vez, e peça licença antes de instalar cada programa.
 
-Um estúdio para fazer Reels falados com ajuda do Claude Code ou do Codex, no Mac ou no Windows.
+Um estúdio para fazer Reels falados e carrosséis com ajuda do Claude Code ou do Codex, no Mac ou no Windows.
 
 Você grava o vídeo no celular. O assistente monta o roteiro com você, corta as pausas, escreve a legenda, desenha as telas, escolhe a música com você e entrega o vídeo pronto para postar. Ele para e pergunta só nas decisões que são suas.
+
+Também faz carrossel: você escolhe a capa, aprova os slides, e eles saem prontos para postar, nas suas cores e com a sua letra.
 
 Tudo roda no seu computador. O seu vídeo não sobe para lugar nenhum. Nada pago é usado sem você pedir.
 
@@ -70,7 +72,9 @@ Daí em diante, abra o projeto **Estúdio de Reels** e escreva **quero gravar um
 
 Já gravou? Clique duas vezes em **Estúdio de Reels**, na Área de Trabalho, ponha o vídeo na pasta **2-videos-brutos** e escreva **faz meu vídeo**. O Reel pronto aparece na pasta **3-videos-prontos**.
 
-Três dias depois de postar, escreva **como foi meu vídeo** para aprender com os números.
+Quer um post de arrastar para o lado? Escreva **quero um carrossel**. Ele também sai na pasta **3-videos-prontos**.
+
+Três dias depois de postar, escreva **como foi meu vídeo** (ou **como foi meu carrossel**) para aprender com os números.
 
 ## Onde fica cada coisa
 
@@ -78,9 +82,9 @@ Três dias depois de postar, escreva **como foi meu vídeo** para aprender com o
 |---|---|
 | `estudio-de-reels/1-referencias` | 4 vídeos de exemplo feitos com o Claude Opus 5.5 (com a régua de cada um) e os que você admira |
 | `estudio-de-reels/2-videos-brutos` | o vídeo que você gravou |
-| `estudio-de-reels/3-videos-prontos` | o Reel pronto, a capa e o texto do post |
+| `estudio-de-reels/3-videos-prontos` | o Reel pronto, a capa e o texto do post; e uma pasta para cada carrossel |
 | `estudio-de-reels/minha-marca` | as suas respostas sobre o negócio |
-| `estudio-de-reels/projetos` | o trabalho de cada vídeo |
+| `estudio-de-reels/projetos` | o trabalho de cada vídeo e de cada carrossel |
 | `estudio-de-reels/.ferramentas` | os programas do estúdio (pasta escondida; não precisa abrir) |
 
 A pasta `estudio-de-reels` fica na sua pasta pessoal. No Windows, quando o nome do usuário tem acento ou espaço, ela fica em `C:\EstudioDeReels\estudio-de-reels`.
