@@ -224,7 +224,9 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
     if (camadaDaTela(t) !== 'atras' || !num(t.entra)) return;
     const onde = `telas[${i}] (${t.id || 'sem id'})`;
     if (cenas.some((c) => c.id === t.id)) problemas.push({ onde, problema: `a tela atrás da pessoa não pode ter o mesmo id de uma cena ("${t.id}")` });
-    if (cenas.length && faixaNoInstante(cenas, t.entra + 0.2) !== 0) problemas.push({ onde, problema: 'tela com "camada": "atras" só com o rosto cheio (faixa 0)' });
+    const fim = num(t.sai) ? t.sai : t.entra;
+    const outraFaixa = cenas.some((c) => num(c.inicio) && num(c.fim) && c.inicio < fim && c.fim > t.entra && c.faixa !== 0);
+    if (cenas.length && (faixaNoInstante(cenas, t.entra + 0.2) !== 0 || outraFaixa)) problemas.push({ onde, problema: 'tela com "camada": "atras" só com o rosto cheio (faixa 0) do começo ao fim dela' });
   });
   validarAppsReais(dados.apps_reais, cenas, problemas);
 

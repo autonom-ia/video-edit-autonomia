@@ -24,7 +24,7 @@ export default async function maos({ opcoes }) {
   // tela que saiu da tabela (ou deixou de pedir as mãos) sai do arquivo
   for (const id of Object.keys(base)) if (!trechos.some((t) => t.id === id)) delete base[id];
   if (!fazer.length) {
-    gravarMaos(projeto.pasta, { take: assinatura, trechos: base });
+    gravarMaos(projeto.pasta, { take: assinatura, ...(guardado.modelo ? { modelo: guardado.modelo } : {}), trechos: base });
     return { ok: true, resumo: 'As mãos já estavam medidas.', avisos, arquivos: { maos: projeto.rel(MAOS.arquivo) }, dados: { medidas: [] } };
   }
 

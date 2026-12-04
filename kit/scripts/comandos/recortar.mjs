@@ -76,6 +76,9 @@ export default async function recortar({ opcoes }) {
   const duracaoDoTake = Number((await sondar(take)).format?.duration);
   if (!Number.isFinite(duracaoDoTake)) falha('VIDEO_NAO_LIDO', { detalhe: 'o take não informa a duração' });
   const trechos = trechosDoRecorte(dados.cenas, extras, dados.telas, duracaoDoTake);
+  // tela atrás da pessoa que começa depois do fim do take: não há o que recortar
+  const telaFora = trechos.find((t) => t.fim <= t.inicio);
+  if (telaFora) falha('EFEITO_FORA_DO_TAKE', { cena: telaFora.id, fim: telaFora.fim, duracao_do_take: Math.round(duracaoDoTake * 1000) / 1000 });
   // efeito sem recorte também precisa da cabeça medida: só não há nada a fazer sem cena com efeito
   if (!trechos.length && !cenasSoParaMedir(dados.cenas, trechos).length) return { ok: true, resumo: 'Nenhuma cena tem efeito nem tela atrás da pessoa. Nada a fazer.', avisos, dados: { recortados: [], prontos: [] } };
   const fora = cenaForaDoTake(dados.cenas, extras, duracaoDoTake);

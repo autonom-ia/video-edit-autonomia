@@ -53,11 +53,14 @@
   // Desenho por quadro (three.js, objeto que segue a mão): a tela chama ctx.desenhar(fn) e fn(t)
   // roda a cada quadro em que a tela está no ar, depois de a linha do tempo chegar em t
   // (evento hf-seek do HyperFrames). Determinístico: tudo sai do tempo t.
+  // Na prévia que toca (sem hf-seek a cada quadro), o onUpdate da linha do tempo faz o mesmo.
+  var SAIDA = D.saidaTela || 0.36;
   var desenhos = [];
-  window.addEventListener('hf-seek', function (ev) {
-    var t = Number(ev.detail && ev.detail.time) || 0;
+  var desenharEm = function (t) {
     desenhos.forEach(function (d) { if (t >= d.de - 1e-6 && t <= d.ate + 1e-6) d.fn(t); });
-  });
+  };
+  window.addEventListener('hf-seek', function (ev) { desenharEm(Number(ev.detail && ev.detail.time) || 0); });
+  tl.eventCallback('onUpdate', function () { if (desenhos.length) desenharEm(tl.time()); });
 
   // Ponto do take (1080 x 1920) -> ponto na tela agora, com o zoom e a câmera do momento.
   var naTela = function (x, y) {
@@ -69,18 +72,29 @@
 
   // Mãos medidas pelo ./estudio maos: quadros [{ t, maos: [{ palma, tamanho, angulo, pontos }] }].
   // qual: 'maior' (a mais perto da câmera, o padrão), 'esquerda' ou 'direita' (da tela).
-  var escolherMao = function (lista, qual) {
+  // 'maior' escolhe a maior só no começo; depois segue a mesma mão (a palma mais perto da
+  // anterior), para o objeto não pular de uma mão para a outra quando as duas têm o mesmo tamanho.
+  var escolherMao = function (lista, qual, anterior) {
     if (!lista || !lista.length) return null;
     if (qual === 'esquerda') return lista[0];
     if (qual === 'direita') return lista[lista.length - 1];
-    var maior = lista[0];
-    for (var i = 1; i < lista.length; i++) if (lista[i].tamanho > maior.tamanho) maior = lista[i];
-    return maior;
+    var melhor = lista[0];
+    for (var i = 1; i < lista.length; i++) {
+      var m = lista[i];
+      if (anterior) {
+        var dm = Math.hypot(m.palma[0] - anterior.palma[0], m.palma[1] - anterior.palma[1]);
+        var db = Math.hypot(melhor.palma[0] - anterior.palma[0], melhor.palma[1] - anterior.palma[1]);
+        if (dm < db) melhor = m;
+      } else if (m.tamanho > melhor.tamanho) melhor = m;
+    }
+    return melhor;
   };
   // Série suavizada (média de até 5 quadros vizinhos, pesos 1-2-3-2-1) da mão escolhida.
+  // Sai de todos os quadros de uma vez: não depende da ordem em que o vídeo é montado.
   var serieDaMao = function (quadros, qual) {
     var crua = [];
-    (quadros || []).forEach(function (q) { var m = escolherMao(q.maos, qual); if (m) crua.push({ t: q.t, m: m }); });
+    var anterior = null;
+    (quadros || []).forEach(function (q) { var m = escolherMao(q.maos, qual, anterior); if (m) { crua.push({ t: q.t, m: m }); anterior = m; } });
     var PESOS = [1, 2, 3, 2, 1];
     return crua.map(function (a, i) {
       var soma = 0, x = 0, y = 0, tam = 0, sen = 0, cos = 0, pts = a.m.pontos.map(function () { return [0, 0]; });
@@ -141,10 +155,10 @@
     if (t.recorte && existe(t.recorte)) {
       tl.set(t.recorte, { opacity: 0 }, 0);
       tl.set(t.recorte, { opacity: 1 }, t.entrada);
-      tl.set(t.recorte, { opacity: 0 }, t.sai + 0.36);
+      tl.set(t.recorte, { opacity: 0 }, t.sai + SAIDA);
     }
     if (t.tipo === 'livre' && typeof livres[t.id] === 'function') {
-      var noAr = { de: t.entrada, ate: t.sai + 0.36 };
+      var noAr = { de: t.entrada, ate: t.sai + SAIDA };
       var serie = {};
       var daMao = function (qual) { var q = qual || 'maior'; if (!serie[q]) serie[q] = serieDaMao(t.maos, q); return serie[q]; };
       livres[t.id](tl, {
@@ -206,7 +220,7 @@
     }
     if (t.tipo === 'numero') tl.fromTo(t.sel + ' .num-grande', { scale: 1.14 }, { scale: 1, duration: 0.5, ease: 'expo.out' }, t.entra);
     if (!t.entradaPropria) tl.to(t.sel, { opacity: 0, y: -24, scale: 0.97, filter: 'blur(6px)', duration: 0.35, ease: 'power2.in' }, t.sai);
-    tl.set(t.sel, { visibility: 'hidden' }, t.sai + 0.36);
+    tl.set(t.sel, { visibility: 'hidden' }, t.sai + SAIDA);
   });
 
   // efeitos de cena (kit/efeitos): cada um registra window.__efeito['<nome>'] = function (tl, c) {...}

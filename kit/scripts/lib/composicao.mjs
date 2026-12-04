@@ -1,7 +1,7 @@
 // Monta os dados da composição do Reel (5 camadas): take, legenda palavra a palavra,
 // rosto cheio ou dividido sem moldura, faixa clara 0/35/50/100, telas, zoom e som em cada movimento.
 // Portado do molde que levou o primeiro vídeo à nota 8,7, sem nada específico de marca.
-import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS } from './regras.mjs';
+import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS, TELA_LIVRE } from './regras.mjs';
 import { gruposDeLegenda, tempoDosGrupos, legendaY, corDaLegenda } from './legenda.mjs';
 import { htmlDaTela, htmlDaMidia, itensDaTela } from './telas.mjs';
 import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho } from './cenas.mjs';
@@ -421,6 +421,7 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
     serie: serie.dados,
     ease: FAIXA.ease,
     maosBuraco: MAOS.buracoS,
+    saidaTela: TELA_LIVRE.saidaS,
   };
   return { dadosReel, legendas, gancho, telas, cta, sons, efeitos, serie };
 }

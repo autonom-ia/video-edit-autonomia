@@ -15,7 +15,7 @@ import { MIDIA, RITMO, RECORTE, FAIXA, TELA_LIVRE } from '../lib/regras.mjs';
 import { lerRosto, legendaSugerida, conferirLegendaNoRosto, origemDoZoom, rostoMedido } from '../lib/rosto.mjs';
 import { arquivosDoEfeito } from '../lib/efeitos.mjs';
 import { conferirRecortes, assinaturaDoTake, medidasDaPessoa, cenaForaDoTake } from '../lib/recorte.mjs';
-import { conferirMaos, lerMaos } from '../lib/maos.mjs';
+import { conferirMaos, lerMaos, trechosDasMaos } from '../lib/maos.mjs';
 
 // Tela que passa do fim do vídeo, ou gravação mais curta que o tempo da tela (congelaria).
 export function conferirDuracoes(telas, duracaoVideo, duracaoDasMidias) {
@@ -203,7 +203,7 @@ export default async function montar({ opcoes }) {
   }
 
   const recortes = copiarRecortes(projeto, dados, take, assets, info.duracao);
-  const medidaDasMaos = conferirMaos(lerMaos(projeto.pasta), assinaturaDoTake(take), dados.telas);
+  const medidaDasMaos = trechosDasMaos(dados.telas).length ? conferirMaos(lerMaos(projeto.pasta), assinaturaDoTake(take), dados.telas) : { faltando: [], prontos: {} };
   if (medidaDasMaos.faltando.length) reprovado('MAOS_FALTANDO', { telas: medidaDasMaos.faltando });
   const medidas = medidasDaPessoa(projeto.arq(RECORTE.pasta), assinaturaDoTake(take));
   const rosto = lerRosto(projeto.arq('rosto.json'), assinaturaDoTake(take));

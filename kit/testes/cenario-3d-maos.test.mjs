@@ -265,3 +265,51 @@ test('seguirMao e desenhar: o resultado só depende do tempo (qualquer ordem de 
   ir(5);
   assert.deepEqual(fora, []);
 });
+
+test('maoEm: com duas mãos do mesmo tamanho, segue a mesma mão (não pula para a outra)', () => {
+  const quadros = [];
+  for (let k = 0; k <= 20; k += 1) {
+    // a da direita começa maior; depois as duas trocam de tamanho a cada quadro
+    const esq = mao(200, 1500, k === 0 ? 90 : k % 2 ? 101 : 99);
+    const dir = mao(800, 1500, k === 0 ? 110 : k % 2 ? 99 : 101);
+    quadros.push({ t: k / 30, maos: [esq, dir] });
+  }
+  const { ctx } = animacaoComTela(telaComMaos(quadros));
+  for (let k = 0; k <= 20; k += 1) assert.ok(Math.abs(ctx.maoEm(k / 30).x - 800) < 1e-6, `quadro ${k}`);
+});
+
+test('tela atrás que encosta numa cena de faixa dividida reprova, mesmo começando no rosto cheio', () => {
+  const pasta = projetoTemporario({ 'telas-livres/t01.html': fragmento('t01') });
+  try {
+    const dados = cenasCom([livre('t01', { camada: 'atras' }, 3, 6)], [0, 50]);
+    assert.ok(problemasDe(dados, pasta).some((p) => p.includes('do começo ao fim')));
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test('desenhar também roda pelo onUpdate da linha do tempo (prévia que toca sem hf-seek)', () => {
+  const D = { duracao: 10, faixas: [], zoom: [], zoomOrigem: null, legendas: [], telas: [telaComMaos([])], gancho: { fim: 0 }, cta: null, efeitos: [], serie: null, ease: 'none', maosBuraco: 0.2, saidaTela: 0.36 };
+  let agora = 0;
+  let aoAtualizar = null;
+  const tl = new Proxy({}, { get: (_, nome) => {
+    if (nome === 'eventCallback') return (tipo, fn) => { if (tipo === 'onUpdate') aoAtualizar = fn; return tl; };
+    if (nome === 'time') return () => agora;
+    return () => tl;
+  } });
+  const caixa = {
+    window: { addEventListener: () => {} },
+    document: { getElementById: (id) => (id === 'dados-reel' ? { textContent: JSON.stringify(D) } : null), querySelector: () => null, querySelectorAll: () => [] },
+    gsap: { timeline: () => tl, set: () => {} },
+  };
+  let ctx = null;
+  caixa.window.__telaLivre = { t01: (_tl, c) => { ctx = c; } };
+  vm.runInNewContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
+  const vistos = [];
+  ctx.desenhar((t) => vistos.push(t));
+  agora = 1.2;
+  aoAtualizar();
+  agora = 4;
+  aoAtualizar();
+  assert.deepEqual(vistos, [1.2]);
+});

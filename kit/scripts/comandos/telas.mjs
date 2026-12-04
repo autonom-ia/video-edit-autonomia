@@ -58,7 +58,11 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
     naTela: function (x, y) { return { x: x, y: y, escala: 1 }; },
     maos: [],
     maoEm: function () { return mao; },
-    seguirMao: function (alvo, op) { op = op || {}; desenhos.push(function () { gsap.set(alvo, { left: 0, top: 0, xPercent: -50, yPercent: -50, x: mao.x + (op.dx || 0), y: mao.y + (op.dy || 0), rotation: op.girar ? mao.angulo : 0 }); }); },
+    seguirMao: function (alvo, op) {
+      op = op || {};
+      var p = op.ponto === undefined || op.ponto === 'palma' ? [mao.x, mao.y] : mao.pontos[op.ponto];
+      desenhos.push(function () { gsap.set(alvo, { left: 0, top: 0, xPercent: -50, yPercent: -50, x: p[0] + (op.dx || 0), y: p[1] + (op.dy || 0), scale: 1, rotation: op.girar ? mao.angulo : 0 }); });
+    },
   });
   tl.seek(${instante});
   desenhos.forEach(function (fn) { fn(${instante}); });
