@@ -64,25 +64,14 @@
   }
 
   // ---------- tamanho das letras ----------
-  // Quanto o conteúdo passa da largura do elemento. Com letra de enfeite dentro, que pode sair, conta só
-  // o texto de verdade que está direto nele.
+  // Quanto o conteúdo passa da largura do elemento, sem contar a letra de enfeite, que pode sair.
   function passaDaLargura(el) {
     if (getComputedStyle(el).display === 'inline') return 0;
-    if (!el.querySelector('[data-enfeite]')) return el.scrollWidth - el.clientWidth;
-    var borda = el.getBoundingClientRect().right;
-    var pior = 0;
-    var andar = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    while (andar.nextNode()) {
-      var pai = andar.currentNode.parentElement;
-      if (!andar.currentNode.textContent.trim() || pai.closest('[data-enfeite], style, svg')) continue;
-      var caixa = pai;
-      while (caixa !== el && getComputedStyle(caixa).display === 'inline') caixa = caixa.parentElement;
-      if (caixa !== el) continue; // o elemento de dentro é medido na vez dele
-      var faixa = document.createRange();
-      faixa.selectNodeContents(andar.currentNode);
-      lista(faixa.getClientRects()).forEach(function (r) { pior = Math.max(pior, r.right - borda); });
-    }
-    return pior;
+    var enfeites = lista(el.querySelectorAll('[data-enfeite]')).map(function (x) { return { el: x, antes: x.style.display }; });
+    enfeites.forEach(function (x) { x.el.style.display = 'none'; });
+    var passa = el.scrollWidth - el.clientWidth;
+    enfeites.forEach(function (x) { x.el.style.display = x.antes; });
+    return passa;
   }
 
   // O que não coube: { el, quanto }, ou null.
