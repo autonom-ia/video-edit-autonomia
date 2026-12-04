@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ESTOURO, mediana, medirCanal, enderecoDoCanal, canaisDaBusca, juntarListas, somarCanais } from '../scripts/lib/estouros.mjs';
+import { ESTOURO, mediana, medirCanal, enderecoDoCanal, canaisDaBusca, juntarListas, somarCanais, semEssaAba } from '../scripts/lib/estouros.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
@@ -77,6 +77,12 @@ test('views vêm da lista em inglês e o título, da lista em português', () =>
   const pt = [{ id: 'b', title: 'Como fazer', view_count: 23 }, { id: 'a', title: 'O jeito', view_count: 53 }];
   assert.deepEqual(juntarListas(en, pt), [{ id: 'a', titulo: 'O jeito', views: 5300 }, { id: 'b', titulo: 'Como fazer', views: 2300000 }]);
   assert.deepEqual(juntarListas(en, []).map((v) => v.titulo), ['How to', 'Only here']);
+});
+
+test('canal sem a aba pedida é canal sem vídeos ali, não falha de leitura', () => {
+  assert.equal(semEssaAba('ERROR: [youtube:tab] UC74: This channel does not have a shorts tab'), true);
+  assert.equal(semEssaAba('ERROR: HTTP Error 404: Not Found'), false);
+  assert.equal(semEssaAba(undefined), false);
 });
 
 test('medir de novo no mesmo dia soma canais e troca só o repetido', () => {

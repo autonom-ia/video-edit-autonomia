@@ -60,10 +60,10 @@ Você entende o pedido do aluno. Não existe lista de palavras: decida pelo sent
 | Saber o que está funcionando no mercado dele, o que os concorrentes anunciam, o que está em alta, o que estourou | `pesquisar-mercado` |
 | Gravar um vídeo novo, ter uma ideia, montar um roteiro | `criar-roteiro` |
 | Só ganchos, um começo ou uma ordem melhor para um texto dele, um texto com o jeito dele | `roteirista` |
-| O assunto e a ordem ficam, mas as frases estão fracas, frias ou com cara de manual | `chefe-de-copy` |
+| O assunto e a ordem de um roteiro ou de uma legenda ficam, mas as frases estão fracas, frias ou com cara de manual | `chefe-de-copy` |
 | Gravar um texto que ele já tem pronto | `criar-roteiro`, "O aluno já tem o texto" |
 | Transformar um vídeo já gravado num Reel, continuar um vídeo parado | `fazer-video` |
-| Fazer um carrossel, slides ou post de arrastar, transformar um vídeo ou texto em carrossel, continuar um carrossel parado | `fazer-carrossel` |
+| Fazer ou melhorar um carrossel, slides ou post de arrastar, transformar um vídeo ou texto em carrossel, continuar um carrossel parado | `fazer-carrossel` |
 | Uma nota ou uma revisão de um roteiro, vídeo ou carrossel | `avaliar` |
 | Saber como foi um vídeo ou carrossel postado, mandar números ou print | `postar-e-medir` |
 | Algo deu erro, travou, sumiu | `consertar` |

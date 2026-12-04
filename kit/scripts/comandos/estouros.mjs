@@ -8,7 +8,7 @@ import { falha, aviso } from '../lib/saida.mjs';
 import { lerJson, escreverJson } from '../lib/json.mjs';
 import { rodar, ultimasLinhas, progresso } from '../lib/executar.mjs';
 import { hoje } from '../lib/texto.mjs';
-import { ESTOURO, medirCanal, enderecoDoCanal, canaisDaBusca, juntarListas, somarCanais } from '../lib/estouros.mjs';
+import { ESTOURO, medirCanal, enderecoDoCanal, canaisDaBusca, juntarListas, somarCanais, semEssaAba } from '../lib/estouros.mjs';
 
 async function listar(endereco, quantos, idioma) {
   const conf = path.join(FERR, 'yt-dlp.conf');
@@ -17,6 +17,7 @@ async function listar(endereco, quantos, idioma) {
   const r = await rodar(binario('yt-dlp'), [...args, endereco], { timeoutMs: 2 * 60 * 1000 });
   if (r.naoAchou) falha('FERRAMENTA_FALTANDO', { ferramenta: 'yt-dlp' });
   if (r.tempoEsgotado) return { ok: false, detalhe: 'demorou mais de 2 minutos' };
+  if (r.codigo !== 0 && semEssaAba(r.erro)) return { ok: true, dados: { entries: [] } };
   if (r.codigo !== 0) return { ok: false, detalhe: ultimasLinhas(r.erro, 2) || 'sem resposta' };
   try {
     return { ok: true, dados: JSON.parse(r.saida) };
@@ -32,7 +33,7 @@ async function buscar(texto) {
   return { ok: true, resumo: `Achei ${canais.length} canal(is) falando disso.`, dados: { busca: texto, canais } };
 }
 
-async function medirUm(endereco) {
+async function medirUm(endereco, pedido) {
   // Uma leitura de cada vez: duas juntas fazem o YouTube recusar mais cedo.
   const numeros = await listar(endereco, ESTOURO.videosPorCanal, 'en');
   if (!numeros.ok) return numeros;
@@ -43,7 +44,7 @@ async function medirUm(endereco) {
     titulosEmPortugues: titulos.ok,
     canal: {
       id: d.channel_id || endereco,
-      canal: d.channel || endereco,
+      canal: d.channel || pedido,
       endereco,
       inscritos: d.channel_follower_count || null,
       ...medirCanal(juntarListas(d.entries, titulos.ok ? titulos.dados.entries : [])),
@@ -62,7 +63,7 @@ async function medir(pedidos, aba) {
   let lidos = [];
   for (const [endereco, pedido] of enderecos) {
     progresso(`Lendo ${pedido}...`);
-    const r = await medirUm(endereco);
+    const r = await medirUm(endereco, pedido);
     if (!r.ok) {
       avisos.push(aviso('CANAL_NAO_LIDO', { canal: pedido, detalhe: r.detalhe }));
       continue;

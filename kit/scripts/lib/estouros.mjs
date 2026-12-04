@@ -71,6 +71,12 @@ export function canaisDaBusca(entradas) {
   return [...porCanal.values()].sort((a, b) => b.apareceu - a.apareceu);
 }
 
+// Canal que não publica naquela aba (só vídeo longo, ou só Short): não é falha, é canal sem vídeos ali.
+export function semEssaAba(erro) {
+  const texto = String(erro || '').toLowerCase();
+  return texto.includes('does not have a') && texto.includes('tab');
+}
+
 // O baixador só entende as views na página em inglês: em português ele lê "5,3 mil" como 53.
 // Por isso os números vêm da lista em inglês e os títulos, da lista em português, pelo id.
 export function juntarListas(comNumeros, comTitulos) {
