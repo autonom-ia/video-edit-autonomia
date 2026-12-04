@@ -48,6 +48,18 @@ A skill criar-roteiro lê este arquivo antes de sugerir pautas.
 |---|---|---|
 | {{...}} | {{N, há N dias}} | {{formato, assunto ou conversa}} |
 
+### O que estourou (YouTube)
+
+<!-- Do comando estouros. Um assunto por linha. Receita: 3 vídeos ou mais em 2 canais ou mais. Sem medição, escreva "não medido". -->
+
+- **Medição:** {{data · canais medidos · shorts ou vídeos longos}}
+
+| Assunto (palavras nossas) | Provas (canal e múltiplo) | Receita ou aposta | A forma que se repete |
+|---|---|---|---|
+| {{...}} | {{@canal 9x, @outro 4x}} | {{...}} | {{o que aparece primeiro, o que prova, como fecha}} |
+
+- **O que afunda nesses canais:** {{...}}
+
 ### Traduções para o nosso nicho
 
 | # | Achado | Tradução | Força | Premissa e prova | Usada em |

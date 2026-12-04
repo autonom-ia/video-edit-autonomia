@@ -38,7 +38,7 @@ Cada critério leva uma nota de 0 a 10. A nota final é a soma de (nota × peso)
 
 | Critério | Peso | O que olhar |
 |---|---|---|
-| Vende | 3 | Cada frase faz quem assiste querer o que vem depois (roteiro-que-vende.md, "O teste de cada frase"; no estúdio fica em `guias/`). Fala do desejo do público, não da lista de funções. Tem cena concreta, virada e ganho numa frase. O pedido dá vontade de fazer. A oferta fica clara: dá para ver o que a pessoa recebe. Frase de cautela em destaque, frase que explica o que a tela já mostra, fila de frases de efeito repetindo a mesma ideia ou trecho de manual derrubam a nota. |
+| Vende | 3 | Cada frase faz quem assiste querer o que vem depois (roteiro-que-vende.md, "O teste de cada frase"; no estúdio fica em `guias/`). Fala do desejo do público, não da lista de funções. Tem cena ou exemplo concreto, virada e uma frase que fica. A ordem dos blocos é a do tipo escrito no roteiro (tipos-de-roteiro.md): não cobre passo a passo de uma opinião nem opinião de uma demonstração. Cumpre o trabalho escrito no roteiro (atrair, dar confiança ou vender). O pedido dá vontade de fazer. A oferta fica clara: dá para ver o que a pessoa recebe. Frase de cautela em destaque, frase que explica o que a tela já mostra, fila de frases de efeito repetindo a mesma ideia ou trecho de manual derrubam a nota. |
 | Gancho | 2,5 | Abre pelo problema de quem assiste ou pelo resultado na tela. Passa no teste do dedo: quem não conhece quem fala para de rolar só com a frase. Começar por "eu" ou "meu" sem dizer o ganho de quem assiste derruba a nota. Fala de até 3 s. Gancho escrito diferente do falado. Nada de biografia ou apresentação. |
 | Valor para quem assiste | 2 | Dá para dizer numa frase o que a pessoa leva. Passa no teste dos 30 segundos (ela não faria isso sozinha). Entrega concreta até o segundo 8, na fala ou na tela. |
 | Leigo e marca | 1,5 | Um leigo do público entende de primeira. Respeita `palavras_proibidas`, `termos_obrigatorios`, `marcas_proibidas` e o `tom`. |
@@ -105,7 +105,8 @@ A pasta {{caminho do pacote}} tem:
 - briefing-resumo.json (público, cuidados, palavras e marcas proibidas, provas);
 - regras.md (as regras de produção);
 - regua.md (os critérios e pesos);
-- roteiro-que-vende.md (o que faz um roteiro vender).
+- roteiro-que-vende.md (o que faz um roteiro vender);
+- tipos-de-roteiro.md (o trabalho do vídeo e a ordem de cada tipo).
 
 Se a pasta tiver uma versão A e uma versão B, avalie as duas, lado a lado, com a mesma régua.
 

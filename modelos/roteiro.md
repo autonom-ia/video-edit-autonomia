@@ -6,14 +6,17 @@ Regras deste arquivo (o kit lê a seção "Fala"):
 - Um bloco de fala por linha, com uma linha em branco entre os blocos.
 - O primeiro bloco é o gancho falado (até 8 palavras, até 3 segundos).
 - Cada bloco seguinte tem até uns 4 segundos (cerca de 11 palavras).
-- A ordem dos blocos segue guias/roteiro-que-vende.md: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Junte ou pule um bloco quando o vídeo pedir, menos a cena e o mecanismo. Os rótulos entre chaves são só guia: não entram na fala.
+- Os blocos abaixo são os da demonstração. Nos outros tipos, use a ordem de guias/tipos-de-roteiro.md.
+- Na demonstração, a ordem dos blocos segue guias/roteiro-que-vende.md: gancho, chamada, cena, virada, mecanismo, ganho, pedido. Junte ou pule um bloco quando o vídeo pedir, menos a cena e o mecanismo. Os rótulos entre chaves são só guia: não entram na fala.
 - Escreva do jeito que o aluno fala. Depois rode: ./estudio tempo-de-fala --arquivo projetos/P/roteiro.md
 -->
 
 - Projeto: {{P}}
 - Pauta: {{A, B ou C}} · Gancho: {{1, 2 ou 3}} · Fórmula: {{nome da fórmula em guias/ganchos.md}}
 - Por quê: {{o que quem assiste ganha, numa frase}}
-- Premissa e prova: {{premissa}} · {{prova com origem, ou "confirmada pelo aluno:" com as palavras dele}}
+- Trabalho: {{atrair | dar confiança | vender}} · Tipo de roteiro: {{demonstração | porta larga | bastidor | opinião | história}} (guias/tipos-de-roteiro.md)
+- A ideia que se conta: {{até 8 palavras, com uma coisa dentro}}
+- Premissa e prova: {{premissa}} · {{prova com origem, ou "confirmada pelo aluno:" com as palavras dele e a data}}
 - Duração alvo: {{medio: 30 a 45 s | curto: até 30 s}}
 - Código: {{AAAA-MM-DD-assunto-fórmula}} · Tipo: {{base ou teste}} · Variável: {{gancho, formato, pedido ou assunto}}
 - Hipótese: Se for bem, aprendemos que {{...}}

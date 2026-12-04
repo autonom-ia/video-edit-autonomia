@@ -55,8 +55,11 @@ Você entende o pedido do aluno. Não existe lista de palavras: decida pelo sent
 | Instalar, reinstalar, ou o estúdio não está instalado | `instalar-estudio` |
 | Responder ou mudar as perguntas do negócio, as cores, a letra, o logo | `minha-marca` |
 | Estudar um vídeo de exemplo, colar um link de vídeo | `estudar-referencias` |
-| Saber o que está funcionando no mercado dele, o que os concorrentes anunciam, o que está em alta | `pesquisar-mercado` |
+| Saber o que está funcionando no mercado dele, o que os concorrentes anunciam, o que está em alta, o que estourou | `pesquisar-mercado` |
 | Gravar um vídeo novo, ter uma ideia, montar um roteiro | `criar-roteiro` |
+| Só ganchos, um começo ou uma ordem melhor para um texto dele, um texto com o jeito dele | `roteirista` |
+| O assunto e a ordem ficam, mas as frases estão fracas, frias ou com cara de manual | `chefe-de-copy` |
+| Gravar um texto que ele já tem pronto | `criar-roteiro`, "O aluno já tem o texto" |
 | Transformar um vídeo já gravado num Reel, continuar um vídeo parado | `fazer-video` |
 | Uma nota ou uma revisão de um roteiro ou vídeo | `avaliar` |
 | Saber como foi um vídeo postado, mandar números ou print | `postar-e-medir` |
@@ -100,7 +103,7 @@ Se o aluno não aprovar, diga o que deixa de acontecer sem aquele passo e pergun
 
 **No Codex** (regra única; as skills só apontam para cá). A pasta de ferramentas fica dentro do estúdio, então gravar arquivos já é permitido. Peça para sair da área protegida, o que também libera a internet, nestes casos:
 - **Todo o instalador e a verificação**, a começar pelo `checar`: rode já pedindo internet, com o texto `CODEX-INTERNET` de `instalar/mensagens.json`. Os passos `atalho`, `pastas`, `montador` e a ação `desinstalar` mexem fora da pasta do estúdio (Área de Trabalho, navegador escondido, janelas). Se o `checar` disser `SEM_INTERNET` ou `INTERNET_BLOQUEADA_PELA_CAIXA` no Codex, rode de novo pedindo internet antes de falar do Wi-Fi.
-- **Kit que baixa:** `musica`, `referencias`, `baixar-fonte`. Frase: "O Codex vai pedir para usar a internet. Pode aprovar: é para baixar {{o quê}}."
+- **Kit que baixa:** `musica`, `referencias`, `baixar-fonte`, `estouros`. Frase: "O Codex vai pedir para usar a internet. Pode aprovar: é para baixar {{o quê}}."
 - **Kit que abre janela ou o navegador escondido:** `abrir`, `amostras`, `telas`, `quadros`, `montar`, `folha`, `pagina-de-aprovacao`, `previa`, `render`, `variantes`, `entregar`, `pacote-revisor`, `referencias`. Frase: "O Codex vai pedir para eu rodar fora da área protegida. É para abrir o navegador escondido que desenha o vídeo, ou uma janela para você ver. Pode aprovar."
 - O resto do kit (`receber`, `transcrever`, `cortar`, `alinhar`, `estado`, `marca` e os outros) roda dentro da área, sem pedido extra.
 - **Como pedir.** No próprio comando, com `sandbox_permissions: "require_escalated"` e uma justificativa curta. `request_permissions` não serve para isso: ele libera pasta e internet, mas o navegador escondido e o baixador continuam sem abrir. Se um comando devolver `AREA_PROTEGIDA`, siga a ação desse código.
@@ -147,7 +150,7 @@ Só nestes momentos. Os textos exatos estão nos arquivos indicados.
 
 ## 8. Verdade e segurança
 
-O roteiro vende com verdade: cada frase faz quem assiste querer o que vem depois (`guias/roteiro-que-vende.md`), e nada é inventado. A verdade é a base; o tom é de quem vende, nunca de auditor.
+O roteiro vende com verdade: cada frase faz quem assiste querer o que vem depois (`guias/roteiro-que-vende.md`), e nada é inventado. Cada vídeo tem um trabalho só: atrair, dar confiança ou vender (`guias/tipos-de-roteiro.md`). A verdade é a base; o tom é de quem vende, nunca de auditor.
 
 - **Mostrar, não afirmar.** Cada promessa do vídeo aparece acontecendo na tela.
 - **Número real e redondo** ("7 de cada 10"), só de `provas[]` do briefing, com a origem anotada fora da tela. Sem prova, sem número.
@@ -179,11 +182,11 @@ Nunca use expressão regular para interpretar o que o aluno escreveu. Quem enten
 | `1-referencias/` | Vídeos de exemplo e as réguas que você escreve. `links.json` tem a lista que vem com o estúdio. Se nada baixar, vale a régua embutida em `guias/regua-embutida.md` |
 | `2-videos-brutos/` | Onde o aluno põe o vídeo gravado |
 | `3-videos-prontos/` | Onde sai o Reel: vídeo, capa e legenda |
-| `minha-marca/` | `briefing.json` (você escreve), `marca.json` (o kit gera), logo, letras, `aprendizados.md`, `mercado.md` (a skill `pesquisar-mercado` cria) |
+| `minha-marca/` | `briefing.json` (você escreve), `marca.json` (o kit gera), logo, letras, `aprendizados.md`, `mercado.md` e `estouros/` (a skill `pesquisar-mercado` cria), `voz.md` (o jeito de falar dele; a `roteirista` monta) |
 | `projetos/` | Uma pasta por vídeo, com o estado e tudo o que foi feito |
-| `guias/` | Regras de produção, roteiro que vende, régua do avaliador, ganchos, camadas, naturalidade, postagem, pesquisa de mercado, referências, textos do estúdio, guia de gravação |
+| `guias/` | Regras de produção, roteiro que vende, tipos de roteiro, régua do avaliador, ganchos, camadas, naturalidade, postagem, pesquisa de mercado, referências, textos do estúdio, guia de gravação |
 | `briefing/` | As perguntas do briefing e o briefing em branco |
-| `modelos/` | Moldes de pauta, roteiro, cenas, revisão, medição e aprendizados |
+| `modelos/` | Moldes de pauta, roteiro, voz, cenas, revisão, medição e aprendizados |
 | `kit/` | O motor do estúdio. Não edite: a atualização sobrescreve. O que você cria (telas livres, mídia) fica na pasta do projeto |
 | `instalar/` | O instalador e os textos de instalação. Não edite |
 | `.ferramentas/` | Os programas do estúdio (escondida). Só o instalador mexe. Desinstalar apaga só ela e os atalhos |

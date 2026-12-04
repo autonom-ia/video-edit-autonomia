@@ -12,6 +12,7 @@
 - Assunto: {{...}}
 - Dor do público que ela resolve (palavras do aluno): {{uma das publico.dores}}
 - A pessoa ganha: {{uma frase}}
+- Trabalho e tipo de roteiro (não mostre ao aluno): {{atrair, dar confiança ou vender}} · {{um dos cinco de guias/tipos-de-roteiro.md}}
 - Premissa: {{o que precisa ser verdade sobre o público}}
 - Prova: {{item de provas[] com a origem, confirmação do aluno, ou "hipótese"}}
 - Teste dos 30 segundos: {{por que ela não faria isso sozinha}}
@@ -23,6 +24,7 @@
 - Assunto:
 - Dor do público que ela resolve:
 - A pessoa ganha:
+- Trabalho e tipo de roteiro:
 - Premissa:
 - Prova:
 - Teste dos 30 segundos:
@@ -34,6 +36,7 @@
 - Assunto:
 - Dor do público que ela resolve:
 - A pessoa ganha:
+- Trabalho e tipo de roteiro:
 - Premissa:
 - Prova:
 - Teste dos 30 segundos:

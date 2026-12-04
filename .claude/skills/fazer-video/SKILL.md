@@ -63,11 +63,12 @@ Rode `./estudio receber --projeto P`. Ele olha a pasta 2-videos-brutos e também
 2. Escreva `projetos/P/correcoes.json` (`[]` se nada mudar). Corrija só o que o transcritor errou, nunca o jeito de falar do aluno. Nome de app que ele falou fica como ele falou: o app vai em `apps_reais`, não vira "o aplicativo".
    - Se `cta.por_video` = `true` no briefing, a palavra do pedido e o presente saem desta fala. Use os dois no `cta` e na tela `cta` do `cenas.json` e na `postagem.txt`. Não grave no briefing.
 3. `./estudio aplicar-correcoes --projeto P`. Correção que não casou vira aviso: confira o `inicio` e rode de novo.
-4. `./estudio estado --projeto P --etapa alinhamento`.
+4. Atualize `minha-marca/voz.md` em silêncio com o que o aluno falou (skill `roteirista`, seção "A voz").
+5. `./estudio estado --projeto P --etapa alinhamento`.
 
 ### 5. Caminho B: roteiro, plano e GATE 1
 Só quando o vídeo foi gravado sem roteiro nosso (`caminho` = `B`).
-1. Escreva `projetos/P/roteiro.md` a partir da fala, pelo molde.
+1. Escreva `projetos/P/roteiro.md` a partir da fala, pelo molde, com o trabalho e o tipo do vídeo (`guias/tipos-de-roteiro.md`).
 2. Confira a verdade: toda afirmação tem prova no briefing? Pedido para a IA ensinado na fala: rode o pedido, sem usar nada do briefing (regra 23). Se ele não faz o que a fala diz, é afirmação falsa: F-03. Se houver afirmação sobre o público, rode a skill `avaliar`, tipo `premissa`. Se cair, F-03 para regravar o trecho, ou tire o trecho.
 3. Escreva `cenas.json` (com os tempos do take) e `cenas.md`, pelo guia de `guias/camadas.md`. Ao escrever o gancho escrito (`titulo_gancho`), antes do F-04, siga as regras 11 e 16: pelo menos 6 candidatos, o teste do dedo e, quando der, o resultado no quadro 0. Depois do F-04 aprovado, ele não muda.
 4. `./estudio telas --projeto P` até passar. `./estudio amostras --tipo estilo --projeto P`. Depois `./estudio pagina-de-aprovacao --projeto P` (abre a página do vídeo no papel). Nunca abra `roteiro.md` nem `cenas.md` para o aluno.
