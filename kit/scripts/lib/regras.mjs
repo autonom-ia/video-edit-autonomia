@@ -233,6 +233,20 @@ export const MIDIA = Object.freeze({
   crf: 18,
 });
 
+// Tela livre: depois do "sai", a saída leva 0,35 s e a tela some 0,36 s depois (animacao.js).
+// camadas: "frente" (por cima de tudo, o padrão) ou "atras" (cenário atrás da pessoa recortada).
+// three: o arquivo do three.js que vai junto com o estúdio; o montar copia quando a tela cita THREE.
+export const TELA_LIVRE = Object.freeze({
+  saidaS: 0.36,
+  camadas: ['frente', 'atras'],
+  three: { arquivo: 'kit/vendor/three/three.min.js', versao: '0.187.0', citacao: 'THREE' },
+});
+
+// Mãos quadro a quadro (./estudio maos, kit/py/maos.py) para a tela livre com "maos": true.
+// buracoS: mais longe que isto de um quadro com a mão, a mão "sumiu" (maoEm devolve null).
+// presencaMinima: abaixo disto, o comando avisa que a mão quase não apareceu no trecho.
+export const MAOS = Object.freeze({ arquivo: 'maos.json', buracoS: 0.2, presencaMinima: 0.5 });
+
 // Plugins do GSAP que a tela livre pode usar. O montar copia só os que a tela cita.
 export const PLUGINS_GSAP = Object.freeze([
   'CustomEase', 'CustomBounce', 'CustomWiggle', 'DrawSVGPlugin', 'EasePack', 'Flip', 'MorphSVGPlugin',

@@ -1,0 +1,20 @@
+three.js 0.187.0 (MIT, © 2010-2026 three.js authors), num arquivo só, com o objeto global THREE.
+
+O montar copia este arquivo para a pasta do vídeo quando uma tela livre cita THREE. Sem internet
+na hora de montar, e o HyperFrames redesenha a cena 3D em cada quadro (evento hf-seek).
+
+Como foi feito (para refazer numa versão nova do three):
+
+  npm pack three@0.187.0 && tar -xzf three-0.187.0.tgz -C pkg
+  entrada.mjs:
+    export * from './pkg/package/build/three.module.js';
+    export { RoundedBoxGeometry } from './pkg/package/examples/jsm/geometries/RoundedBoxGeometry.js';
+    export { RoomEnvironment } from './pkg/package/examples/jsm/environments/RoomEnvironment.js';
+  esbuild entrada.mjs --bundle --minify --format=iife --global-name=THREE --target=es2020 \
+    --legal-comments=inline --outfile=three.min.js
+
+Além do three inteiro, vêm duas peças dos exemplos oficiais: RoundedBoxGeometry (caixa de cantos
+redondos) e RoomEnvironment (luz de estúdio para reflexo em metal e plástico).
+
+sha256: 436e195925bd7ed4b03fed6680e5ba51a10b50a3d48f1a8962bbcd071668db01
+Licença: licencas/MIT-three.txt

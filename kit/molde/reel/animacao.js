@@ -50,6 +50,84 @@
   // telas livres registram aqui a própria animação: window.__telaLivre['t03'] = function (tl, ctx) {...}
   var livres = window.__telaLivre || {};
 
+  // Desenho por quadro (three.js, objeto que segue a mão): a tela chama ctx.desenhar(fn) e fn(t)
+  // roda a cada quadro em que a tela está no ar, depois de a linha do tempo chegar em t
+  // (evento hf-seek do HyperFrames). Determinístico: tudo sai do tempo t.
+  var desenhos = [];
+  window.addEventListener('hf-seek', function (ev) {
+    var t = Number(ev.detail && ev.detail.time) || 0;
+    desenhos.forEach(function (d) { if (t >= d.de - 1e-6 && t <= d.ate + 1e-6) d.fn(t); });
+  });
+
+  // Ponto do take (1080 x 1920) -> ponto na tela agora, com o zoom e a câmera do momento.
+  var naTela = function (x, y) {
+    var raiz = document.getElementById('root').getBoundingClientRect();
+    var take = document.getElementById('take').getBoundingClientRect();
+    var k = 1080 / (raiz.width || 1080);
+    return { x: (take.left - raiz.left + x * take.width / 1080) * k, y: (take.top - raiz.top + y * take.height / 1920) * k, escala: take.width / (raiz.width || 1080) };
+  };
+
+  // Mãos medidas pelo ./estudio maos: quadros [{ t, maos: [{ palma, tamanho, angulo, pontos }] }].
+  // qual: 'maior' (a mais perto da câmera, o padrão), 'esquerda' ou 'direita' (da tela).
+  var escolherMao = function (lista, qual) {
+    if (!lista || !lista.length) return null;
+    if (qual === 'esquerda') return lista[0];
+    if (qual === 'direita') return lista[lista.length - 1];
+    var maior = lista[0];
+    for (var i = 1; i < lista.length; i++) if (lista[i].tamanho > maior.tamanho) maior = lista[i];
+    return maior;
+  };
+  // Série suavizada (média de até 5 quadros vizinhos, pesos 1-2-3-2-1) da mão escolhida.
+  var serieDaMao = function (quadros, qual) {
+    var crua = [];
+    (quadros || []).forEach(function (q) { var m = escolherMao(q.maos, qual); if (m) crua.push({ t: q.t, m: m }); });
+    var PESOS = [1, 2, 3, 2, 1];
+    return crua.map(function (a, i) {
+      var soma = 0, x = 0, y = 0, tam = 0, sen = 0, cos = 0, pts = a.m.pontos.map(function () { return [0, 0]; });
+      for (var d = -2; d <= 2; d++) {
+        var b = crua[i + d];
+        if (!b || Math.abs(b.t - a.t) > 0.1) continue;
+        var w = PESOS[d + 2];
+        soma += w; x += w * b.m.palma[0]; y += w * b.m.palma[1]; tam += w * b.m.tamanho;
+        sen += w * Math.sin(b.m.angulo * Math.PI / 180); cos += w * Math.cos(b.m.angulo * Math.PI / 180);
+        b.m.pontos.forEach(function (p, k) { pts[k][0] += w * p[0]; pts[k][1] += w * p[1]; });
+      }
+      return { t: a.t, x: x / soma, y: y / soma, tamanho: tam / soma, angulo: Math.atan2(sen, cos) * 180 / Math.PI, pontos: pts.map(function (p) { return [p[0] / soma, p[1] / soma]; }) };
+    });
+  };
+  var mistura = function (a, b, f) {
+    var lerp = function (u, v) { return u + (v - u) * f; };
+    var da = ((b.angulo - a.angulo + 540) % 360) - 180;
+    return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), tamanho: lerp(a.tamanho, b.tamanho), angulo: a.angulo + da * f, pontos: a.pontos.map(function (p, k) { return [lerp(p[0], b.pontos[k][0]), lerp(p[1], b.pontos[k][1])]; }) };
+  };
+  // A mão no tempo t, no take. Entre dois quadros medidos, interpola; mais longe que D.maosBuraco
+  // de um quadro com a mão, devolve null (a mão saiu do vídeo ou borrou).
+  var maoNoTake = function (serie, t) {
+    var B = D.maosBuraco || 0.2;
+    var antes = null, depois = null;
+    for (var i = 0; i < serie.length; i++) {
+      if (serie[i].t <= t + 1e-6) antes = serie[i];
+      else { depois = serie[i]; break; }
+    }
+    if (antes && t - antes.t > B) antes = null;
+    if (depois && depois.t - t > B) depois = null;
+    if (antes && depois) return mistura(antes, depois, (t - antes.t) / Math.max(1e-6, depois.t - antes.t));
+    return antes || depois || null;
+  };
+  // A mesma mão, na tela agora (com zoom e câmera). Use dentro de ctx.desenhar.
+  // segurar: sem a mão no quadro, devolve onde ela foi vista por último (ou onde vai aparecer).
+  var maoNaTela = function (serie, t, segurar) {
+    var m = maoNoTake(serie, t);
+    if (!m && segurar && serie.length) {
+      var perto = serie[0];
+      for (var i = 0; i < serie.length && serie[i].t <= t; i++) perto = serie[i];
+      m = perto;
+    }
+    if (!m) return null;
+    var c = naTela(m.x, m.y);
+    return { x: c.x, y: c.y, tamanho: m.tamanho * c.escala, angulo: m.angulo, pontos: m.pontos.map(function (p) { var q = naTela(p[0], p[1]); return [q.x, q.y]; }) };
+  };
+
   // telas: entram ~4 quadros antes da palavra, de 94% com leve desfoque
   D.telas.forEach(function (t) {
     tl.set(t.sel, { visibility: 'visible' }, t.entrada);
@@ -59,8 +137,40 @@
       // a mídia nunca fica parada: aproximação lenta durante todo o tempo no ar
       tl.fromTo(t.sel + ' .midia-conteudo', { scale: 1 }, { scale: 1.06, duration: Math.max(0.5, t.sai - t.entrada), ease: 'none' }, t.entrada);
     }
+    // cenário atrás da pessoa: o recorte dela fica por cima enquanto a tela está no ar
+    if (t.recorte && existe(t.recorte)) {
+      tl.set(t.recorte, { opacity: 0 }, 0);
+      tl.set(t.recorte, { opacity: 1 }, t.entrada);
+      tl.set(t.recorte, { opacity: 0 }, t.sai + 0.36);
+    }
     if (t.tipo === 'livre' && typeof livres[t.id] === 'function') {
-      livres[t.id](tl, { sel: t.sel, el: document.querySelector(t.sel), entrada: t.entrada, entra: t.entra, sai: t.sai, duracao: t.sai - t.entrada });
+      var noAr = { de: t.entrada, ate: t.sai + 0.36 };
+      var serie = {};
+      var daMao = function (qual) { var q = qual || 'maior'; if (!serie[q]) serie[q] = serieDaMao(t.maos, q); return serie[q]; };
+      livres[t.id](tl, {
+        sel: t.sel, el: document.querySelector(t.sel), entrada: t.entrada, entra: t.entra, sai: t.sai, duracao: t.sai - t.entrada,
+        camada: t.camada || 'frente',
+        // fn(t) a cada quadro em que a tela está no ar (three.js: renderer.render dentro dela)
+        desenhar: function (fn) { desenhos.push({ de: noAr.de, ate: noAr.ate, fn: fn }); },
+        naTela: naTela,
+        // mãos ("maos": true no cenas.json): quadros crus no take, e a mão na tela no tempo t
+        maos: t.maos || [],
+        maoEm: function (tempo, qual, segurar) { return maoNaTela(daMao(qual), tempo, segurar); },
+        // o elemento acompanha a mão: centro na palma (ou no ponto pedido), com giro e escala opcionais
+        // Sem a mão no quadro, o elemento fica onde a mão foi vista por último (ou onde ela vai
+        // aparecer). Só depende de t: o vídeo sai igual em qualquer ordem de quadros.
+        seguirMao: function (alvo, op) {
+          op = op || {};
+          desenhos.push({ de: op.de !== undefined ? op.de : noAr.de, ate: op.ate !== undefined ? op.ate : noAr.ate, fn: function (tempo) {
+            var s = daMao(op.qual);
+            if (!s.length) return;
+            var m = maoNaTela(s, tempo, true);
+            var base = naTela(0, 0).escala * s[0].tamanho;
+            var p = op.ponto === undefined || op.ponto === 'palma' ? [m.x, m.y] : m.pontos[op.ponto];
+            gsap.set(alvo, { left: 0, top: 0, xPercent: -50, yPercent: -50, x: p[0] + (op.dx || 0), y: p[1] + (op.dy || 0), scale: op.escala ? m.tamanho / base : 1, rotation: op.girar ? m.angulo : 0 });
+          } });
+        },
+      });
     }
     t.itens.forEach(function (it) {
       tl.set(it.sel, { opacity: 0 }, 0);

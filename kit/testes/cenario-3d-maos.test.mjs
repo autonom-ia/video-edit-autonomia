@@ -1,0 +1,267 @@
+// Issue #37: tela livre atrás da pessoa (cenário), three.js na tela livre e mãos quadro a quadro.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { validarCenas } from '../scripts/lib/cenas.mjs';
+import { montarTelas } from '../scripts/lib/composicao.mjs';
+import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
+import { intervaloNoAr, camadaDaTela, pedeMaos, citaThree, conferirFragmento } from '../scripts/lib/telas-livres.mjs';
+import { trechosDasMaos, quadrosPorTrecho, presencaDaMao, conferirMaos } from '../scripts/lib/maos.mjs';
+import { paginaDaTelaLivre } from '../scripts/comandos/telas.mjs';
+import { marcadoresDoMolde } from '../scripts/comandos/montar.mjs';
+import { TELA_LIVRE } from '../scripts/lib/regras.mjs';
+import { daRaiz } from '../scripts/lib/caminhos.mjs';
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const KIT = path.join(AQUI, '..');
+
+const fragmento = (id, corpo = '') => `<canvas></canvas>
+<script>
+window.__telaLivre = window.__telaLivre || {};
+window.__telaLivre['${id}'] = function (tl, ctx) { ${corpo} };
+</script>`;
+
+const livre = (id, campos, entra, sai) => ({ id, tipo: 'livre', campos: { arquivo: `telas-livres/${id}.html`, descricao: 'x', entrada: 'propria', ...campos }, entra, sai });
+
+function cenasCom(telas, faixas = [0, 0]) {
+  return {
+    versao: 1,
+    duracao_alvo_s: 10,
+    titulo_gancho: { texto: 'Este Reel saiu de 3 frases' },
+    cenas: [
+      { id: 'c01', fala: 'Abro o Codex e colo a frase', inicio: 0, fim: 5, faixa: faixas[0], tela: null },
+      { id: 'c02', fala: 'E ele monta tudo sozinho', inicio: 5, fim: 10, faixa: faixas[1], tela: null },
+    ],
+    telas,
+  };
+}
+
+function projetoTemporario(arquivos) {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-37-'));
+  for (const [rel, conteudo] of Object.entries(arquivos)) {
+    fs.mkdirSync(path.dirname(path.join(pasta, rel)), { recursive: true });
+    fs.writeFileSync(path.join(pasta, rel), conteudo);
+  }
+  return pasta;
+}
+
+const problemasDe = (dados, pasta) => validarCenas(dados, { pastaProjeto: pasta }).problemas.map((p) => p.problema);
+
+// ---------- tabela de cenas ----------
+
+test('tela livre aceita "camada" e "maos"; valor errado reprova com explicação', () => {
+  const pasta = projetoTemporario({ 'telas-livres/t01.html': fragmento('t01'), 'telas-livres/t02.html': fragmento('t02') });
+  try {
+    const boa = cenasCom([livre('t01', { camada: 'atras' }, 1, 4), livre('t02', { maos: true }, 6, 8)]);
+    assert.deepEqual(problemasDe(boa, pasta), []);
+    const ruim = cenasCom([livre('t01', { camada: 'fundo' }, 1, 4), livre('t02', { maos: 'sim' }, 6, 8)]);
+    const p = problemasDe(ruim, pasta).join(' | ');
+    assert.ok(p.includes('"camada" é "frente"'), p);
+    assert.ok(p.includes('"maos" é true'), p);
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test('tela atrás da pessoa: só com rosto cheio e sem o id de uma cena', () => {
+  const pasta = projetoTemporario({ 'telas-livres/t01.html': fragmento('t01'), 'telas-livres/c01.html': fragmento('c01') });
+  try {
+    const dividida = cenasCom([livre('t01', { camada: 'atras' }, 6, 8)], [0, 50]);
+    assert.ok(problemasDe(dividida, pasta).some((p) => p.includes('só com o rosto cheio')));
+    const mesmoId = cenasCom([{ ...livre('c01', { camada: 'atras' }, 1, 4), campos: { arquivo: 'telas-livres/c01.html', descricao: 'x', camada: 'atras' } }]);
+    assert.ok(problemasDe(mesmoId, pasta).some((p) => p.includes('mesmo id de uma cena')));
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test('mídia não aceita "camada" nem "maos"', () => {
+  const dados = cenasCom([{ id: 't03', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'x', camada: 'atras' }, entra: 1, sai: 3 }]);
+  assert.ok(validarCenas(dados).problemas.some((p) => p.problema.includes('só da tela livre')));
+});
+
+// ---------- tempo no ar, recorte e mãos ----------
+
+test('tempo no ar da tela: do quadro em que aparece (4 antes do "entra") até sumir depois da saída', () => {
+  const t = livre('t01', {}, 2, 5);
+  const no = intervaloNoAr(t);
+  assert.equal(no.inicio, Math.round((2 - 4 / 30) * 30) / 30);
+  assert.equal(no.fim, Math.round((5 + TELA_LIVRE.saidaS) * 30) / 30);
+  assert.equal(camadaDaTela(t), 'frente');
+  assert.equal(camadaDaTela(livre('t01', { camada: 'atras' }, 2, 5)), 'atras');
+  assert.equal(pedeMaos(livre('t01', { maos: true }, 2, 5)), true);
+  assert.equal(pedeMaos({ id: 'x', tipo: 'midia', campos: { maos: true } }), false);
+});
+
+test('recorte: tela atrás entra na lista, nunca passa do último quadro do take', () => {
+  const telas = [livre('t01', { camada: 'atras' }, 2, 5), livre('t02', {}, 6, 8), livre('t03', { camada: 'atras' }, 8, 9.9)];
+  const lista = trechosDoRecorte([], [], telas, 10);
+  assert.deepEqual(lista.map((t) => t.id), ['t01', 't03']);
+  assert.equal(lista[1].fim, 10);
+  assert.ok(lista[0].fim > 5);
+  // sem as telas, nada muda para quem já chamava só com as cenas
+  assert.deepEqual(trechosDoRecorte([], []), []);
+});
+
+test('mãos: trechos, separação por tela, presença e medida velha', () => {
+  const telas = [livre('t01', { maos: true }, 1, 2), livre('t02', {}, 3, 4)];
+  const trechos = trechosDasMaos(telas);
+  assert.deepEqual(trechos.map((t) => t.id), ['t01']);
+  const quadros = [
+    { t: 0.5, maos: [] },
+    { t: trechos[0].inicio, maos: [{ palma: [1, 1], tamanho: 10, angulo: 0, pontos: [] }] },
+    { t: 1.5, maos: [] },
+    { t: 3, maos: [] },
+  ];
+  const por = quadrosPorTrecho(quadros, trechos);
+  assert.equal(por.t01.length, 2);
+  assert.equal(presencaDaMao(por.t01), 0.5);
+  assert.equal(presencaDaMao([]), 0);
+  const guardado = { take: 'A', trechos: { t01: { ...trechos[0], quadros: por.t01 } } };
+  assert.deepEqual(conferirMaos(guardado, 'A', telas).faltando, []);
+  assert.deepEqual(conferirMaos(guardado, 'B', telas).faltando, ['t01'], 'outro take');
+  assert.deepEqual(conferirMaos(guardado, 'A', [livre('t01', { maos: true }, 1.2, 2)]).faltando, ['t01'], 'tempo da tela mudou');
+});
+
+// ---------- composição e molde ----------
+
+test('composição: tela atrás vai para o lugar atrás da pessoa, com o recorte por cima', () => {
+  const telas = [livre('t01', { camada: 'atras' }, 1, 4), livre('t02', { maos: true }, 6, 8)];
+  const maos = { t02: [{ t: 6, maos: [] }] };
+  const r = montarTelas(cenasCom(telas), null, { livres: { t01: fragmento('t01'), t02: fragmento('t02') }, duracao: 10, recortes: { t01: {} }, maos });
+  assert.ok(r.htmlAtras.includes('id="tela-t01"'));
+  assert.equal(r.html.includes('id="tela-t01"'), false);
+  assert.ok(r.html.includes('id="tela-t02"'));
+  assert.ok(r.htmlRecortes.includes('id="rec-t01"') && r.htmlRecortes.includes('src="assets/recorte/t01.webm"'));
+  const t01 = r.info.find((t) => t.id === 't01');
+  const t02 = r.info.find((t) => t.id === 't02');
+  assert.equal(t01.camada, 'atras');
+  assert.equal(t01.recorte, '#rec-t01');
+  assert.equal(t02.camada, 'frente');
+  assert.deepEqual(t02.maos, maos.t02);
+  // sem recorte pronto, a tela atrás não ganha vídeo (o montar reprova antes com RECORTE_FALTANDO)
+  const sem = montarTelas(cenasCom(telas), null, { livres: { t01: fragmento('t01') }, duracao: 10 });
+  assert.equal(sem.htmlRecortes, '');
+});
+
+test('molde: a tela atrás fica entre o take e o recorte, dentro do zoom', () => {
+  const molde = fs.readFileSync(path.join(KIT, 'molde', 'reel', 'index.tpl.html'), 'utf8');
+  assert.ok(marcadoresDoMolde(molde).includes('TELAS_ATRAS'));
+  const take = molde.indexOf('id="take"');
+  const atras = molde.indexOf('{{TELAS_ATRAS}}');
+  const recortes = molde.indexOf('{{RECORTES}}');
+  const fimDoZoom = molde.indexOf('<div id="ef-frentes">');
+  assert.ok(take < atras && atras < recortes && recortes < fimDoZoom);
+});
+
+// ---------- three.js ----------
+
+test('three.js vai junto com o estúdio e só entra quando a tela cita THREE', () => {
+  const arquivo = daRaiz(TELA_LIVRE.three.arquivo);
+  assert.ok(fs.existsSync(arquivo));
+  assert.ok(fs.readFileSync(arquivo, 'utf8').startsWith('var THREE='), 'precisa expor o objeto global THREE');
+  assert.equal(citaThree('new THREE.Scene()'), true);
+  assert.equal(citaThree('tl.to(x, {})'), false);
+  // a biblioteca tem requestAnimationFrame, mas a conferência olha só o arquivo da tela
+  assert.deepEqual(conferirFragmento(fragmento('t01', 'var r = new THREE.WebGLRenderer(); ctx.desenhar(function (t) { r.render(); });'), 't01', { entradaPropria: true }), []);
+});
+
+test('foto da tela livre: traz o three.js e roda o desenho com uma mão de exemplo', () => {
+  const projeto = { arq: (...p) => path.join(os.tmpdir(), ...p) };
+  const tela = livre('t01', { maos: true }, 1, 3);
+  const pagina = paginaDaTelaLivre(tela, fragmento('t01', 'var cena = new THREE.Scene(); ctx.desenhar(function () {});'), projeto).tela;
+  assert.ok(pagina.includes('three.min.js'));
+  assert.ok(pagina.includes('desenhar:') && pagina.includes('maoEm:') && pagina.includes('seguirMao:'));
+  const semThree = paginaDaTelaLivre(tela, fragmento('t01'), projeto).tela;
+  assert.equal(semThree.includes('three.min.js'), false);
+});
+
+// ---------- animacao.js: mão no tempo, desenho por quadro ----------
+
+// Roda o animacao.js num navegador de mentira. Devolve o ctx da tela e um jeito de "ir" ao tempo t.
+function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 1920 } } = {}) {
+  const D = { duracao: 10, faixas: [], zoom: [], zoomOrigem: null, legendas: [], telas: [tela], gancho: { fim: 0 }, cta: null, efeitos: [], serie: null, ease: 'none', maosBuraco: 0.2 };
+  const tl = new Proxy({}, { get: (_, nome) => (nome === 'then' ? undefined : () => tl) });
+  const sets = [];
+  const ouvintes = [];
+  const caixa = {
+    window: { addEventListener: (nome, fn) => { if (nome === 'hf-seek') ouvintes.push(fn); } },
+    document: {
+      getElementById: (id) => {
+        if (id === 'dados-reel') return { textContent: JSON.stringify(D) };
+        if (id === 'root') return { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1080, height: 1920 }) };
+        if (id === 'take') return { getBoundingClientRect: () => take };
+        return null;
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    },
+    gsap: { timeline: () => tl, set: (alvo, v) => sets.push({ alvo, ...v }) },
+  };
+  caixa.window.document = caixa.document;
+  let ctx = null;
+  caixa.window.__telaLivre = { [tela.id]: (_tl, c) => { ctx = c; } };
+  vm.runInNewContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
+  const ir = (t) => ouvintes.forEach((fn) => fn({ detail: { time: t } }));
+  return { ctx, ir, sets };
+}
+
+const mao = (x, y, tamanho = 100, angulo = 0) => ({ palma: [x, y], tamanho, angulo, pontos: Array.from({ length: 21 }, () => [x, y - 50]) });
+const telaComMaos = (quadros) => ({ id: 't01', sel: '#tela-t01', tipo: 'livre', entrada: 0, entra: 0, sai: 2, itens: [], barra: null, faixa: 0, entradaPropria: true, camada: 'frente', maos: quadros });
+
+test('maoEm: segue a palma, interpola entre quadros e devolve null quando a mão some', () => {
+  const quadros = [];
+  for (let k = 0; k <= 10; k += 1) quadros.push({ t: k / 30, maos: [mao(100 + k * 30, 1500)] });
+  for (let k = 11; k <= 30; k += 1) quadros.push({ t: k / 30, maos: [] });
+  const { ctx } = animacaoComTela(telaComMaos(quadros));
+  const a = ctx.maoEm(5 / 30);
+  assert.ok(Math.abs(a.x - 250) < 1e-6, a.x);
+  assert.ok(Math.abs(a.y - 1500) < 1e-6);
+  const meio = ctx.maoEm(5.5 / 30);
+  assert.ok(Math.abs(meio.x - 265) < 1e-6, meio.x);
+  assert.equal(ctx.maoEm(0.9), null, 'mais de 0,2 s sem a mão');
+  const segura = ctx.maoEm(0.9, 'maior', true);
+  assert.ok(segura && Math.abs(segura.x - 385) < 30, 'segura perto do último lugar visto');
+});
+
+test('maoEm: escolhe a mão pela tela e converte com o zoom do momento', () => {
+  const quadros = [{ t: 0, maos: [mao(200, 1500, 80), mao(800, 1500, 120)] }];
+  const { ctx } = animacaoComTela(telaComMaos(quadros), { take: { left: -54, top: -96, width: 1188, height: 2112 } });
+  assert.ok(Math.abs(ctx.maoEm(0, 'esquerda').x - (-54 + 200 * 1.1)) < 1e-6);
+  assert.ok(Math.abs(ctx.maoEm(0, 'direita').x - (-54 + 800 * 1.1)) < 1e-6);
+  assert.ok(Math.abs(ctx.maoEm(0).x - (-54 + 800 * 1.1)) < 1e-6, 'a maior é a mais perto da câmera');
+  assert.ok(Math.abs(ctx.maoEm(0).tamanho - 132) < 1e-6);
+});
+
+test('seguirMao e desenhar: o resultado só depende do tempo (qualquer ordem de quadros)', () => {
+  const quadros = [];
+  for (let k = 0; k <= 30; k += 1) quadros.push({ t: k / 30, maos: k > 12 && k < 18 ? [] : [mao(100 + k * 10, 1500)] });
+  const visitar = (ordem) => {
+    const { ctx, ir, sets } = animacaoComTela(telaComMaos(quadros));
+    const vistos = [];
+    ctx.desenhar((t) => vistos.push(t));
+    ctx.seguirMao('#casa');
+    const por = {};
+    for (const t of ordem) {
+      sets.length = 0;
+      ir(t);
+      por[t] = sets.find((s) => s.alvo === '#casa');
+    }
+    return { por, vistos };
+  };
+  const ida = visitar([0.1, 0.5, 0.9]);
+  const volta = visitar([0.9, 0.5, 0.1]);
+  for (const t of [0.1, 0.5, 0.9]) assert.deepEqual(ida.por[t], volta.por[t], `t=${t}`);
+  assert.ok(Math.abs(ida.por[0.1].x - 130) < 1e-6);
+  assert.deepEqual(ida.vistos, [0.1, 0.5, 0.9]);
+  // fora do tempo no ar da tela, o desenho não roda
+  const { ctx, ir } = animacaoComTela(telaComMaos(quadros));
+  const fora = [];
+  ctx.desenhar((t) => fora.push(t));
+  ir(5);
+  assert.deepEqual(fora, []);
+});

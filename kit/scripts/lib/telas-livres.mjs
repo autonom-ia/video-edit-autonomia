@@ -4,7 +4,7 @@
 // nada da internet na hora de montar e CSS que não vaza para o resto do vídeo (Issue #10).
 import fs from 'node:fs';
 import path from 'node:path';
-import { MIDIA, PLUGINS_GSAP } from './regras.mjs';
+import { MASTER, MIDIA, PLUGINS_GSAP, RITMO, TELA_LIVRE } from './regras.mjs';
 
 // Coisas que fazem o vídeo sair diferente a cada montagem, ou travar o navegador escondido.
 const NAO_DETERMINISTICO = [
@@ -163,6 +163,29 @@ export function tipoDeMidia(arquivo) {
 // Plugins do GSAP citados pelo nome dentro do fragmento.
 export function pluginsCitados(conteudo) {
   return PLUGINS_GSAP.filter((nome) => conteudo.includes(nome));
+}
+
+// A tela livre usa o three.js (o montar copia a biblioteca só nesse caso).
+export function citaThree(conteudo) {
+  return String(conteudo || '').includes(TELA_LIVRE.three.citacao);
+}
+
+// "frente" (o padrão) ou "atras" (cenário atrás da pessoa recortada).
+export function camadaDaTela(tela) {
+  return tela && tela.tipo === 'livre' && tela.campos && tela.campos.camada === 'atras' ? 'atras' : 'frente';
+}
+
+// A tela livre pede a posição das mãos (./estudio maos).
+export function pedeMaos(tela) {
+  return Boolean(tela && tela.tipo === 'livre' && tela.campos && tela.campos.maos === true);
+}
+
+const noQuadro = (t) => Math.round(t * MASTER.fps) / MASTER.fps;
+
+// Do quadro em que a tela aparece (4 quadros antes do "entra") até ela sumir depois da saída.
+// É o trecho do take que o recorte (tela atrás) e a medida das mãos cobrem.
+export function intervaloNoAr(tela) {
+  return { inicio: noQuadro(Math.max(0, tela.entra - RITMO.antecipacaoCardS)), fim: noQuadro(tela.sai + TELA_LIVRE.saidaS) };
 }
 
 // Confere o HTML de uma tela livre. Devolve a lista de problemas (vazia = aprovado).

@@ -73,16 +73,16 @@ export default async function recortar({ opcoes }) {
   const extras = typeof opcoes.cenas === 'string' ? opcoes.cenas.split(',').map((s) => s.trim()).filter(Boolean) : [];
   const desconhecidas = extras.filter((id) => !dados.cenas.some((c) => c.id === id));
   if (desconhecidas.length) falha('ARGUMENTO_INVALIDO', { argumento: '--cenas', valor: desconhecidas.join(','), opcoes: dados.cenas.map((c) => c.id) });
-  const trechos = trechosDoRecorte(dados.cenas, extras);
-  // efeito sem recorte também precisa da cabeça medida: só não há nada a fazer sem cena com efeito
-  if (!trechos.length && !cenasSoParaMedir(dados.cenas, trechos).length) return { ok: true, resumo: 'Nenhuma cena tem efeito. Nada a fazer.', avisos, dados: { recortados: [], prontos: [] } };
   const duracaoDoTake = Number((await sondar(take)).format?.duration);
   if (!Number.isFinite(duracaoDoTake)) falha('VIDEO_NAO_LIDO', { detalhe: 'o take não informa a duração' });
+  const trechos = trechosDoRecorte(dados.cenas, extras, dados.telas, duracaoDoTake);
+  // efeito sem recorte também precisa da cabeça medida: só não há nada a fazer sem cena com efeito
+  if (!trechos.length && !cenasSoParaMedir(dados.cenas, trechos).length) return { ok: true, resumo: 'Nenhuma cena tem efeito nem tela atrás da pessoa. Nada a fazer.', avisos, dados: { recortados: [], prontos: [] } };
   const fora = cenaForaDoTake(dados.cenas, extras, duracaoDoTake);
   if (fora) falha('EFEITO_FORA_DO_TAKE', fora);
   fs.mkdirSync(pasta, { recursive: true });
   const assinatura = assinaturaDoTake(take);
-  const { faltando } = conferirRecortes(projeto.pasta, dados.cenas, assinatura);
+  const { faltando } = conferirRecortes(projeto.pasta, dados.cenas, assinatura, dados.telas, duracaoDoTake);
   const anotados = lerManifesto(pasta);
   const pronto = (t) => anotados.take === assinatura && anotados.trechos && anotados.trechos[t.id] && Math.abs(anotados.trechos[t.id].inicio - t.inicio) < 1e-3 && Math.abs(anotados.trechos[t.id].fim - t.fim) < 1e-3 && fs.existsSync(arquivosDoTrecho(pasta, t.id).video);
   const fazer = trechos.filter((t) => opcoes.tudo || faltando.includes(t.id) || !pronto(t));

@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { MASTER, RECORTE } from './regras.mjs';
 import { cenasComRecorte } from './efeitos.mjs';
+import { camadaDaTela, intervaloNoAr } from './telas-livres.mjs';
 import { lerJson } from './json.mjs';
 
 export const MANIFESTO = 'manifesto.json';
@@ -16,12 +17,20 @@ export function noQuadro(t) {
   return Math.round(t * MASTER.fps) / MASTER.fps;
 }
 
-// Trechos a recortar: { id, inicio, fim } no quadro, um por cena com efeito que pede recorte.
+// Trechos a recortar: { id, inicio, fim } no quadro, um por cena com efeito que pede recorte e um
+// por tela livre com "camada": "atras" (o cenário fica atrás da pessoa, do quadro em que a tela
+// aparece até ela sumir; nunca depois do último quadro do take).
 // extras: ids de cenas para recortar mesmo sem efeito (./estudio recortar --cenas c03,c05), para testar.
-export function trechosDoRecorte(cenas, extras = []) {
+export function trechosDoRecorte(cenas, extras = [], telas = [], duracaoDoTake = Infinity) {
   const ids = new Set(cenasComRecorte(cenas).map((c) => c.id));
   for (const id of extras) ids.add(id);
-  return (cenas || []).filter((c) => ids.has(c.id)).map((c) => ({ id: c.id, inicio: noQuadro(c.inicio), fim: noQuadro(c.fim) }));
+  const dasCenas = (cenas || []).filter((c) => ids.has(c.id)).map((c) => ({ id: c.id, inicio: noQuadro(c.inicio), fim: noQuadro(c.fim) }));
+  const ultimo = Math.floor(duracaoDoTake * MASTER.fps + 1e-6) / MASTER.fps;
+  const dasTelas = (telas || []).filter((t) => camadaDaTela(t) === 'atras').map((t) => {
+    const no = intervaloNoAr(t);
+    return { id: t.id, inicio: no.inicio, fim: Math.min(no.fim, ultimo) };
+  });
+  return [...dasCenas, ...dasTelas];
 }
 
 // Assinatura do take: tamanho + SHA-256 do começo, do meio e do fim (rápido mesmo em arquivo grande).
@@ -146,12 +155,12 @@ export function lerManifesto(pastaRecorte) {
 }
 
 // Confere os recortes contra as cenas. Devolve { faltando: [ids], prontos: [{id, inicio, fim, video, foto}] }.
-export function conferirRecortes(pastaProjeto, cenas, assinatura) {
+export function conferirRecortes(pastaProjeto, cenas, assinatura, telas = [], duracaoDoTake = Infinity) {
   const pasta = path.join(pastaProjeto, RECORTE.pasta);
   const manifesto = lerManifesto(pasta);
   const faltando = [];
   const prontos = [];
-  for (const t of trechosDoRecorte(cenas)) {
+  for (const t of trechosDoRecorte(cenas, [], telas, duracaoDoTake)) {
     const arq = arquivosDoTrecho(pasta, t.id);
     const anotado = (manifesto.trechos || {})[t.id];
     const igual = anotado && Math.abs(anotado.inicio - t.inicio) < 1e-3 && Math.abs(anotado.fim - t.fim) < 1e-3;

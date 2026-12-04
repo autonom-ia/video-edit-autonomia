@@ -1,8 +1,8 @@
 // Validação da tabela de cenas (cenas.json), com os limites da spec D.4 e D.6.
 import { contarPalavras, normalizar, contemTermo } from './texto.mjs';
-import { RITMO, LIMITES_TELA, TITULO_GANCHO, FAIXA, ROSTO_NENHUM_MAX_PCT, LEGENDA_ROSTO_Y, EFEITOS_DE_CENA, SERIE } from './regras.mjs';
+import { RITMO, LIMITES_TELA, TITULO_GANCHO, FAIXA, ROSTO_NENHUM_MAX_PCT, LEGENDA_ROSTO_Y, EFEITOS_DE_CENA, SERIE, TELA_LIVRE } from './regras.mjs';
 import { aviso } from './saida.mjs';
-import { lerTelaDeArquivo } from './telas-livres.mjs';
+import { lerTelaDeArquivo, camadaDaTela } from './telas-livres.mjs';
 import { validarEfeito, fichaDoEfeito } from './efeitos.mjs';
 
 const CHAVES_TOPO = ['versao', 'duracao_alvo_s', 'direcao_de_arte', 'titulo_gancho', 'legenda_rosto_y', 'apps_reais', 'serie', 'cenas', 'telas', 'cta'];
@@ -20,7 +20,7 @@ const CAMPOS = {
   cta: ['palavra', 'frase'],
   checklist: ['titulo', 'itens'],
   // Desenhada pelo assistente: HTML, CSS e animação num arquivo do projeto.
-  livre: ['arquivo', 'descricao', 'entrada'],
+  livre: ['arquivo', 'descricao', 'entrada', 'camada', 'maos'],
   // Gravação de tela, vídeo de apoio ou imagem, preparada pelo comando "midia".
   midia: ['arquivo', 'descricao', 'encaixe'],
 };
@@ -152,6 +152,9 @@ export function validarTela(tela, onde, { pastaProjeto = null } = {}) {
     case 'midia': {
       if (!txt(c.descricao) || !c.descricao.trim()) problemas.push({ onde, problema: '"descricao" diz em uma frase o que a tela mostra (vai para o avaliador)' });
       if (tela.tipo === 'livre' && c.entrada !== undefined && !['padrao', 'propria'].includes(c.entrada)) problemas.push({ onde, problema: '"entrada" é "padrao" (o estúdio faz a chegada e a saída) ou "propria" (a sua animação faz)' });
+      if (tela.tipo === 'livre' && c.camada !== undefined && !TELA_LIVRE.camadas.includes(c.camada)) problemas.push({ onde, problema: '"camada" é "frente" (por cima de tudo, o padrão) ou "atras" (cenário atrás da pessoa recortada)' });
+      if (tela.tipo === 'livre' && c.maos !== undefined && typeof c.maos !== 'boolean') problemas.push({ onde, problema: '"maos" é true (a tela recebe a posição das mãos, medida pelo ./estudio maos) ou false' });
+      if (tela.tipo === 'midia' && (c.camada !== undefined || c.maos !== undefined)) problemas.push({ onde, problema: '"camada" e "maos" são só da tela livre' });
       if (tela.tipo === 'midia' && c.encaixe !== undefined && !['cobrir', 'conter'].includes(c.encaixe)) problemas.push({ onde, problema: '"encaixe" é "cobrir" (enche o espaço) ou "conter" (mostra tudo)' });
       const lido = lerTelaDeArquivo(tela, pastaProjeto);
       lido.problemas.forEach((problema) => problemas.push({ onde, problema }));
@@ -215,6 +218,14 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
   if (!cenas.length) problemas.push({ onde: 'cenas', problema: 'não há nenhuma cena' });
   const idsTela = new Set(telas.map((t) => t.id));
   telas.forEach((t, i) => problemas.push(...validarTela(t, `telas[${i}] (${t.id || 'sem id'})`, { pastaProjeto })));
+  // Tela atrás da pessoa: o recorte grava recorte/<id>.webm, então o id não pode ser o de uma
+  // cena; e o cenário só aparece com o rosto cheio (faixa 0), onde a pessoa ocupa o quadro.
+  telas.forEach((t, i) => {
+    if (camadaDaTela(t) !== 'atras' || !num(t.entra)) return;
+    const onde = `telas[${i}] (${t.id || 'sem id'})`;
+    if (cenas.some((c) => c.id === t.id)) problemas.push({ onde, problema: `a tela atrás da pessoa não pode ter o mesmo id de uma cena ("${t.id}")` });
+    if (cenas.length && faixaNoInstante(cenas, t.entra + 0.2) !== 0) problemas.push({ onde, problema: 'tela com "camada": "atras" só com o rosto cheio (faixa 0)' });
+  });
   validarAppsReais(dados.apps_reais, cenas, problemas);
 
   let anterior = null;
