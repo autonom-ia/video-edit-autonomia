@@ -64,6 +64,27 @@
   }
 
   // ---------- tamanho das letras ----------
+  // Quanto o conteúdo passa da largura do elemento. Com letra de enfeite dentro, que pode sair, conta só
+  // o texto de verdade que está direto nele.
+  function passaDaLargura(el) {
+    if (getComputedStyle(el).display === 'inline') return 0;
+    if (!el.querySelector('[data-enfeite]')) return el.scrollWidth - el.clientWidth;
+    var borda = el.getBoundingClientRect().right;
+    var pior = 0;
+    var andar = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (andar.nextNode()) {
+      var pai = andar.currentNode.parentElement;
+      if (!andar.currentNode.textContent.trim() || pai.closest('[data-enfeite], style, svg')) continue;
+      var caixa = pai;
+      while (caixa !== el && getComputedStyle(caixa).display === 'inline') caixa = caixa.parentElement;
+      if (caixa !== el) continue; // o elemento de dentro é medido na vez dele
+      var faixa = document.createRange();
+      faixa.selectNodeContents(andar.currentNode);
+      lista(faixa.getClientRects()).forEach(function (r) { pior = Math.max(pior, r.right - borda); });
+    }
+    return pior;
+  }
+
   // O que não coube: { el, quanto }, ou null.
   function naoCabe() {
     var corpo = slide.querySelector('.corpo');
@@ -76,8 +97,7 @@
       // Letra de enfeite pode sair da área, e o que está escondido não ocupa lugar.
       if (el.closest('[data-enfeite]') || !el.getClientRects().length) return;
       var r = el.getBoundingClientRect();
-      var rola = getComputedStyle(el).display === 'inline' || el.querySelector('[data-enfeite]') ? 0 : el.scrollWidth - el.clientWidth;
-      var quanto = Math.max(alto - r.top, r.bottom - area.bottom, r.right - area.right, rola);
+      var quanto = Math.max(alto - r.top, r.bottom - area.bottom, r.right - area.right, passaDaLargura(el));
       if (quanto > 1 && (!pior || quanto > pior.quanto)) pior = { el: el, quanto: quanto };
     });
     return pior;
@@ -209,6 +229,32 @@
     try { return decodeURIComponent(nome); } catch (erro) { return nome; }
   }
 
+  // Imagem que o HTML do assistente puxa de fora de midia/ e slides/: o estúdio não percebe quando ela
+  // muda, e o slide sairia com a antiga. Devolve os endereços.
+  function imagensDeFora() {
+    var base = document.baseURI;
+    var achados = [];
+    var anotar = function (endereco) {
+      if (!endereco || endereco.indexOf('data:') === 0 || endereco.indexOf('#') === 0) return;
+      var inteiro = new URL(endereco, base).href;
+      if (inteiro.indexOf(base + 'midia/') === 0 || inteiro.indexOf(base + 'slides/') === 0 || inteiro.indexOf(base + '#') === 0) return;
+      achados.push(inteiro);
+    };
+    var doFundo = function (st) {
+      [st.backgroundImage, st.maskImage, st.borderImageSource, st.listStyleImage, st.content].forEach(function (valor) {
+        String(valor || '').split('url("').slice(1).forEach(function (resto) { anotar(resto.split('")')[0]); });
+      });
+    };
+    lista(slide.querySelectorAll('.arte, .desenho, .t-emoldurado .miolo')).concat(slide.matches('.t-livre') ? [slide] : []).forEach(function (area) {
+      [area].concat(lista(area.querySelectorAll('*'))).forEach(function (el) {
+        if (el.tagName === 'IMG') anotar(el.currentSrc || el.src);
+        if (el.tagName === 'image') anotar(el.href.baseVal);
+        [null, '::before', '::after'].forEach(function (qual) { doFundo(getComputedStyle(el, qual)); });
+      });
+    });
+    return achados;
+  }
+
   function conferir() {
     var problemas = [];
     var anotar = function (p) { if (problemas.indexOf(p) === -1) problemas.push(p); };
@@ -236,9 +282,15 @@
     });
     var sobra = naoCabe();
     if (sobra) {
-      var oque = sobra.el.textContent.trim().slice(0, 40);
+      var oque = achados.filter(function (t) { return sobra.el.contains(t.pai) && !t.pai.closest('[data-enfeite]'); })
+        .map(function (t) { return t.trecho; }).join(' ').slice(0, 40);
       anotar('não cabe no slide: ' + (oque ? '"' + oque + '"' : 'o desenho <' + sobra.el.tagName.toLowerCase() + '>') + ' passa ' + Math.ceil(sobra.quanto) + ' px. Encurte, ou divida em dois slides');
     }
+    imagensDeFora().forEach(function (endereco) {
+      var nome = endereco.split('/').pop();
+      try { nome = decodeURIComponent(nome); } catch (erro) { /* fica como está */ }
+      anotar('a imagem ' + nome + ' está fora da pasta midia/ do projeto: copie para lá e escreva midia/<arquivo>');
+    });
     imagens.forEach(function (img) {
       var nome = nomeDaImagem(img);
       if (!img.complete || !img.naturalWidth) { anotar('a imagem ' + nome + ' não abriu'); return; }
