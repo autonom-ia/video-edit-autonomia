@@ -118,6 +118,72 @@ Na tabela:
 - legenda e rosto livres. A legenda fica por cima da tela: deixe espaço onde ela passa (na tela cheia, de y 1424 a 1500; veja `guias/regras-de-producao.md`, regra 39);
 - som em cada movimento: o estúdio põe um som na entrada da tela. Para cada batida dentro dela (clique, digitação, notificação), ponha um efeito em `sons` da cena.
 
+## 3D de verdade, cenário atrás da pessoa e objeto na mão
+
+Três coisas que a tela livre também faz. Use quando a fala pede: um objeto que a pessoa "segura", um lugar que muda, uma coisa que gira de verdade.
+
+### Objeto 3D (three.js)
+
+Cite `THREE` no arquivo e o `montar` traz o three.js 0.187 (com `RoundedBoxGeometry` e `RoomEnvironment`), sem internet. O 3D não anima sozinho: a cena é desenhada de novo em cada quadro, dentro de `ctx.desenhar`.
+
+```html
+<style>#tela-t04 canvas { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }</style>
+<canvas width="1080" height="1920"></canvas>
+<script>
+window.__telaLivre = window.__telaLivre || {};
+window.__telaLivre['t04'] = function (tl, ctx) {
+  var r = new THREE.WebGLRenderer({ canvas: ctx.el.querySelector('canvas'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1);
+  r.setSize(1080, 1920, false);
+  var cena = new THREE.Scene();
+  cena.environment = new THREE.PMREMGenerator(r).fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+  var cam = new THREE.PerspectiveCamera(28, 1080 / 1920, 0.1, 100);
+  cam.position.set(0, 0, 14);
+  var cubo = new THREE.Mesh(new THREE.RoundedBoxGeometry(2, 2, 2, 4, 0.2), new THREE.MeshStandardMaterial({ color: 0xe8622c }));
+  cena.add(cubo);
+  var estado = { giro: 0 };
+  tl.to(estado, { giro: Math.PI, duration: 1, ease: 'expo.inOut' }, ctx.entrada + 0.5);
+  ctx.desenhar(function (t) {
+    cubo.rotation.y = estado.giro;
+    r.render(cena, cam);
+  });
+};
+</script>
+```
+
+- Anime números num objeto comum (`estado`) com o `tl`, e só copie para o 3D dentro de `ctx.desenhar`. Quando ele roda, a linha do tempo já está no quadro `t`.
+- Tudo sai de `t` e do `estado`: nada de contar quadros nem guardar o "último" valor numa variável. O vídeo pode ser montado em qualquer ordem de quadros.
+- `preserveDrawingBuffer: true` e `setPixelRatio(1)` sempre, senão o quadro sai em branco ou com o tamanho errado.
+- Câmera em pixels da tela, quando o objeto tem de cair num lugar exato (na mão, num ponto do rosto): `new THREE.OrthographicCamera(0, 1080, 0, -1920, -3000, 3000)` e `objeto.position.set(x, -y, 0)`. A escala do objeto passa a ser em pixels.
+- Objeto bom é feito de formas simples (caixa de canto redondo, cilindro, cone) com material de metal ou plástico e a luz do `RoomEnvironment`. Carro, casa, cubo, moeda e bola de papel saem assim.
+- Cada tela com three.js abre um desenho 3D no navegador, e ele aguenta uns 16 ao mesmo tempo. Passou de 8 telas com 3D no vídeo, junte objetos de cenas seguidas numa tela só.
+
+### Cenário atrás da pessoa (`"camada": "atras"`)
+
+Com `"camada": "atras"` nos `campos`, a tela fica entre o vídeo e a pessoa recortada: a pessoa continua na frente, e o lugar atrás dela muda (uma oficina, uma parede de carnês, uma clínica, um estúdio escuro).
+
+```json
+{ "id": "t02", "tipo": "livre", "campos": { "arquivo": "telas-livres/t02.html", "descricao": "Uma parede de carnês entra atrás da pessoa", "entrada": "propria", "camada": "atras" }, "entra": 3.2, "sai": 7.8 }
+```
+
+- Só com o rosto cheio (faixa 0). O id da tela não pode ser o de uma cena.
+- Rode `./estudio recortar --projeto P` antes do `montar`: ele recorta a pessoa do quadro em que a tela aparece até ela sumir. Sem isso, o `montar` reprova com `RECORTE_FALTANDO`.
+- Use `"entrada": "propria"` e faça a chegada que o lugar pede: varrer de um lado, acender, cair. O cenário cobre a tela inteira (1080 x 1920); o que ficar transparente mostra o cômodo de verdade.
+- Fica dentro do zoom, junto com a pessoa: quando o rosto cresce, o cenário cresce junto.
+- Pode ser imagem da pasta `midia`, HTML e CSS, SVG ou three.js.
+
+### Objeto que segue a mão (`"maos": true`)
+
+Com `"maos": true` nos `campos`, a tela recebe onde estão as mãos em cada quadro. Rode `./estudio maos --projeto P` antes do `montar`. Ele mede as mãos no tempo da tela, em poucos segundos, e avisa `MAO_POUCO_VISTA` quando a mão quase não aparece.
+
+- `ctx.maoEm(t, qual, segurar)` devolve a mão na tela no tempo `t`: `{ x, y, tamanho, angulo, pontos }`. `x` e `y` são o meio da palma; `tamanho` é do pulso à base do dedo médio, em pixels; `angulo` é para onde os dedos apontam (0 é para cima). `pontos` são os 21 pontos do MediaPipe: 0 é o pulso; 4, 8, 12, 16 e 20 são as pontas dos dedos; 9 é a base do dedo médio.
+  - `qual`: `'maior'` (a mais perto da câmera, o padrão), `'esquerda'` ou `'direita'` (da tela).
+  - Sem a mão por mais de 0,2 s, devolve `null`. Com `segurar` igual a `true`, devolve onde ela foi vista por último.
+  - Use dentro de `ctx.desenhar`: ali o zoom e a câmera do momento já estão na conta.
+- `ctx.seguirMao('.selo', { ponto: 8, dy: -60, girar: true, escala: true })` prende um elemento de HTML à mão: o meio dele vai para a palma (ou para o ponto pedido). Sem a mão no quadro, ele fica onde ela foi vista por último.
+- `ctx.maos` traz os quadros crus, no tempo do vídeo, para achar quando a mão aparece ou fecha.
+- Confira nos quadros. A mão borrada (gesto rápido com pouca luz) ou fora do vídeo deixa o objeto parado. O conserto é ajustar o tempo da tela para o trecho em que a mão aparece, não inventar a posição.
+
 ## Repertório (do método bolo de camadas, do Cauhi)
 
 Cada efeito precisa de uma função. Use os que a cena pede:

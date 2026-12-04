@@ -37,6 +37,12 @@ Leia uma vez antes de começar. Leva 3 minutos. Tudo aqui é para o seu vídeo s
 - Se der, fique longe da parede, com um fundo liso atrás da cabeça, sem estante nem objeto perto dela.
 - Olhe para a lente, não para a tela. A lente é o olho de quem assiste.
 
+Quando o roteiro usa as mãos (um objeto que você "segura", um gesto que dispara o efeito):
+- Da cintura para cima, com um palmo livre dos dois lados. As mãos ficam inteiras dentro do vídeo, na altura do peito.
+- Luz forte de frente. Com pouca luz, a mão borra no gesto rápido e o objeto não acha a mão.
+- Gesto firme e parado no fim: segure meio segundo onde o objeto vai aparecer.
+- Antes de gravar tudo, grave 20 segundos só com os gestos e mande para conferir.
+
 ## O som
 
 - Microfone de lapela é o melhor: prenda na roupa, um palmo abaixo do queixo.

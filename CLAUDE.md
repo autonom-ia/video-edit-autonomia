@@ -85,7 +85,7 @@ Rode tudo de dentro da pasta do estúdio: `~/estudio-de-reels` no Mac; `%USERPRO
 - Saída 0 é ok, 1 é erro de execução, 2 é reprovado na conferência (corrija pela causa e rode de novo).
 - **Use o `./estudio` para montar, conferir e entregar.** Ele acha os programas sozinho e roda a checagem de marca antes do render. Nunca rode `hyperframes render` fora dele.
 - **Criar é livre.** Você escreve as telas livres (HTML, CSS e GSAP), prepara gravação de tela com `./estudio midia` e pesquisa a referência real de cada app citado. Veja `guias/tela-livre.md`.
-- **Efeitos de cena** (capa de revista, troca de fundo, quebra, câmera, gráfico...): `./estudio efeitos` lista todos com o "quando usar". Escolha pelo sentido da fala, com o `porque` escrito (regras 54 a 56). Efeito que recorta a pessoa pede `./estudio recortar` antes do `montar`.
+- **Efeitos de cena** (capa de revista, troca de fundo, quebra, câmera, gráfico...): `./estudio efeitos` lista todos com o "quando usar". Escolha pelo sentido da fala, com o `porque` escrito (regras 54 a 56). Efeito que recorta a pessoa, e tela livre com `"camada": "atras"` (cenário atrás da pessoa), pedem `./estudio recortar` antes do `montar`. Tela livre com `"maos": true` (objeto que segue a mão) pede `./estudio maos`. Objeto 3D com three.js, cenário e mão: `guias/tela-livre.md`.
 - Comando que falha duas vezes: skill `consertar`.
 
 ## 5. Caixinhas de permissão
