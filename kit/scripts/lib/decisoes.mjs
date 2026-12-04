@@ -24,7 +24,8 @@ function respostasDoLegado(gates, quando) {
 }
 
 // Fecha (ou reabre, com valor vazio) um gate. Devolve o estado novo ou { erro }.
-export function aplicarGate(estado, nome, valor, resposta, quando) {
+// peca: no carrossel, a versão dos slides que o aluno estava vendo quando respondeu.
+export function aplicarGate(estado, nome, valor, resposta, quando, peca) {
   const gates = { ...(estado.gates || {}) };
   const respostas = estado.respostas === undefined ? respostasDoLegado(gates, estado.atualizado_em || quando) : { ...estado.respostas };
   if (VALORES_SEM_RESPOSTA.has(valor)) {
@@ -35,7 +36,7 @@ export function aplicarGate(estado, nome, valor, resposta, quando) {
   const texto = textoDaResposta(resposta);
   if (!texto) return { erro: { codigo: 'GATE_SEM_RESPOSTA', dados: { gate: nome } } };
   gates[nome] = valor;
-  respostas[nome] = { valor, texto, quando };
+  respostas[nome] = peca ? { valor, texto, quando, peca } : { valor, texto, quando };
   return { estado: { ...estado, gates, respostas } };
 }
 
@@ -51,15 +52,17 @@ export function gateDoAluno(estado, nome, valor) {
 }
 
 // Grava a nota de uma rodada do avaliador. Devolve o estado novo ou { erro }.
-// verdadeReprovada: no roteiro, a barreira "Verdade e riscos" reprovou (reprova com qualquer nota).
-export function registrarAvaliacao(estado, { tipo, nota, pareceCopia, verdadeReprovada = false, quando }) {
+// verdadeReprovada: no roteiro e no carrossel, a barreira "Verdade e riscos" reprovou (reprova com
+// qualquer nota).
+export function registrarAvaliacao(estado, { tipo, nota, pareceCopia, verdadeReprovada = false, quando, peca }) {
   const numero = Number(String(nota).replace(',', '.'));
   if (!Number.isFinite(numero) || numero < 0 || numero > 10) {
     return { erro: { codigo: 'ARGUMENTO_INVALIDO', dados: { argumento: '--nota-revisor', valor: String(nota), opcoes: ['0 a 10'] } } };
   }
   const rodada = (estado.rodadas || {})[tipo] || 0;
   const avaliacao = { tipo, rodada, nota: numero, parece_copia: pareceCopia === true, quando };
-  if (tipo === 'roteiro') avaliacao.verdade_reprovada = verdadeReprovada === true;
+  if (tipo !== 'video') avaliacao.verdade_reprovada = verdadeReprovada === true;
+  if (peca) avaliacao.peca = peca;
   return { estado: { ...estado, avaliacoes: [...(estado.avaliacoes || []), avaliacao] } };
 }
 
@@ -82,12 +85,32 @@ export function conferirEntrega(estado, mixadoEm = null) {
   if (mixadoEm !== null && Date.parse(ultima.quando) < mixadoEm) {
     return { codigo: 'AVALIACAO_FALTANDO', dados: { tipo: 'video', desatualizada: true } };
   }
+  return conferirNota(estado, ultima);
+}
+
+function conferirNota(estado, ultima) {
   if (passou(ultima)) return null;
-  if (decidiuDepois(estado, 'postar_assim', 'sim', ultima)) return null;
+  return decidiuDepois(estado, 'postar_assim', 'sim', ultima) ? null : notaBaixa(ultima);
+}
+
+function notaBaixa(ultima) {
   return {
     codigo: 'NOTA_ABAIXO_DO_MINIMO',
-    dados: { nota: ultima.nota, rodada: ultima.rodada, parece_copia: ultima.parece_copia, nota_minima: AVALIACAO.notaMinima, rodadas_max: AVALIACAO.rodadasMax },
+    dados: { tipo: ultima.tipo, nota: ultima.nota, rodada: ultima.rodada, parece_copia: ultima.parece_copia, nota_minima: AVALIACAO.notaMinima, rodadas_max: AVALIACAO.rodadasMax },
   };
+}
+
+// Pode entregar o carrossel? A nota e as decisões do aluno valem para uma versão exata dos slides
+// (peca), e não para a hora em que foram dadas: voltar a uma versão já avaliada não pede nota nova.
+// "Postar assim" não passa por cima de frase sem prova: com a verdade reprovada, a frase sai.
+export function conferirEntregaDoCarrossel(estado, peca) {
+  const desta = (nome, valor) => gateDoAluno(estado, nome, valor) && ((estado.respostas || {})[nome] || {}).peca === peca;
+  if (!desta('carrossel', 'aprovado')) return { codigo: 'CARROSSEL_NAO_APROVADO', dados: {} };
+  const todas = (estado.avaliacoes || []).filter((a) => a.tipo === 'carrossel');
+  const ultima = todas.filter((a) => a.peca === peca).pop();
+  if (!ultima) return { codigo: 'AVALIACAO_FALTANDO', dados: { tipo: 'carrossel', desatualizada: todas.length > 0 } };
+  if (ultima.verdade_reprovada) return { codigo: 'VERDADE_REPROVADA', dados: { nota: ultima.nota, rodada: ultima.rodada } };
+  return passou(ultima) || (desta('postar_assim', 'sim') && decidiuDepois(estado, 'postar_assim', 'sim', ultima)) ? null : notaBaixa(ultima);
 }
 
 // O aluno decidiu depois de ver esta avaliação.

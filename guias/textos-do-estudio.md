@@ -1,6 +1,6 @@
 # Textos do estúdio
 
-Textos ditos ao aluno durante a criação do roteiro, a produção do vídeo e a medição. Diga **exatamente** o que está nas citações (`>`), trocando só o que estiver entre `{{ }}`. Sem emoji. Uma mensagem por vez.
+Textos ditos ao aluno durante a criação do roteiro, a produção do vídeo, o carrossel e a medição. Diga **exatamente** o que está nas citações (`>`), trocando só o que estiver entre `{{ }}`. Sem emoji. Uma mensagem por vez.
 
 O aluno pode responder com o número, com as palavras da opção ou com texto livre. Quem entende a resposta é você.
 
@@ -41,15 +41,17 @@ Mac com Android, ou iPhone com Windows: use o caminho do Google Drive acima, nos
 **S-01**, projeto com etapa pendente:
 > Você parou em {{etapa em palavras}}. Quer continuar?
 > 1. Continuar ★
-> 2. Começar outro vídeo
+> 2. Começar outro
 
-Etapa em palavras: `pauta` "a escolha do assunto" · `gancho` "a escolha do começo" · `roteiro` ou `cenas` "o roteiro" · `gravacao` "a gravação" · de `recebido` a `montagem` "a montagem do vídeo" · `previa` "a aprovação da prévia" · `trilha` "a escolha da música" · `qa` ou `revisao` "a conferência final" · `final` "a entrega" · `postagem` "a postagem" · `medicao` "a medição".
+Etapa em palavras: `pauta` "a escolha do assunto" · `gancho` "a escolha do começo" · `roteiro` ou `cenas` "o roteiro" · `gravacao` "a gravação" · de `recebido` a `montagem` "a montagem do vídeo" · `previa` "a aprovação da prévia" · `trilha` "a escolha da música" · `qa` ou `revisao` "a conferência final" · `final` "a entrega" · `slides` "os slides do carrossel" · `postagem` "a postagem" · `medicao` "a medição".
 
 **S-02**, nada pendente:
 > Oi! O que vamos fazer hoje?
 > 1. Gravar um vídeo novo ★
 > 2. Fazer o vídeo que já gravei
 > 3. Ver como foi meu último vídeo
+>
+> Se quiser um carrossel (post de arrastar para o lado), é só me dizer.
 
 ## Caminho A: "quero gravar um vídeo"
 
@@ -239,6 +241,87 @@ Logo depois do F-08, diga o F-00 no sentido do computador para o celular. Para c
 
 Se o aluno escolher 2: diga, em palavras simples, que esse serviço não vem ligado no estúdio e que, para usar, ele precisa pedir ajuda no suporte do curso. Siga grátis enquanto isso. Nunca peça senha, chave ou cartão na conversa, nunca crie conta por ele e nunca ligue o serviço por conta própria. Voz sintética e rosto simulado o estúdio não faz, nem pago.
 
+## "quero um carrossel"
+
+O aluno decide duas coisas: o assunto (escolhendo a capa) e os slides prontos. A foto é pedida uma vez só e fica guardada.
+
+**C-00, a foto.** Só se `rosto` = `sim` no briefing e ainda não há foto em `minha-marca/fotos/`:
+> Antes de começar: você tem uma foto boa sua? De perto, com o rosto claro e sem filtro. Ela pode entrar na capa, e eu guardo para os próximos.
+> 1. Tenho ★ (rosto na capa faz mais gente parar)
+> 2. Fazer sem foto
+
+"Tenho": pergunte onde ela está. Se está no celular, diga o F-00 no sentido do celular para o computador, trocando "vídeo" por "foto". Copie para `minha-marca/fotos/`.
+
+**C-01, as capas.** Antes, rode o derrubador de premissa (skill `avaliar`, tipo `premissa`) e desenhe as 3 com `./estudio capas --projeto P --abrir`:
+> Pensei em 3 carrosséis. Abri as 3 capas para você ver.
+>
+> **A ★** (recomendo porque {{porquê em 1 linha}})
+> A pessoa leva: {{...}}
+> {{Só se a premissa não tiver prova no briefing: "Para ser verdade: {{premissa}}. É assim com os seus clientes?"}}
+>
+> **B** {{mesma estrutura}}
+>
+> **C** {{mesma estrutura}}
+>
+> Qual você quer? Ou me diga o seu assunto.
+
+A linha "Para ser verdade" vale como no P-02: escolher a capa é confirmar a premissa.
+
+**Progresso.** Uma linha por etapa, sem pergunta:
+> Escrevendo os slides... (1 de 3)
+
+> Desenhando... (2 de 3)
+
+> Conferindo com o avaliador... (3 de 3)
+
+**C-02, os slides.** Antes, `./estudio carrossel --projeto P --abrir`: abre uma página com os slides grandes, a capa no perfil e o texto do post.
+> Seu carrossel está pronto para você ver. Abri uma página com os {{N}} slides e o texto do post.
+>
+> Leia com calma, um por um: está certo para o seu negócio?
+> 1. Aprovar ★
+> 2. Quero mudar uma coisa
+> 3. Trocar o estilo
+
+**C-03**, avaliador abaixo de 8,5 depois de 3 rodadas (só aparece nesse caso). Mostre a página antes:
+> Conferi o carrossel com um avaliador 3 vezes. A nota ficou {{nota}} de 10. Os 2 maiores problemas:
+> 1. {{problema, slide}}
+> 2. {{problema, slide}}
+>
+> O que você prefere?
+> 1. Trocar o assunto ★
+> 2. Postar assim
+
+**C-03b**, uma frase que o avaliador não conseguiu provar e que não dá para tirar. Não existe "postar assim":
+> O avaliador achou uma frase que a gente não consegue provar: "{{frase}}". Sem ela, o carrossel perde força.
+>
+> O que você prefere?
+> 1. Trocar o assunto ★
+> 2. Me mostrar a prova (print, número ou depoimento seu)
+
+**C-04, entrega:**
+> Seu carrossel está pronto! Abri a pasta dele, dentro de 3-videos-prontos. Lá tem:
+> - **01.png, 02.png...**: os {{N}} slides, na ordem
+> - **legenda.txt**: o texto para colar no post
+> - **texto-alternativo.txt**: a descrição de cada slide, para quem não enxerga (se quiser usar)
+>
+> O texto do post está aqui embaixo também, pronto para copiar:
+>
+> {{texto de legenda.txt, inteiro}}
+>
+> Como postar:
+> {{Se o post promete mandar algo: "Antes de postar, abra {{o que a pessoa recebe}} uma vez, como se você fosse ela, e confira se está pronto para mandar."}}
+> 1. Mande os slides para o seu celular (eu explico como logo abaixo).
+> 2. No Instagram, crie uma publicação, toque no botão de escolher várias fotos e marque os slides na ordem dos números.
+> 3. Cole o texto do post e publique.
+>
+> {{Se o post promete mandar algo: "Depois de postar, peça para alguém {{comentar PALAVRA ou te chamar no Direct}} e veja se a entrega chega."}}
+>
+> Eu não posto por você. Quem decide é você.
+>
+> Daqui a 3 dias, me escreva **como foi meu carrossel**, que eu te digo o que aprender para o próximo.
+
+Logo depois, diga o F-00 no sentido do computador para o celular.
+
 ## "o que está funcionando no meu mercado"
 
 **R-01** (só na primeira vez; são 4 mensagens, uma de cada vez, esperando a resposta entre elas):
@@ -296,6 +379,15 @@ R-01d:
 > E, se souber, quantas mensagens ou vendas vieram de cada versão.
 >
 > Pode ser um print de cada, desde que tirado no 3º dia. Quando tiver as 3, me mande juntas.
+
+**M-01c** (carrossel):
+> Vamos ver. Abra o Instagram, toque no seu carrossel e depois em "Ver insights". Me escreva estes números, do jeito que aparecer:
+> - Visualizações
+> - Salvamentos
+> - Compartilhamentos
+> - {{a ação que o post pediu: "Comentários com a palavra PALAVRA", "Mensagens no Direct" ou "Novos seguidores vindos do post"; se o pedido foi salvar, esta linha sai}}
+>
+> Se chegaram mensagens ou vendas por causa dele, me conte quantas também. Se for mais fácil, mande uma foto da tela.
 
 **M-02:**
 > Anotei. {{1 frase do que aconteceu}}. Para o próximo vídeo, vou {{1 a 2 regras novas em linguagem simples}}. Guardei isso.

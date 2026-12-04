@@ -1,0 +1,49 @@
+{
+  "versao": 1,
+  "tema": "claro",
+  "molde": "passo-a-passo",
+  "apps_reais": [],
+  "legenda": "{{linha 1: o pedido, ou a frase que resume o que a pessoa leva}}\n\n{{2 a 4 parágrafos curtos, com as palavras que alguém digitaria na busca}}\n\n{{o mesmo pedido do último slide}}",
+  "slides": [
+    {
+      "tipo": "capa",
+      "rotulo": "{{para quem é}}",
+      "titulo": "{{o resultado, em até 6 palavras}}",
+      "virada": "{{o que ela não precisa fazer para chegar lá}}"
+    },
+    {
+      "tipo": "ideia",
+      "titulo": "{{o erro que quase todo mundo comete}}",
+      "texto": "{{por que dá errado}}"
+    },
+    {
+      "tipo": "passo",
+      "titulo": "{{verbo no começo: o que fazer}}",
+      "texto": "{{como saber que deu certo}}"
+    },
+    {
+      "tipo": "passo",
+      "titulo": "{{passo 2}}",
+      "texto": "{{...}}"
+    },
+    {
+      "tipo": "passo",
+      "titulo": "{{passo 3}}",
+      "texto": "{{...}}"
+    },
+    {
+      "tipo": "resumo",
+      "titulo": "{{título que se entende sozinho}}",
+      "itens": [
+        "{{passo 1 curto}}",
+        "{{passo 2 curto}}",
+        "{{passo 3 curto}}"
+      ]
+    },
+    {
+      "tipo": "cta",
+      "titulo": "{{um pedido só}}",
+      "texto": "{{quando usar}}"
+    }
+  ]
+}
