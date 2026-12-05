@@ -99,6 +99,33 @@ test('tempo no ar da tela: do quadro em que aparece (4 antes do "entra") até su
   assert.equal(pedeMaos({ id: 'x', tipo: 'midia', campos: { maos: true } }), false);
 });
 
+test('recorte: recortar (duração crua) e montar (arredondada em ms) chegam ao mesmo último quadro', () => {
+  // tela atrás que passa do fim do take; a duração crua cai logo depois de um quadro
+  const telas = [livre('t01', { camada: 'atras' }, 13, 14.9)];
+  for (const crua of [15.0334, 15.0333, 14.99996, 10.0001, 7.9996]) {
+    const arredondada = Math.round(crua * 1000) / 1000;
+    const a = trechosDoRecorte([], [], telas.map((t) => ({ ...t, entra: Math.min(t.entra, crua - 2), sai: crua + 1 })), crua);
+    const b = trechosDoRecorte([], [], telas.map((t) => ({ ...t, entra: Math.min(t.entra, crua - 2), sai: crua + 1 })), arredondada);
+    assert.equal(a[0].fim, b[0].fim, `duração ${crua}`);
+  }
+  assert.equal(trechosDoRecorte([], [], telas, 15.0334)[0].fim, 15);
+});
+
+test('tela atrás no mesmo trecho de uma cena com efeito reprova', () => {
+  const pasta = projetoTemporario({ 'telas-livres/t01.html': fragmento('t01') });
+  try {
+    const dados = cenasCom([livre('t01', { camada: 'atras' }, 6, 8)]);
+    dados.cenas[1].efeito = { nome: 'revista', porque: 'anuncia o resultado como manchete de capa' };
+    assert.ok(problemasDe(dados, pasta).some((p) => p.includes('o recorte da tela desfaria o efeito')), problemasDe(dados, pasta).join(' | '));
+    // longe do efeito, passa
+    const longe = cenasCom([livre('t01', { camada: 'atras' }, 1, 3)]);
+    longe.cenas[1].efeito = { nome: 'revista', porque: 'anuncia o resultado como manchete de capa' };
+    assert.equal(problemasDe(longe, pasta).some((p) => p.includes('desfaria o efeito')), false, problemasDe(longe, pasta).join(' | '));
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
 test('recorte: tela atrás entra na lista, nunca passa do último quadro do take', () => {
   const telas = [livre('t01', { camada: 'atras' }, 2, 5), livre('t02', {}, 6, 8), livre('t03', { camada: 'atras' }, 8, 9.9)];
   const lista = trechosDoRecorte([], [], telas, 10);
@@ -185,7 +212,9 @@ test('foto da tela livre: traz o three.js e roda o desenho com uma mão de exemp
 // ---------- animacao.js: mão no tempo, desenho por quadro ----------
 
 // Roda o animacao.js num navegador de mentira. Devolve o ctx da tela e um jeito de "ir" ao tempo t.
-function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 1920 } } = {}) {
+// moldura: a caixa da tela agora (getBoundingClientRect), com o zoom do pai ou a chegada dela; sem ela,
+// a tela não está no documento e a conta usa o #root.
+function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 1920 }, moldura = null } = {}) {
   const D = { duracao: 10, faixas: [], zoom: [], zoomOrigem: null, legendas: [], telas: [tela], gancho: { fim: 0 }, cta: null, efeitos: [], serie: null, ease: 'none', maosBuraco: 0.2 };
   const tl = new Proxy({}, { get: (_, nome) => (nome === 'then' ? undefined : () => tl) });
   const sets = [];
@@ -199,7 +228,7 @@ function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 
         if (id === 'take') return { getBoundingClientRect: () => take };
         return null;
       },
-      querySelector: () => null,
+      querySelector: (sel) => (moldura && sel === tela.sel ? { offsetWidth: 1080, getBoundingClientRect: () => moldura } : null),
       querySelectorAll: () => [],
     },
     gsap: { timeline: () => tl, set: (alvo, v) => sets.push({ alvo, ...v }) },
@@ -237,6 +266,40 @@ test('maoEm: escolhe a mão pela tela e converte com o zoom do momento', () => {
   assert.ok(Math.abs(ctx.maoEm(0, 'direita').x - (-54 + 800 * 1.1)) < 1e-6);
   assert.ok(Math.abs(ctx.maoEm(0).x - (-54 + 800 * 1.1)) < 1e-6, 'a maior é a mais perto da câmera');
   assert.ok(Math.abs(ctx.maoEm(0).tamanho - 132) < 1e-6);
+});
+
+test('tela atrás da pessoa: com zoom diferente de 1, a mão cai no lugar (o zoom não entra duas vezes)', () => {
+  // zoom 1,1: o #take e o #telas-atras (dentro do #zoom) crescem juntos
+  const comZoom = { left: -54, top: -96, width: 1188, height: 2112 };
+  const quadros = [{ t: 0, maos: [mao(200, 1800, 80)] }];
+  const atras = { ...telaComMaos(quadros), camada: 'atras' };
+  const { ctx, ir, sets } = animacaoComTela(atras, { take: comZoom, moldura: comZoom });
+  const m = ctx.maoEm(0);
+  assert.ok(Math.abs(m.x - 200) < 1e-6 && Math.abs(m.y - 1800) < 1e-6, JSON.stringify(m));
+  assert.ok(Math.abs(m.tamanho - 80) < 1e-6, 'o tamanho cresce com o pai, não na conta');
+  const p = ctx.naTela(540, 960);
+  assert.ok(Math.abs(p.x - 540) < 1e-6 && Math.abs(p.y - 960) < 1e-6 && Math.abs(p.escala - 1) < 1e-6, JSON.stringify(p));
+  ctx.seguirMao('#casa');
+  ir(0);
+  const casa = sets.find((x) => x.alvo === '#casa');
+  assert.ok(Math.abs(casa.x - 200) < 1e-6 && Math.abs(casa.y - 1800) < 1e-6, JSON.stringify(casa));
+  // a mesma tela na frente (moldura sem zoom) continua levando o zoom na conta
+  const frente = animacaoComTela(telaComMaos(quadros), { take: comZoom, moldura: { left: 0, top: 0, width: 1080, height: 1920 } });
+  assert.ok(Math.abs(frente.ctx.maoEm(0).x - (-54 + 200 * 1.1)) < 1e-6);
+  assert.ok(Math.abs(frente.ctx.maoEm(0).y - (-96 + 1800 * 1.1)) < 1e-6);
+});
+
+test('seguirMao com a chegada padrão: desconta a tela que entra de 94% e 26 px abaixo', () => {
+  const quadros = [{ t: 0, maos: [mao(200, 1500, 100)] }];
+  const s = 0.94;
+  const chegando = { left: 540 - 540 * s, top: 960 - 960 * s + 26, width: 1080 * s, height: 1920 * s };
+  const { ctx, ir, sets } = animacaoComTela({ ...telaComMaos(quadros), entradaPropria: false }, { moldura: chegando });
+  ctx.seguirMao('#casa');
+  ir(0);
+  const casa = sets.find((x) => x.alvo === '#casa');
+  // dentro da tela que está a 94%, o ponto local volta para o lugar da mão na tela
+  assert.ok(Math.abs(chegando.left + casa.x * s - 200) < 1e-6, JSON.stringify(casa));
+  assert.ok(Math.abs(chegando.top + casa.y * s - 1500) < 1e-6, JSON.stringify(casa));
 });
 
 test('seguirMao e desenhar: o resultado só depende do tempo (qualquer ordem de quadros)', () => {

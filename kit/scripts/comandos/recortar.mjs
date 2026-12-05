@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { ffmpegOk, sondar, contarQuadros } from '../lib/ffmpeg.mjs';
+import { ffmpegOk, sondar, contarQuadros, resumoDoVideo } from '../lib/ffmpeg.mjs';
 import { hyperframes } from '../lib/hyperframes.mjs';
 import { falha } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
@@ -73,12 +73,14 @@ export default async function recortar({ opcoes }) {
   const extras = typeof opcoes.cenas === 'string' ? opcoes.cenas.split(',').map((s) => s.trim()).filter(Boolean) : [];
   const desconhecidas = extras.filter((id) => !dados.cenas.some((c) => c.id === id));
   if (desconhecidas.length) falha('ARGUMENTO_INVALIDO', { argumento: '--cenas', valor: desconhecidas.join(','), opcoes: dados.cenas.map((c) => c.id) });
-  const duracaoDoTake = Number((await sondar(take)).format?.duration);
-  if (!Number.isFinite(duracaoDoTake)) falha('VIDEO_NAO_LIDO', { detalhe: 'o take não informa a duração' });
+  // A mesma duração que o montar usa (resumoDoVideo, em ms): com a crua, o fim do recorte de uma tela
+  // atrás que vai até o fim do take podia sair um quadro diferente, e o montar reprovava para sempre.
+  const duracaoDoTake = resumoDoVideo(await sondar(take)).duracao;
+  if (!(duracaoDoTake > 0)) falha('VIDEO_NAO_LIDO', { detalhe: 'o take não informa a duração' });
   const trechos = trechosDoRecorte(dados.cenas, extras, dados.telas, duracaoDoTake);
   // tela atrás da pessoa que começa depois do fim do take: não há o que recortar
   const telaFora = trechos.find((t) => t.fim <= t.inicio);
-  if (telaFora) falha('EFEITO_FORA_DO_TAKE', { cena: telaFora.id, fim: telaFora.fim, duracao_do_take: Math.round(duracaoDoTake * 1000) / 1000 });
+  if (telaFora) falha('TELA_FORA_DO_TAKE', { tela: telaFora.id, entra: (dados.telas || []).find((t) => t.id === telaFora.id)?.entra, duracao_do_take: duracaoDoTake });
   // efeito sem recorte também precisa da cabeça medida: só não há nada a fazer sem cena com efeito
   if (!trechos.length && !cenasSoParaMedir(dados.cenas, trechos).length) return { ok: true, resumo: 'Nenhuma cena tem efeito nem tela atrás da pessoa. Nada a fazer.', avisos, dados: { recortados: [], prontos: [] } };
   const fora = cenaForaDoTake(dados.cenas, extras, duracaoDoTake);

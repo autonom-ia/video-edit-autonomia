@@ -13,7 +13,9 @@ import { normalizar, contemTermo } from '../lib/texto.mjs';
 
 const TEXTO = new Set(['.html', '.htm', '.css', '.js', '.mjs', '.json', '.svg', '.txt']);
 const IGNORAR = new Set(['node_modules', '.hyperframes', 'renders']);
-const BIBLIOTECAS = new Set(['gsap.min.js']);
+// biblioteca copiada pelo montar (o GSAP e o three.js): não é conteúdo do vídeo, e o aluno não tem
+// como mudar uma palavra ou uma cor que esteja dentro dela
+const BIBLIOTECAS = new Set(['gsap.min.js', 'three.min.js']);
 
 function listar(dir) {
   const achados = [];

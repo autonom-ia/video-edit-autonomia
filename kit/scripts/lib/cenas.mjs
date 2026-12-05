@@ -2,7 +2,7 @@
 import { contarPalavras, normalizar, contemTermo } from './texto.mjs';
 import { RITMO, LIMITES_TELA, TITULO_GANCHO, FAIXA, ROSTO_NENHUM_MAX_PCT, LEGENDA_ROSTO_Y, EFEITOS_DE_CENA, SERIE, TELA_LIVRE } from './regras.mjs';
 import { aviso } from './saida.mjs';
-import { lerTelaDeArquivo, camadaDaTela } from './telas-livres.mjs';
+import { lerTelaDeArquivo, camadaDaTela, intervaloNoAr } from './telas-livres.mjs';
 import { validarEfeito, fichaDoEfeito } from './efeitos.mjs';
 
 const CHAVES_TOPO = ['versao', 'duracao_alvo_s', 'direcao_de_arte', 'titulo_gancho', 'legenda_rosto_y', 'apps_reais', 'serie', 'cenas', 'telas', 'cta'];
@@ -227,6 +227,12 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
     const fim = num(t.sai) ? t.sai : t.entra;
     const outraFaixa = cenas.some((c) => num(c.inicio) && num(c.fim) && c.inicio < fim && c.fim > t.entra && c.faixa !== 0);
     if (cenas.length && (faixaNoInstante(cenas, t.entra + 0.2) !== 0 || outraFaixa)) problemas.push({ onde, problema: 'tela com "camada": "atras" só com o rosto cheio (faixa 0) do começo ao fim dela' });
+    // Efeito de cena mexe no take (corta, inclina, encolhe) e às vezes tem o próprio recorte. O
+    // recorte da tela atrás fica por cima, inteiro e parado: desfaria o efeito ou mostraria a pessoa
+    // duas vezes. Os dois não dividem o mesmo trecho.
+    const no = intervaloNoAr({ ...t, sai: fim });
+    const comEfeito = cenas.find((c) => c.efeito && fichaDoEfeito(c.efeito.nome) && num(c.inicio) && num(c.fim) && c.inicio < no.fim && c.fim > no.inicio);
+    if (comEfeito) problemas.push({ onde, problema: `tela com "camada": "atras" no mesmo trecho da cena ${comEfeito.id}, que tem o efeito "${comEfeito.efeito.nome}": o recorte da tela desfaria o efeito. Mude o tempo da tela ou tire o efeito` });
   });
   validarAppsReais(dados.apps_reais, cenas, problemas);
 

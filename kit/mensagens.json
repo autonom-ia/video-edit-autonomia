@@ -213,7 +213,7 @@
   },
   "MAOS_FALTANDO": {
     "texto": "Falta a medida das mãos (ou ela está velha) para uma tela que segue a mão.",
-    "acao": "Rode ./estudio maos --projeto <P> (leva poucos segundos por tela) e monte de novo."
+    "acao": "Rode ./estudio maos --projeto <P> (leva cerca de 1 minuto para cada 5 s de tela) e monte de novo."
   },
   "MAO_POUCO_VISTA": {
     "texto": "A sua mão quase não aparece no trecho de uma tela que segue a mão.",
@@ -402,6 +402,10 @@
   "TELA_DEPOIS_DO_FIM": {
     "texto": "Uma tela do plano passa do fim do vídeo.",
     "acao": "Veja dados.problemas. Ajuste \"sai\" da tela para antes do fim do vídeo e monte de novo."
+  },
+  "TELA_FORA_DO_TAKE": {
+    "texto": "Uma tela atrás da pessoa começa depois do fim do vídeo gravado: não há o que recortar.",
+    "acao": "Veja dados.tela. Corrija o \"entra\" e o \"sai\" dessa tela no cenas.json para dentro do vídeo e recorte outra vez."
   },
   "TELA_ESTOUROU": {
     "texto": "Um texto ficou grande demais para a tela. Vou encurtar.",

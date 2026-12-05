@@ -21,11 +21,14 @@ export function noQuadro(t) {
 // por tela livre com "camada": "atras" (o cenário fica atrás da pessoa, do quadro em que a tela
 // aparece até ela sumir; nunca depois do último quadro do take).
 // extras: ids de cenas para recortar mesmo sem efeito (./estudio recortar --cenas c03,c05), para testar.
+// A duração é arredondada em ms aqui também (como no resumoDoVideo): o recortar e o montar chegam
+// ao mesmo último quadro mesmo que um passe a duração crua do ffprobe e o outro a arredondada.
 export function trechosDoRecorte(cenas, extras = [], telas = [], duracaoDoTake = Infinity) {
   const ids = new Set(cenasComRecorte(cenas).map((c) => c.id));
   for (const id of extras) ids.add(id);
   const dasCenas = (cenas || []).filter((c) => ids.has(c.id)).map((c) => ({ id: c.id, inicio: noQuadro(c.inicio), fim: noQuadro(c.fim) }));
-  const ultimo = Math.floor(duracaoDoTake * MASTER.fps + 1e-6) / MASTER.fps;
+  const duracaoEmMs = Number.isFinite(duracaoDoTake) ? Math.round(duracaoDoTake * 1000) / 1000 : duracaoDoTake;
+  const ultimo = Math.floor(duracaoEmMs * MASTER.fps + 1e-6) / MASTER.fps;
   const dasTelas = (telas || []).filter((t) => camadaDaTela(t) === 'atras').map((t) => {
     const no = intervaloNoAr(t);
     return { id: t.id, inicio: no.inicio, fim: Math.min(no.fim, ultimo) };

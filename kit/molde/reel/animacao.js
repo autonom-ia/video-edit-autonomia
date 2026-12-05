@@ -62,12 +62,21 @@
   window.addEventListener('hf-seek', function (ev) { desenharEm(Number(ev.detail && ev.detail.time) || 0); });
   tl.eventCallback('onUpdate', function () { if (desenhos.length) desenharEm(tl.time()); });
 
-  // Ponto do take (1080 x 1920) -> ponto na tela agora, com o zoom e a câmera do momento.
-  var naTela = function (x, y) {
-    var raiz = document.getElementById('root').getBoundingClientRect();
-    var take = document.getElementById('take').getBoundingClientRect();
-    var k = 1080 / (raiz.width || 1080);
-    return { x: (take.left - raiz.left + x * take.width / 1080) * k, y: (take.top - raiz.top + y * take.height / 1920) * k, escala: take.width / (raiz.width || 1080) };
+  // Ponto do take (1080 x 1920) -> ponto dentro da tela agora, com o zoom e a câmera do momento.
+  // A conta é feita na moldura da própria tela (é ali que left, top, x e y de um filho dela caem):
+  // - tela na frente: a moldura não tem zoom, então o zoom e a câmera entram na conta;
+  // - tela atrás da pessoa: a moldura já está dentro do #zoom e cresce junto, então o zoom não
+  //   entra duas vezes;
+  // - chegada padrão (de 94%, 26 px abaixo) e saída: o que a tela anda é descontado.
+  // offsetWidth é a largura sem transformação; getBoundingClientRect, a de agora.
+  var naTelaDe = function (moldura) {
+    return function (x, y) {
+      var caixa = moldura || document.getElementById('root');
+      var ref = caixa.getBoundingClientRect();
+      var take = document.getElementById('take').getBoundingClientRect();
+      var k = (caixa.offsetWidth || 1080) / (ref.width || 1080);
+      return { x: (take.left - ref.left + x * take.width / 1080) * k, y: (take.top - ref.top + y * take.height / 1920) * k, escala: take.width * k / 1080 };
+    };
   };
 
   // Mãos medidas pelo ./estudio maos: quadros [{ t, maos: [{ palma, tamanho, angulo, pontos }] }].
@@ -177,9 +186,9 @@
     if (antes && depois) return mistura(antes, depois, (t - antes.t) / Math.max(1e-6, depois.t - antes.t));
     return antes || depois || null;
   };
-  // A mesma mão, na tela agora (com zoom e câmera). Use dentro de ctx.desenhar.
+  // A mesma mão, na tela agora (com zoom e câmera), pela conta naTela da tela. Use dentro de ctx.desenhar.
   // segurar: sem a mão no quadro, devolve onde ela foi vista por último (ou onde vai aparecer).
-  var maoNaTela = function (serie, t, segurar) {
+  var maoNaTela = function (serie, t, segurar, naTela) {
     var m = maoNoTake(serie, t);
     if (!m && segurar && serie.length) {
       var perto = serie[0];
@@ -208,6 +217,7 @@
     }
     if (t.tipo === 'livre' && typeof livres[t.id] === 'function') {
       var noAr = { de: t.entrada, ate: t.sai + SAIDA };
+      var naTela = naTelaDe(document.querySelector(t.sel));
       var serie = {};
       var daMao = function (qual) { var q = qual || 'maior'; if (!serie[q]) serie[q] = serieDaMao(t.maos, q); return serie[q]; };
       livres[t.id](tl, {
@@ -218,16 +228,18 @@
         naTela: naTela,
         // mãos ("maos": true no cenas.json): quadros crus no take, e a mão na tela no tempo t
         maos: t.maos || [],
-        maoEm: function (tempo, qual, segurar) { return maoNaTela(daMao(qual), tempo, segurar); },
+        maoEm: function (tempo, qual, segurar) { return maoNaTela(daMao(qual), tempo, segurar, naTela); },
         // o elemento acompanha a mão: centro na palma (ou no ponto pedido), com giro e escala opcionais
         // Sem a mão no quadro, o elemento fica onde a mão foi vista por último (ou onde ela vai
-        // aparecer). Só depende de t: o vídeo sai igual em qualquer ordem de quadros.
+        // aparecer). Sem nenhuma mão medida no trecho, ele fica onde o CSS pôs.
+        // Só depende de t: o vídeo sai igual em qualquer ordem de quadros.
+        // Posição na moldura da tela: vale na frente, atrás da pessoa e na chegada padrão.
         seguirMao: function (alvo, op) {
           op = op || {};
           desenhos.push({ de: op.de !== undefined ? op.de : noAr.de, ate: op.ate !== undefined ? op.ate : noAr.ate, fn: function (tempo) {
             var s = daMao(op.qual);
             if (!s.length) return;
-            var m = maoNaTela(s, tempo, true);
+            var m = maoNaTela(s, tempo, true, naTela);
             var base = naTela(0, 0).escala * s[0].tamanho;
             var p = op.ponto === undefined || op.ponto === 'palma' ? [m.x, m.y] : m.pontos[op.ponto];
             gsap.set(alvo, { left: 0, top: 0, xPercent: -50, yPercent: -50, x: p[0] + (op.dx || 0), y: p[1] + (op.dy || 0), scale: op.escala ? m.tamanho / base : 1, rotation: op.girar ? m.angulo : 0 });
