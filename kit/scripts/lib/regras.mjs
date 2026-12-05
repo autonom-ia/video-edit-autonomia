@@ -251,14 +251,15 @@ export const MAOS = Object.freeze({ arquivo: 'maos.json', buracoS: 0.2, presenca
 // multiplicado pela máscara da mão, desenhada pelos pontos em meia resolução (540 x 960).
 // forma: medidas em partes da largura da palma (junta do indicador à do mindinho). Raio do dedo e
 // do polegar, folga da palma, raio e comprimento do punho, rampa da borda e o maior vão fechado
-// preenchido (em partes da largura ao quadrado). Conferidas no take do Reel "Franquia em 5 segundos"
-// contra a máscara por cor da pele que aquele Reel usou (kit/testes/mao-na-frente.test.mjs).
+// preenchido (em partes da largura ao quadrado). Conferidas num take real contra uma máscara de
+// referência feita por cor da pele, fora do kit (kit/testes/mao-na-frente.test.mjs).
 // guiado: o filtro que encosta a borda da máscara na borda da imagem (sem regra de cor).
 // someS: depois do buraco das mãos, a mão perdida some nesse tempo, em vez de sumir de uma vez.
 // versao: sobe a cada mudança no desenho da máscara ou no filtro do ffmpeg; o vídeo da mão gravado
-// com outra versão fica velho e o ./estudio maos refaz (2: máscara no quadro certo, sem atraso).
+// com outra versão fica velho e o ./estudio maos refaz (2: máscara no quadro certo, sem atraso;
+// 3: a rampa em volta do vão preenchido não desce pelo outro lado do dedo).
 export const MAO_NA_FRENTE = Object.freeze({
-  versao: 2,
+  versao: 3,
   lados: Object.freeze(['ambas', 'maior', 'esquerda', 'direita']),
   largura: 540,
   altura: 960,

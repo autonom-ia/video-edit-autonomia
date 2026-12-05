@@ -139,6 +139,29 @@ test('rampa em volta do vão preenchido vira mão cheia (sem fio do objeto por d
   assert.ok(Array.from(m).every((v) => v === 1), 'tudo 1');
 });
 
+test('rampa em volta do vão sobe para dentro da mão e para no alto do dedo (não desce até o contorno de fora)', () => {
+  // um dedo de 9 px de largura (colunas 4 a 12) que não chega a 1: sobe de 0,5 junto ao vão até 0,9
+  // no meio e desce até 0,1 do outro lado. O vão (colunas 1 a 3) é fechado pela coluna 0 e pelas
+  // linhas de cima e de baixo, cheias; à direita do dedo, o fundo encosta na borda da caixa.
+  const lc = 20;
+  const ac = 12;
+  const perfil = [0, 0, 0, 0, 0.5, 0.6, 0.7, 0.8, 0.9, 0.7, 0.5, 0.3, 0.1];
+  const m = new Float32Array(lc * ac);
+  for (let y = 0; y < ac; y += 1) {
+    for (let x = 0; x < lc; x += 1) {
+      const parede = x === 0 || ((y === 0 || y === ac - 1) && x < 4);
+      m[y * lc + x] = parede ? 1 : x < perfil.length ? perfil[x] : 0;
+    }
+  }
+  preencherVaos(m, lc, ac, 100, 12);
+  const meio = 6 * lc;
+  assert.equal(m[meio + 1], 1, 'o vão fica cheio');
+  assert.equal(m[meio + 4], 1, 'a rampa junto ao vão vira mão cheia');
+  assert.equal(m[meio + 8], 1, 'até o alto do dedo');
+  assert.ok(m[meio + 10] < 1 && m[meio + 12] < 1, `o outro lado do dedo fica como estava: ${m[meio + 10]}, ${m[meio + 12]}`);
+  assert.equal(m[meio + 15], 0, 'o fundo de fora continua 0');
+});
+
 // ---------- borda que encosta na imagem ----------
 
 test('a borda encosta na imagem: tira a sobra da borda, não cresce além da forma e não usa cor', () => {
@@ -182,6 +205,9 @@ test('mão perdida: segura no buraco curto, some suave depois, e "ambas" segue a
   const sumindo = maoComForca(esquerda, 9 / 30 + MAOS.buracoS + MAO_NA_FRENTE.someS / 2, MAOS.buracoS);
   assert.ok(sumindo && Math.abs(sumindo.forca - 0.5) < 1e-6, JSON.stringify(sumindo && sumindo.forca));
   assert.equal(maoComForca(esquerda, 1, MAOS.buracoS), null);
+  // sem o buraco, vale o MAOS.buracoS (e não some de uma vez por uma conta sem número)
+  assert.deepEqual(maoComForca(esquerda, 9 / 30 + MAOS.buracoS + MAO_NA_FRENTE.someS / 2), sumindo);
+  assert.deepEqual(maoComForca(esquerda, 9 / 30 + MAOS.buracoS + MAO_NA_FRENTE.someS / 2, null), sumindo);
   assert.deepEqual(ladosDaMao('ambas'), ['esquerda', 'direita']);
   assert.deepEqual(ladosDaMao('qualquer'), ['maior']);
   const W = 540;
@@ -192,6 +218,8 @@ test('mão perdida: segura no buraco curto, some suave depois, e "ambas" segue a
   assert.equal(no(mascaras.quadro(5), 780, 900), 255);
   assert.equal(no(mascaras.quadro(30), 300, 900), 0, 'a esquerda sumiu de vez');
   assert.equal(no(mascaras.quadro(30), 780, 900), 255, 'a direita continua');
+  const semBuraco = mascarasDoTrecho(quadros, { qual: 'ambas', inicio: 0, n: 31, largura: W, altura: H, escala: 0.5 });
+  for (const i of [5, 12, 30]) assert.deepEqual(semBuraco.quadro(i), mascaras.quadro(i), `quadro ${i} sem o buraco`);
   const soDireita = mascarasDoTrecho(quadros, { qual: 'direita', inicio: 0, n: 31, buraco: MAOS.buracoS, largura: W, altura: H, escala: 0.5 });
   assert.equal(no(soDireita.quadro(5), 300, 900), 0, '"direita": a esquerda não entra');
 });
@@ -267,6 +295,15 @@ test('composição: a tela fica atrás da pessoa e por cima vai só a mão (o v�
   assert.equal(comum.htmlRecortesMao, '');
 });
 
+test('montar: tela com "mao_na_frente" não leva o recorte inteiro (só o vídeo -mao)', async () => {
+  const { recortesSoDaMao } = await import('../scripts/comandos/montar.mjs');
+  const dados = cenasCom([livre('t01', { mao_na_frente: 'ambas' }, 1, 4), livre('t02', { camada: 'atras' }, 5, 8)]);
+  assert.deepEqual([...recortesSoDaMao(dados)], ['t01']);
+  // id repetido numa cena (que pode pedir o recorte inteiro): o recorte inteiro continua indo
+  const repetido = cenasCom([livre('c01', { mao_na_frente: 'ambas' }, 1, 4)]);
+  assert.deepEqual([...recortesSoDaMao(repetido)], []);
+});
+
 test('composição: cenário atrás e objeto atrás da mão no mesmo trecho (take, cenário, pessoa, objeto, mão)', () => {
   // o caso do Reel: a oficina atrás da pessoa inteira e a conta atrás dos dedos
   const telas = [livre('m1', { mao_na_frente: 'ambas' }, 1, 3), livre('a1', { camada: 'atras' }, 0.5, 4)];
@@ -308,11 +345,11 @@ test('foto da tela livre: o ctx diz qual mão fica na frente, como no vídeo', a
 
 // ---------- no take de verdade ----------
 
-// Fixture: kit/testes/fixtures/mao-na-frente.json.gz, do Reel "Franquia em 5 segundos" (0 a 7,8 s,
-// as duas mãos), só a região das mãos em 540 x 960: os pontos medidos pelo kit/py/maos.py, o alfa do
-// recorte da pessoa e a máscara que o Reel usou, feita por cor da pele dentro da caixa da mão
-// (gerador-reel/mascaras.py). Aquela máscara tem ajustes do próprio Reel: corta a mão direita no
-// pulso de 5,2 s a 7,7 s e perdeu a mão direita de 4,9 s a 5,0 s (fora dos quadros daqui).
+// Fixture: kit/testes/fixtures/mao-na-frente.json.gz, de um take real (0 a 7,8 s, as duas mãos), só a
+// região das mãos em 540 x 960: os pontos medidos pelo kit/py/maos.py, o alfa do recorte da pessoa
+// (só perto das mãos; o resto foi zerado) e uma máscara de referência feita fora do kit, por cor da
+// pele dentro da caixa da mão. A referência tem ajustes daquele vídeo: corta a mão direita no pulso
+// de 5,2 s a 7,7 s e perdeu a mão direita de 4,9 s a 5,0 s (fora dos quadros daqui).
 // A máscara do kit não vê a imagem nenhuma (só os pontos) e o recorte dá o contorno fino.
 function lerFixture() {
   const dados = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(AQUI, 'fixtures', 'mao-na-frente.json.gz'))).toString('utf8'));
@@ -320,7 +357,7 @@ function lerFixture() {
   return { ...dados, pessoa: dados.pessoa.map(bytes), referencia: dados.referencia.map(bytes) };
 }
 
-test('take de verdade: máscara pelos pontos x recorte bate com a máscara por cor do Reel, quadro a quadro', (t) => {
+test('take de verdade: máscara pelos pontos x recorte bate com a máscara de referência por cor, quadro a quadro', (t) => {
   const f = lerFixture();
   const [cx, cy, cw, ch] = f.recorte;
   const n = Math.round(7.8 * f.fps);
@@ -331,7 +368,7 @@ test('take de verdade: máscara pelos pontos x recorte bate com a máscara por c
     for (let y = 0; y < ch; y += 1) for (let x = 0; x < cw; x += 1) nossa[y * cw + x] = Math.round((m[(cy + y) * f.largura + cx + x] * f.pessoa[k][y * cw + x]) / 255);
     return { quadro: i, t: Math.round((i / f.fps) * 100) / 100, iou: iou(nossa, f.referencia[k]) };
   });
-  t.diagnostic(`IoU por quadro (máscara do kit x máscara por cor do Reel): ${notas.map((x) => `${x.t}s=${x.iou.toFixed(2)}`).join(' ')}`);
+  t.diagnostic(`IoU por quadro (máscara do kit x máscara de referência por cor): ${notas.map((x) => `${x.t}s=${x.iou.toFixed(2)}`).join(' ')}`);
   const media = notas.reduce((s, x) => s + x.iou, 0) / notas.length;
   t.diagnostic(`média ${media.toFixed(3)}, menor ${Math.min(...notas.map((x) => x.iou)).toFixed(3)}`);
   assert.ok(media >= 0.75, `média ${media}`);

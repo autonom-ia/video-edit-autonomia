@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { KIT } from './caminhos.mjs';
-import { MAO_NA_FRENTE, MASTER } from './regras.mjs';
+import { MAO_NA_FRENTE, MAOS, MASTER } from './regras.mjs';
 
 // A conta de seguir as mãos é a do navegador, lida do mesmo arquivo.
 let maosDoReel = null;
@@ -114,9 +114,12 @@ function distanciaComSinal(px, py, plano) {
 // Vão grande (o anel de um "ok") também fica: lá dentro aparece o que está atrás.
 // m: a mão na caixa dela (lc x ac), de 0 a 1. rampa: largura da borda suave, em pixels. A rampa em
 // volta de um vão preenchido também vira mão cheia: senão ficava uma linha meio transparente no
-// meio da mão (o objeto aparecia em fio por dentro do punho).
+// meio da mão (o objeto aparecia em fio por dentro do punho). Essa rampa só cresce subindo (para
+// dentro da mão): ao chegar no alto de um dedo que não fica cheio, para, e não desce pelo outro
+// lado do dedo até o contorno de fora.
 export function preencherVaos(m, lc, ac, areaMaxima, rampa = 0) {
   const visto = new Uint8Array(lc * ac);
+  const antes = rampa > 0 ? Float32Array.from(m) : null;
   // anda pelos pixels fora da mão ligados ao primeiro; devolve quantos e se encostou na borda
   const espalhar = (inicio, guardar) => {
     const pilha = [inicio];
@@ -145,14 +148,15 @@ export function preencherVaos(m, lc, ac, areaMaxima, rampa = 0) {
     for (const v of vao) m[v] = 1;
     cheios = cheios.concat(vao);
   }
-  // a rampa em volta dos vãos preenchidos: cresce um pixel por passada, só por dentro da mão
-  for (let passo = 0; passo < Math.ceil(rampa) + 1 && cheios.length; passo += 1) {
+  // a rampa em volta dos vãos preenchidos: cresce um pixel por passada, só por dentro da mão e só
+  // para um vizinho que, antes do preenchimento, valia pelo menos o pixel de onde ela veio
+  for (let passo = 0; passo < Math.ceil(rampa) + 1 && cheios.length && antes; passo += 1) {
     const proximos = [];
     for (const k of cheios) {
       const x = k % lc;
       const y = (k - x) / lc;
       for (const v of [x > 0 ? k - 1 : -1, x < lc - 1 ? k + 1 : -1, y > 0 ? k - lc : -1, y < ac - 1 ? k + lc : -1]) {
-        if (v >= 0 && m[v] > 0 && m[v] < 1) {
+        if (v >= 0 && m[v] > 0 && m[v] < 1 && antes[v] >= antes[k]) {
           m[v] = 1;
           proximos.push(v);
         }
@@ -304,25 +308,27 @@ export function ladosDaMao(qual) {
 
 // A mão de uma série no tempo t, com a força dela: 1 enquanto a mão está no vídeo (ou num buraco
 // curto, até MAOS.buracoS); depois disso a mão parada no último lugar some em MAO_NA_FRENTE.someS,
-// em vez de sumir de um quadro para o outro.
+// em vez de sumir de um quadro para o outro. Sem buraco, vale o MAOS.buracoS.
 export function maoComForca(serie, t, buraco, some = MAO_NA_FRENTE.someS) {
+  const B = buraco ?? MAOS.buracoS;
   const { maoNoTake } = contaDasMaos();
-  const m = maoNoTake(serie, t, buraco);
+  const m = maoNoTake(serie, t, B);
   if (m) return { pontos: m.pontos, forca: 1 };
   let perto = null;
   for (const s of serie) if (!perto || Math.abs(s.t - t) < Math.abs(perto.t - t)) perto = s;
   if (!perto) return null;
-  const longe = Math.abs(perto.t - t) - buraco;
+  const longe = Math.abs(perto.t - t) - B;
   if (longe >= some) return null;
   return { pontos: perto.pontos, forca: 1 - longe / some };
 }
 
 // As máscaras de um trecho: uma por quadro, de inicio (s, no take) por n quadros.
 // quadros: os quadros medidos da tela (maos.json). qual: "ambas", "maior", "esquerda" ou "direita".
+// buraco: o mesmo do ctx.maoEm (sem ele, MAOS.buracoS).
 // cinza(i): o quadro i em tons de cinza, no tamanho da máscara (opcional): com ele, a borda encosta
 // na imagem (encostarNaImagem).
 // Devolve uma função quadro(i) -> Uint8Array (0 a 255), para gravar um por um sem guardar tudo.
-export function mascarasDoTrecho(quadros, { qual, inicio, n, fps = MASTER.fps, buraco, largura, altura, escala, medidas, cinza = null }) {
+export function mascarasDoTrecho(quadros, { qual, inicio, n, fps = MASTER.fps, buraco = MAOS.buracoS, largura, altura, escala, medidas, cinza = null }) {
   const { serieDaMao } = contaDasMaos();
   const series = ladosDaMao(qual).map((lado) => serieDaMao(quadros, lado));
   return {

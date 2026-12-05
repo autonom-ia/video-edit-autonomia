@@ -98,14 +98,21 @@ function copiarOuLigar(origem, destino) {
 // Recortes prontos das cenas que pedem recorte e das telas atrás da pessoa. Faltando ou velho:
 // reprova com a ação de recortar.
 // duracaoDaImagem: até onde vai a imagem do take, a mesma do recortar (o som pode passar dela).
+// Tela com "mao_na_frente" usa só o vídeo da mão (<tela>-mao.webm): o recorte inteiro dela fica de fora.
+export function recortesSoDaMao(dados) {
+  const dasCenas = new Set((dados.cenas || []).map((c) => c.id));
+  return new Set((dados.telas || []).filter(maoNaFrente).map((t) => t.id).filter((id) => !dasCenas.has(id)));
+}
+
 function copiarRecortes(projeto, dados, take, assets, duracaoDaImagem) {
   const { faltando, prontos } = conferirRecortes(projeto.pasta, dados.cenas, assinaturaDoTake(take), dados.telas, duracaoDaImagem);
   if (faltando.length) reprovado('RECORTE_FALTANDO', { cenas: faltando });
   const destino = path.join(assets, RECORTE.pasta);
   fs.rmSync(destino, { recursive: true, force: true });
   const recortes = {};
+  const soDaMao = recortesSoDaMao(dados);
   for (const r of prontos) {
-    copiarOuLigar(r.video, path.join(destino, `${r.id}.webm`));
+    if (!soDaMao.has(r.id)) copiarOuLigar(r.video, path.join(destino, `${r.id}.webm`));
     copiarOuLigar(r.foto, path.join(destino, `${r.id}.png`));
     copiarOuLigar(r.fundo, path.join(destino, `${r.id}-fundo.png`));
     // inicio e fim do trecho recortado: a composição usa estes, sem refazer a conta
