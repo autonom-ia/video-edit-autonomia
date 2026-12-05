@@ -300,15 +300,16 @@ const legenda = (inicio, fim) => ({ id: `cap-${inicio}`, inicio, fim, palavras: 
 test('sombra do topo: só nos trechos com texto em cima do rosto', () => {
   const cenas = [{ id: 'c01', inicio: 0, fim: 6, faixa: 0 }, { id: 'c02', inicio: 6, fim: 9, faixa: 50 }, { id: 'c03', inicio: 9, fim: 12, faixa: 100 }];
   const telasInfo = [
-    { id: 't1', entrada: 3, some: 4.4, temTexto: true },
+    { id: 't1', entrada: 3.5, some: 4.4, temTexto: true },
     { id: 't2', entrada: 4.5, some: 5, temTexto: false },
   ];
   // legenda embaixo do rosto (faixa 0, y 1100): não pede a sombra do alto
   const baixa = trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo, legendas: [legenda(2.5, 2.9)], cenas, rostoY: 1100 });
-  assert.deepEqual(baixa, [{ de: 0, ate: 2 }, { de: 3, ate: 4.4 }]);
-  // legenda no alto do rosto (y 300) pede, e trechos perto viram um só
+  assert.deepEqual(baixa, [{ de: 0, ate: 2 }, { de: 3.5, ate: 4.4 }]);
+  // legenda no alto do rosto (y 300) pede, e trechos a menos de 1,2 s viram um só
   const alta = trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo, legendas: [legenda(2.3, 2.9)], cenas, rostoY: 300 });
   assert.deepEqual(alta, [{ de: 0, ate: 4.4 }]);
+  assert.deepEqual(trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo: [{ entrada: 3.1, some: 4, temTexto: true }] }), [{ de: 0, ate: 4 }]);
   // na tela dividida a legenda fica no alto do take; na faixa 100 o rosto não aparece
   assert.deepEqual(trechosDaSombraTopo({ legendas: [legenda(7, 8)], cenas }), [{ de: 7, ate: 8 }]);
   assert.deepEqual(trechosDaSombraTopo({ legendas: [legenda(10, 11)], cenas }), []);

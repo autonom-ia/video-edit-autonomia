@@ -219,8 +219,9 @@ export function montarCta(dados, telasInfo) {
 // Sombra do topo (Issue #51): o degradê escuro do alto do rosto existe para o texto que fica em cima
 // dele. Ele só aparece enquanto há texto ali: o gancho, uma tela com texto, a série, ou a legenda
 // quando ela fica no alto do rosto (acima de 44% da altura do take, onde o degradê acaba). Trechos
-// perto um do outro viram um só, para a sombra não piscar entre um texto e outro.
-export const SOMBRA_TOPO = Object.freeze({ ateY: Math.round(1920 * 0.44), junta: 0.8 });
+// a menos de 1,2 s um do outro viram um só: a sombra leva 0,4 s para sair e 0,25 s para voltar, e
+// num vão menor ela só piscaria entre um texto e outro.
+export const SOMBRA_TOPO = Object.freeze({ ateY: Math.round(1920 * 0.44), junta: 1.2 });
 
 export function trechosDaSombraTopo({ gancho = null, serie = null, telasInfo = [], legendas = [], cenas = [], rostoY } = {}) {
   const trechos = [];
