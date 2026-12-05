@@ -1,6 +1,6 @@
 // Validação da tabela de cenas (cenas.json), com os limites da spec D.4 e D.6.
 import { contarPalavras, normalizar, contemTermo } from './texto.mjs';
-import { RITMO, LIMITES_TELA, TITULO_GANCHO, FAIXA, ROSTO_NENHUM_MAX_PCT, LEGENDA_ROSTO_Y, EFEITOS_DE_CENA, SERIE, TELA_LIVRE } from './regras.mjs';
+import { RITMO, LIMITES_TELA, TITULO_GANCHO, FAIXA, ROSTO_NENHUM_MAX_PCT, LEGENDA_ROSTO_Y, EFEITOS_DE_CENA, SERIE, TELA_LIVRE, MAO_NA_FRENTE } from './regras.mjs';
 import { aviso } from './saida.mjs';
 import { lerTelaDeArquivo, camadaDaTela, intervaloNoAr } from './telas-livres.mjs';
 import { validarEfeito, fichaDoEfeito } from './efeitos.mjs';
@@ -20,7 +20,7 @@ const CAMPOS = {
   cta: ['palavra', 'frase'],
   checklist: ['titulo', 'itens'],
   // Desenhada pelo assistente: HTML, CSS e animação num arquivo do projeto.
-  livre: ['arquivo', 'descricao', 'entrada', 'camada', 'maos'],
+  livre: ['arquivo', 'descricao', 'entrada', 'camada', 'maos', 'mao_na_frente'],
   // Gravação de tela, vídeo de apoio ou imagem, preparada pelo comando "midia".
   midia: ['arquivo', 'descricao', 'encaixe'],
 };
@@ -154,7 +154,12 @@ export function validarTela(tela, onde, { pastaProjeto = null } = {}) {
       if (tela.tipo === 'livre' && c.entrada !== undefined && !['padrao', 'propria'].includes(c.entrada)) problemas.push({ onde, problema: '"entrada" é "padrao" (o estúdio faz a chegada e a saída) ou "propria" (a sua animação faz)' });
       if (tela.tipo === 'livre' && c.camada !== undefined && !TELA_LIVRE.camadas.includes(c.camada)) problemas.push({ onde, problema: '"camada" é "frente" (por cima de tudo, o padrão) ou "atras" (cenário atrás da pessoa recortada)' });
       if (tela.tipo === 'livre' && c.maos !== undefined && typeof c.maos !== 'boolean') problemas.push({ onde, problema: '"maos" é true (a tela recebe a posição das mãos, medida pelo ./estudio maos) ou false' });
-      if (tela.tipo === 'midia' && (c.camada !== undefined || c.maos !== undefined)) problemas.push({ onde, problema: '"camada" e "maos" são só da tela livre' });
+      if (tela.tipo === 'livre' && c.mao_na_frente !== undefined) {
+        if (!MAO_NA_FRENTE.lados.includes(c.mao_na_frente)) problemas.push({ onde, problema: '"mao_na_frente" é "ambas", "maior", "esquerda" ou "direita" (da tela): a mão que fica na frente do objeto' });
+        else if (c.camada === 'frente') problemas.push({ onde, problema: '"mao_na_frente" põe a tela atrás da pessoa, com só a mão na frente: tire "camada": "frente"' });
+        else if (c.maos === false) problemas.push({ onde, problema: '"mao_na_frente" precisa das mãos medidas: tire "maos": false' });
+      }
+      if (tela.tipo === 'midia' && (c.camada !== undefined || c.maos !== undefined || c.mao_na_frente !== undefined)) problemas.push({ onde, problema: '"camada", "maos" e "mao_na_frente" são só da tela livre' });
       if (tela.tipo === 'midia' && c.encaixe !== undefined && !['cobrir', 'conter'].includes(c.encaixe)) problemas.push({ onde, problema: '"encaixe" é "cobrir" (enche o espaço) ou "conter" (mostra tudo)' });
       const lido = lerTelaDeArquivo(tela, pastaProjeto);
       lido.problemas.forEach((problema) => problemas.push({ onde, problema }));
@@ -224,15 +229,18 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
     if (camadaDaTela(t) !== 'atras' || !num(t.entra)) return;
     const onde = `telas[${i}] (${t.id || 'sem id'})`;
     if (cenas.some((c) => c.id === t.id)) problemas.push({ onde, problema: `a tela atrás da pessoa não pode ter o mesmo id de uma cena ("${t.id}")` });
+    // o vídeo da mão grava recorte/<id>-mao.webm, ao lado dos recortes de cena e de tela
+    const daMao = `${t.id}${MAO_NA_FRENTE.sufixo}`;
+    if (t.campos && t.campos.mao_na_frente && [...cenas, ...telas].some((x) => x.id === daMao)) problemas.push({ onde, problema: `o vídeo da mão desta tela se chama "${daMao}": nenhuma cena ou tela pode ter esse id. Troque um dos dois` });
     const fim = num(t.sai) ? t.sai : t.entra;
     const outraFaixa = cenas.some((c) => num(c.inicio) && num(c.fim) && c.inicio < fim && c.fim > t.entra && c.faixa !== 0);
-    if (cenas.length && (faixaNoInstante(cenas, t.entra + 0.2) !== 0 || outraFaixa)) problemas.push({ onde, problema: 'tela com "camada": "atras" só com o rosto cheio (faixa 0) do começo ao fim dela' });
+    if (cenas.length && (faixaNoInstante(cenas, t.entra + 0.2) !== 0 || outraFaixa)) problemas.push({ onde, problema: `tela com ${t.campos && t.campos.mao_na_frente ? '"mao_na_frente"' : '"camada": "atras"'} só com o rosto cheio (faixa 0) do começo ao fim dela` });
     // Efeito de cena mexe no take (corta, inclina, encolhe) e às vezes tem o próprio recorte. O
     // recorte da tela atrás fica por cima, inteiro e parado: desfaria o efeito ou mostraria a pessoa
     // duas vezes. Os dois não dividem o mesmo trecho.
     const no = intervaloNoAr({ ...t, sai: fim });
     const comEfeito = cenas.find((c) => c.efeito && fichaDoEfeito(c.efeito.nome) && num(c.inicio) && num(c.fim) && c.inicio < no.fim && c.fim > no.inicio);
-    if (comEfeito) problemas.push({ onde, problema: `tela com "camada": "atras" no mesmo trecho da cena ${comEfeito.id}, que tem o efeito "${comEfeito.efeito.nome}": o recorte da tela desfaria o efeito. Mude o tempo da tela ou tire o efeito` });
+    if (comEfeito) problemas.push({ onde, problema: `tela com ${t.campos && t.campos.mao_na_frente ? '"mao_na_frente"' : '"camada": "atras"'} no mesmo trecho da cena ${comEfeito.id}, que tem o efeito "${comEfeito.efeito.nome}": o recorte da tela desfaria o efeito. Mude o tempo da tela ou tire o efeito` });
   });
   validarAppsReais(dados.apps_reais, cenas, problemas);
 

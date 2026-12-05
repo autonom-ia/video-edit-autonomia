@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -116,6 +117,7 @@ test('nenhuma expressão regular no código do kit', () => {
     ...arquivos(path.join(KIT, 'scripts'), ['.mjs']),
     ...arquivos(path.join(KIT, 'testes'), ['.mjs']),
     path.join(KIT, 'molde', 'reel', 'animacao.js'),
+    path.join(KIT, 'molde', 'reel', 'maos.js'),
   ].filter((a) => a !== ESTE);
   const achados = [];
   for (const arquivo of lista) {
@@ -136,11 +138,14 @@ test('nenhuma expressão regular no código do kit', () => {
 // Termos que não podem aparecer no material do kit (montados em pedaços pelo mesmo motivo).
 const PESSOAIS = [`/Us${'ers/'}`, `Chat${'2You'}`, `chat${'2you'}`, `Em d${'.ia'}`, `autonom${'ia'}.site`, `rodrigo${'victor'}`];
 
+// Arquivo .gz (as fixtures dos testes) é aberto antes de procurar: compactar não esconde o texto.
 test('nenhum dado pessoal ou caminho de máquina no kit', () => {
-  const lista = arquivos(KIT, ['.mjs', '.js', '.json', '.html', '.css', '.py', '.txt', '.md', '.svg']).filter((a) => a !== ESTE);
+  const lista = arquivos(KIT, ['.mjs', '.js', '.json', '.html', '.css', '.py', '.txt', '.md', '.svg', '.gz']).filter((a) => a !== ESTE);
+  assert.ok(lista.some((a) => a.endsWith('.gz')), 'a lista inclui as fixtures compactadas');
   const achados = [];
   for (const arquivo of lista) {
-    const texto = fs.readFileSync(arquivo, 'utf8');
+    const bruto = fs.readFileSync(arquivo);
+    const texto = (arquivo.endsWith('.gz') ? zlib.gunzipSync(bruto) : bruto).toString('utf8');
     for (const p of PESSOAIS) if (texto.includes(p)) achados.push(`${path.relative(KIT, arquivo)}: ${p}`);
   }
   assert.deepEqual(achados, []);

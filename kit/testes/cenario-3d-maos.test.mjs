@@ -211,6 +211,13 @@ test('foto da tela livre: traz o three.js e roda o desenho com uma mão de exemp
 
 // ---------- animacao.js: mão no tempo, desenho por quadro ----------
 
+// O montar põe o maos.js antes do animacao.js (a conta das mãos fica num arquivo só).
+function rodarNoNavegador(caixa) {
+  vm.createContext(caixa);
+  vm.runInContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'maos.js'), 'utf8'), caixa);
+  vm.runInContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
+}
+
 // Roda o animacao.js num navegador de mentira. Devolve o ctx da tela e um jeito de "ir" ao tempo t.
 // moldura: a caixa da tela agora (getBoundingClientRect), com o zoom do pai ou a chegada dela; sem ela,
 // a tela não está no documento e a conta usa o #root.
@@ -236,7 +243,7 @@ function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 
   caixa.window.document = caixa.document;
   let ctx = null;
   caixa.window.__telaLivre = { [tela.id]: (_tl, c) => { ctx = c; } };
-  vm.runInNewContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
+  rodarNoNavegador(caixa);
   const ir = (t) => ouvintes.forEach((fn) => fn({ detail: { time: t } }));
   return { ctx, ir, sets };
 }
@@ -395,7 +402,7 @@ test('desenhar também roda pelo onUpdate da linha do tempo (prévia que toca se
   };
   let ctx = null;
   caixa.window.__telaLivre = { t01: (_tl, c) => { ctx = c; } };
-  vm.runInNewContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
+  rodarNoNavegador(caixa);
   const vistos = [];
   ctx.desenhar((t) => vistos.push(t));
   agora = 1.2;

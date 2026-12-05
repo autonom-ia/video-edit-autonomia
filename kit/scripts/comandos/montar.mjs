@@ -10,12 +10,12 @@ import { montarComposicao, htmlDosSons, jsonParaScript } from '../lib/composicao
 import { estiloCss } from '../lib/amostra.mjs';
 import { escaparHtml, preencher } from '../lib/texto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree } from '../lib/telas-livres.mjs';
+import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree, maoNaFrente } from '../lib/telas-livres.mjs';
 import { MIDIA, RITMO, RECORTE, FAIXA, TELA_LIVRE } from '../lib/regras.mjs';
 import { lerRosto, legendaSugerida, conferirLegendaNoRosto, origemDoZoom, rostoMedido } from '../lib/rosto.mjs';
 import { arquivosDoEfeito } from '../lib/efeitos.mjs';
 import { conferirRecortes, assinaturaDoTake, medidasDaPessoa, cenaForaDoTake } from '../lib/recorte.mjs';
-import { conferirMaos, lerMaos, trechosDasMaos } from '../lib/maos.mjs';
+import { conferirMaos, lerMaos, trechosDasMaos, estadoDosVideosDaMao, arquivoDoVideoDaMao } from '../lib/maos.mjs';
 
 // Tela que passa do fim do vídeo, ou gravação mais curta que o tempo da tela (congelaria).
 export function conferirDuracoes(telas, duracaoVideo, duracaoDasMidias) {
@@ -98,14 +98,21 @@ function copiarOuLigar(origem, destino) {
 // Recortes prontos das cenas que pedem recorte e das telas atrás da pessoa. Faltando ou velho:
 // reprova com a ação de recortar.
 // duracaoDaImagem: até onde vai a imagem do take, a mesma do recortar (o som pode passar dela).
+// Tela com "mao_na_frente" usa só o vídeo da mão (<tela>-mao.webm): o recorte inteiro dela fica de fora.
+export function recortesSoDaMao(dados) {
+  const dasCenas = new Set((dados.cenas || []).map((c) => c.id));
+  return new Set((dados.telas || []).filter(maoNaFrente).map((t) => t.id).filter((id) => !dasCenas.has(id)));
+}
+
 function copiarRecortes(projeto, dados, take, assets, duracaoDaImagem) {
   const { faltando, prontos } = conferirRecortes(projeto.pasta, dados.cenas, assinaturaDoTake(take), dados.telas, duracaoDaImagem);
   if (faltando.length) reprovado('RECORTE_FALTANDO', { cenas: faltando });
   const destino = path.join(assets, RECORTE.pasta);
   fs.rmSync(destino, { recursive: true, force: true });
   const recortes = {};
+  const soDaMao = recortesSoDaMao(dados);
   for (const r of prontos) {
-    copiarOuLigar(r.video, path.join(destino, `${r.id}.webm`));
+    if (!soDaMao.has(r.id)) copiarOuLigar(r.video, path.join(destino, `${r.id}.webm`));
     copiarOuLigar(r.foto, path.join(destino, `${r.id}.png`));
     copiarOuLigar(r.fundo, path.join(destino, `${r.id}-fundo.png`));
     // inicio e fim do trecho recortado: a composição usa estes, sem refazer a conta
@@ -205,8 +212,13 @@ export default async function montar({ opcoes }) {
   }
 
   const recortes = copiarRecortes(projeto, dados, take, assets, info.duracao_imagem);
-  const medidaDasMaos = trechosDasMaos(dados.telas).length ? conferirMaos(lerMaos(projeto.pasta), assinaturaDoTake(take), dados.telas) : { faltando: [], prontos: {} };
+  const medidaDasMaos = trechosDasMaos(dados.telas).length ? conferirMaos(lerMaos(projeto.pasta), assinaturaDoTake(take), dados.telas, estadoDosVideosDaMao(projeto.pasta, dados.telas)) : { faltando: [], prontos: {} };
   if (medidaDasMaos.faltando.length) reprovado('MAOS_FALTANDO', { telas: medidaDasMaos.faltando });
+  // mão na frente do objeto: o vídeo só da mão vai junto com os recortes
+  for (const tela of (dados.telas || []).filter(maoNaFrente)) {
+    const arquivo = arquivoDoVideoDaMao(projeto.pasta, tela.id);
+    copiarOuLigar(arquivo, path.join(assets, RECORTE.pasta, path.basename(arquivo)));
+  }
   const medidas = medidasDaPessoa(projeto.arq(RECORTE.pasta), assinaturaDoTake(take));
   const rosto = lerRosto(projeto.arq('rosto.json'), assinaturaDoTake(take));
   const avisosDoRosto = [];
@@ -223,6 +235,7 @@ export default async function montar({ opcoes }) {
   }
 
   escreverTexto(path.join(comp, 'estilo.css'), estiloCss(marca, (rel) => fontesUsadas.get(rel) || rel));
+  fs.copyFileSync(path.join(KIT, 'molde', 'reel', 'maos.js'), path.join(comp, 'maos.js'));
   fs.copyFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), path.join(comp, 'animacao.js'));
   fs.copyFileSync(path.join(KIT, 'molde', 'reel', 'hyperframes.json'), path.join(comp, 'hyperframes.json'));
   const molde = fs.readFileSync(path.join(KIT, 'molde', 'reel', 'index.tpl.html'), 'utf8');
@@ -243,6 +256,8 @@ export default async function montar({ opcoes }) {
     EF_FRENTE: montagem.efeitos.htmlFrente,
     RECORTES: [montagem.efeitos.htmlRecortes, montagem.telas.htmlRecortes].filter(Boolean).join('\n'),
     TELAS_ATRAS: montagem.telas.htmlAtras,
+    TELAS_MAO: montagem.telas.htmlMao,
+    RECORTES_MAO: montagem.telas.htmlRecortesMao,
     SERIE: montagem.serie.html,
     EFEITOS: tagsDeEfeito,
     TELAS: montagem.telas.html,

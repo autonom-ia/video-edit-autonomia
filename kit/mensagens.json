@@ -216,8 +216,12 @@
     "acao": "Veja dados.detalhe. Rode ./estudio maos --projeto <P> de novo; se repetir, tire \"maos\": true da tela e anime o objeto sem seguir a mão."
   },
   "MAOS_FALTANDO": {
-    "texto": "Falta a medida das mãos (ou ela está velha) para uma tela que segue a mão.",
-    "acao": "Rode ./estudio maos --projeto <P> (leva cerca de 1 minuto para cada 5 s de tela) e monte de novo."
+    "texto": "Falta a medida das mãos (ou ela está velha) para uma tela que segue a mão ou põe a mão na frente do objeto.",
+    "acao": "Rode ./estudio maos --projeto <P> (leva cerca de 1 minuto para cada 5 s de tela; se só o vídeo da mão estiver velho, uns 20 s por tela) e monte de novo."
+  },
+  "MAO_NA_FRENTE_SEM_RECORTE": {
+    "texto": "Para pôr a mão na frente do objeto, preciso antes recortar você do fundo nessa parte.",
+    "acao": "Veja dados.telas (as que faltam recortar) e os avisos. As mãos já ficaram medidas, e as telas que já tinham o recorte ganharam o vídeo da mão (dados.videos). Rode ./estudio recortar --projeto <P> (leva alguns minutos; avise o aluno) e depois ./estudio maos --projeto <P> de novo."
   },
   "MAO_POUCO_VISTA": {
     "texto": "A sua mão quase não aparece no trecho de uma tela que segue a mão.",

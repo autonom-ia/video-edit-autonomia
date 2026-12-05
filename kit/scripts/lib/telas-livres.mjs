@@ -4,7 +4,7 @@
 // nada da internet na hora de montar e CSS que não vaza para o resto do vídeo (Issue #10).
 import fs from 'node:fs';
 import path from 'node:path';
-import { MASTER, MIDIA, PLUGINS_GSAP, RITMO, TELA_LIVRE } from './regras.mjs';
+import { MAO_NA_FRENTE, MASTER, MIDIA, PLUGINS_GSAP, RITMO, TELA_LIVRE } from './regras.mjs';
 
 // Coisas que fazem o vídeo sair diferente a cada montagem, ou travar o navegador escondido.
 const NAO_DETERMINISTICO = [
@@ -170,13 +170,24 @@ export function citaThree(conteudo) {
   return String(conteudo || '').includes(TELA_LIVRE.three.citacao);
 }
 
-// "frente" (o padrão) ou "atras" (cenário atrás da pessoa recortada).
+// Qual mão fica na frente do objeto da tela ("ambas", "maior", "esquerda" ou "direita"), ou null.
+// Com "mao_na_frente", a tela vai para trás da pessoa e só a mão escolhida volta para a frente:
+// o objeto cobre o corpo e passa por trás dos dedos (Issue #46).
+export function maoNaFrente(tela) {
+  const lado = tela && tela.tipo === 'livre' && tela.campos ? tela.campos.mao_na_frente : undefined;
+  return MAO_NA_FRENTE.lados.includes(lado) ? lado : null;
+}
+
+// "frente" (o padrão) ou "atras" (cenário atrás da pessoa recortada, ou objeto atrás da mão).
 export function camadaDaTela(tela) {
+  if (maoNaFrente(tela)) return 'atras';
   return tela && tela.tipo === 'livre' && tela.campos && tela.campos.camada === 'atras' ? 'atras' : 'frente';
 }
 
-// A tela livre pede a posição das mãos (./estudio maos).
+// A tela livre pede a posição das mãos (./estudio maos). A mão na frente do objeto também pede:
+// a máscara da mão sai dos pontos medidos.
 export function pedeMaos(tela) {
+  if (maoNaFrente(tela)) return true;
   return Boolean(tela && tela.tipo === 'livre' && tela.campos && tela.campos.maos === true);
 }
 
