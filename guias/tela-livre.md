@@ -120,7 +120,7 @@ Na tabela:
 
 ## 3D de verdade, cenário atrás da pessoa e objeto na mão
 
-Três coisas que a tela livre também faz. Use quando a fala pede: um objeto que a pessoa "segura", um lugar que muda, uma coisa que gira de verdade.
+Quatro coisas que a tela livre também faz. Use quando a fala pede: um objeto que a pessoa "segura", um lugar que muda, uma coisa que gira de verdade, um objeto que passa por trás dos dedos.
 
 ### Objeto 3D (three.js)
 
@@ -170,7 +170,7 @@ Com `"camada": "atras"` nos `campos`, a tela fica entre o vídeo e a pessoa reco
 - Não divide o trecho com uma cena que tem efeito (`efeito` no `cenas.json`): o efeito mexe no vídeo da pessoa, e o recorte da tela por cima desfaria o efeito ou mostraria a pessoa duas vezes. A tabela reprova; mude o tempo da tela ou tire o efeito.
 - Rode `./estudio recortar --projeto P` antes do `montar`: ele recorta a pessoa do quadro em que a tela aparece até ela sumir (ou até o último quadro do take, se a tela fica no ar até o fim; vale o fim da imagem, mesmo quando o som do take dura um pouco mais). Sem isso, o `montar` reprova com `RECORTE_FALTANDO`.
 - Use `"entrada": "propria"` e faça a chegada que o lugar pede: varrer de um lado, acender, cair. O cenário cobre a tela inteira (1080 x 1920); o que ficar transparente mostra o cômodo de verdade.
-- Fica dentro do zoom, junto com a pessoa: quando o rosto cresce, o cenário cresce junto. Por isso `ctx.naTela`, `ctx.maoEm` e `ctx.seguirMao` já devolvem a posição na moldura da tela, sem o zoom contado duas vezes: o ponto da mão cai no mesmo lugar na frente e atrás. Atrás, o que você desenha cresce com o zoom, como o resto do cenário (o tamanho, e também `dx` e `dy` do `seguirMao`). E fica atrás da pessoa: um objeto na palma some atrás da mão. Objeto que a pessoa segura vai na camada da frente.
+- Fica dentro do zoom, junto com a pessoa: quando o rosto cresce, o cenário cresce junto. Por isso `ctx.naTela`, `ctx.maoEm` e `ctx.seguirMao` já devolvem a posição na moldura da tela, sem o zoom contado duas vezes: o ponto da mão cai no mesmo lugar na frente e atrás. Atrás, o que você desenha cresce com o zoom, como o resto do cenário (o tamanho, e também `dx` e `dy` do `seguirMao`). E fica atrás da pessoa: um objeto na palma some atrás da mão. Objeto que a pessoa segura vai na camada da frente, ou com `"mao_na_frente"` (abaixo), quando os dedos dela passam na frente dele.
 - Pode ser imagem da pasta `midia`, HTML e CSS, SVG ou three.js.
 
 ### Objeto que segue a mão (`"maos": true`)
@@ -187,6 +187,21 @@ Com `"maos": true` nos `campos`, a tela recebe onde estão as mãos em cada quad
 - O efeito tem que cair no instante do gesto, não numa janela de tempo. Antes de montar, tenha o instante de cada gesto: peça ao aluno os segundos de cada um ou meça (pico do som para palma e estalo; maior velocidade da mão para rasgo e puxão). Depois confira cada gesto numa tira de quadros densa, de 10 por segundo.
 - `ctx.maos` traz os quadros crus, no tempo do vídeo, para achar quando a mão aparece ou fecha.
 - Confira nos quadros. A mão borrada (gesto rápido com pouca luz) ou fora do vídeo deixa o objeto parado. O conserto é ajustar o tempo da tela para o trecho em que a mão aparece, não inventar a posição.
+
+### Objeto atrás da mão (`"mao_na_frente"`)
+
+Com `"mao_na_frente"` nos `campos`, o objeto da tela cobre o corpo da pessoa e passa por trás dos dedos dela: a conta que ela segura pelos punhos, o cubo apoiado na palma, a cordinha presa entre os dedos.
+
+```json
+{ "id": "t03", "tipo": "livre", "campos": { "arquivo": "telas-livres/t03.html", "descricao": "A conta presa nos punhos, atrás dos dedos", "entrada": "propria", "mao_na_frente": "ambas" }, "entra": 2.1, "sai": 7.4 }
+```
+
+- O valor diz qual mão fica na frente: `"ambas"`, `"maior"`, `"esquerda"` ou `"direita"` (da tela), com a mesma escolha do `ctx.maoEm`. A outra mão fica atrás do objeto, como o corpo. Na dúvida, `"ambas"`: num objeto seguro na frente do corpo, toda mão que passa por cima dele está na frente.
+- A tela vai para trás da pessoa (vale tudo de "Cenário atrás da pessoa": rosto cheio, sem efeito no mesmo trecho, posição pela moldura da tela) e recebe as mãos (como `"maos": true`). Não precisa escrever `"camada"` nem `"maos"`.
+- Rode `./estudio recortar --projeto P` e depois `./estudio maos --projeto P`. O `maos` mede as mãos e grava o vídeo só da mão: o recorte da pessoa vezes a máscara da mão, desenhada pelos 21 pontos (dedos, palma e o começo do punho) e com a borda encostada na borda da imagem. Nada de regra de cor de pele: a forma vem dos pontos, e a borda só segue onde a imagem muda de claro para escuro. Sem o recorte, ele guarda a medida e avisa `MAO_NA_FRENTE_SEM_RECORTE`. Mudou o recorte, a mão escolhida ou o take: o `montar` reprova com `MAOS_FALTANDO`, e o `maos` refaz só o que mudou (uns 20 s por tela, se a medida já estava em dia).
+- Desenhe o objeto do tamanho que ele tem: o que ficar fora da mão cobre a camiseta, e o que ficar debaixo dos dedos some atrás deles. `ctx.maoNaFrente` diz qual mão está na frente.
+- O antebraço fica atrás do objeto (a máscara pega só até o começo do punho). Objeto que desce pelo braço (o papel que cai por trás do braço inteiro) pede outra solução.
+- Confira numa tira de quadros densa, de 10 por segundo, olhando a borda dos dedos: fio da camiseta em volta do dedo, dedo cortado, ou a mão que some de repente quando o detector a perde (ela some em 0,1 s, depois dos 0,2 s em que a mão fica parada no último lugar). Mão borrada ou fora do vídeo passa para trás do objeto: ajuste o tempo da tela para o trecho em que a mão aparece.
 
 ## Repertório (do método bolo de camadas, do Cauhi)
 

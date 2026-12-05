@@ -268,3 +268,20 @@ test('take de verdade: máscara pelos pontos x recorte bate com a máscara por c
   assert.ok(media >= 0.75, `média ${media}`);
   for (const x of notas) assert.ok(x.iou >= 0.6, `quadro ${x.quadro} (${x.t} s): IoU ${x.iou}`);
 });
+
+// ---------- guias ----------
+
+test('guias: quem monta sabe pôr o objeto atrás da mão, na ordem certa, e o avaliador olha os dedos', async () => {
+  const { reguaDoPacote } = await import('../scripts/lib/pacote.mjs');
+  const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8').split('\r\n').join('\n');
+  for (const rel of ['AGENTS.md', 'CLAUDE.md', 'guias/regras-de-producao.md', '.claude/skills/fazer-video/SKILL.md', '.agents/skills/fazer-video/SKILL.md', 'guias/tela-livre.md']) {
+    const texto = ler(rel);
+    assert.ok(texto.includes('"mao_na_frente"'), `${rel} não fala de "mao_na_frente"`);
+    const recortar = texto.indexOf('./estudio recortar', texto.indexOf('"mao_na_frente"') - 400);
+    assert.ok(recortar >= 0 && texto.indexOf('./estudio maos', recortar) > recortar, `${rel}: recortar antes do maos`);
+  }
+  const guia = ler('guias/tela-livre.md');
+  for (const trecho of ['"ambas"', '"maior"', '"esquerda"', '"direita"', 'MAO_NA_FRENTE_SEM_RECORTE', 'MAOS_FALTANDO', 'ctx.maoNaFrente', 'cor de pele']) assert.ok(guia.includes(trecho), `guia da tela livre sem ${trecho}`);
+  const video = reguaDoPacote(ler('guias/regua-do-revisor.md'), 'video');
+  assert.ok(video.includes('atrás dos dedos'), 'a régua de vídeo não fala do objeto atrás dos dedos');
+});
