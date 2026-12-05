@@ -68,6 +68,7 @@ Uma linha: passou ou não, a nota, e os 2 maiores problemas.
 - Passa com **8,5 ou mais** e "parece cópia?" = não. No roteiro e no carrossel, também "Verdade e riscos" = passa.
 - "Parece cópia?" = sim reprova, com qualquer nota.
 - Diferença de até 0,1 entre rodadas é ruído.
+- No vídeo, "BOCA CONTRA VOZ: reprova" conta como nota abaixo de 8,5, qualquer que seja a nota: corrija o trecho (passo 12 do `fazer-video`) e rode a rodada seguinte. A medida da prévia (`sincronia/relatorio.json`) vai no pacote como `boca-contra-voz.json`.
 - No vídeo, mexer só em som e texto costuma parar em 8. Para passar de 8,5, a correção precisa mexer na imagem: gancho, trechos parados, zoom.
 - O derrubador não dá nota. Ele só tenta derrubar a premissa com dado.
 - Cada rodada usa um avaliador **novo**. Nunca reaproveite o da rodada anterior.

@@ -46,13 +46,15 @@ Rode `./estudio receber --projeto P`. Ele olha a pasta 2-videos-brutos e também
    - sem respiro maior que 0,4 s dentro do trecho, a não ser a pausa de propósito (suspense, ou tempo para ler a prova na tela). Ela fica no meio do trecho: nas pontas o `cortar` apara o silêncio;
    - sem muleta ("é...", "tipo", "né" soltos, palavra repetida por gaguejo), sem falso começo, sem silêncio no fim;
    - começo e fim de trecho no silêncio entre dois pedaços de `fala`, nunca cortando sílaba. A folga exata de silêncio nas pontas o `cortar` acerta sozinho;
-   - caminho B: pode reordenar para o melhor gancho ficar no começo (marque `motivo`).
+   - caminho B: pode reordenar para o melhor gancho ficar no começo (marque `motivo`);
+   - pausa de respiração no meio de uma ideia, entre dois trechos seguidos do bruto: ponha `"emenda": "acelerada"` no trecho de depois. A pausa corre em vez de ser cortada e a cabeça não pula. Mudança de tomada, de assunto ou trecho reordenado fica em corte seco (sem o campo). O `cortar` decide se pode (regra 57).
 3. F-03 só se um trecho mudar o sentido, ferir a verdade (afirmação sem prova, `palavras_proibidas`, `cuidados_do_nicho`) ou se não houver nenhuma tomada usável do gancho. Escolha de tomada comum nunca vira pergunta.
 4. `./estudio cortar --projeto P`. Ele acerta as bordas pelo mapa da fala: estica o fim que caiu perto do fim de uma fala, apara o silêncio sobrando nas pontas e grava o que mudou em `corte/trechos-ajustados.json` (o seu `trechos.json` fica como está).
    - `TRECHOS_INVALIDOS`: uma borda corta uma palavra no meio. Mude para a pausa mais perto e rode de novo.
    - `RESPIRO_LONGO`: divida o trecho em dois, pulando a pausa, e rode de novo. Se a pausa é de propósito (suspense, ou tempo para ler a prova na tela), deixe.
    - `CORTE_JUSTO`: a borda ficou colada na fala. Abra a folha de quadros ou ouça esse instante; palavra cortada, mude a borda.
    - `SEM_MAPA_DE_FALA`: a transcrição é antiga. Rode o item 1 de novo e depois o `cortar`.
+   - `PAUSA_NAO_ACELERADA`: a emenda pedida acelerada ficou seca, com o motivo (fala ou boca mexendo na pausa, começo do vídeo, pausa curta ou longa demais). Não é erro: siga. O plano do corte (de onde veio cada instante do take) fica em `corte/trechos-ajustados.json`, e a conferência da boca lê dali.
    - O `cortar` também limpa o ruído de fundo da voz (ventilador, ar-condicionado, rua) e guarda a voz limpa para os próximos cortes. `VOZ_SEM_LIMPEZA`: o vídeo sai com o filtro simples; siga a `acao`.
    - O `cortar` também mede onde fica o rosto (`rosto.json`). Dali saem a altura da legenda (`dados.rosto.legenda_rosto_y_sugerida`), o centro do zoom e, em vídeo deitado, o recorte 9:16 em cima do rosto. `ROSTO_NAO_MEDIDO`: siga a `acao`. Projeto cortado antes disso: `./estudio rosto --projeto P`.
 5. `./estudio transcrever --projeto P --fonte take`.
@@ -90,7 +92,7 @@ No caminho B, faça isto antes do F-04 (passo 5.3), para o aluno aprovar o plano
 ### 7. Telas, montagem e conferência dos quadros
 1. `./estudio telas --projeto P` (de novo, com os tempos reais).
    - Tem efeito com recorte? `./estudio recortar --projeto P`. Antes, avise: "Agora vou recortar você do fundo nas cenas com efeito. Leva alguns minutos." Na primeira vez ele baixa um modelo (~170 MB).
-2. `./estudio montar --projeto P`.
+2. `./estudio montar --projeto P`. `ZOOM_SECO_FORA_DO_CORTE`: troque a `abertura` da cena por `punch` ou `lento`, ou faça a cena começar no corte seco indicado, e rode de novo.
 3. `./estudio quadros --projeto P --fonte comp --momentos cenas,transicoes`.
 4. Olhe a folha de quadros e os quadros um por um, procurando:
    - sobras esmaecidas da tela anterior;
@@ -103,12 +105,14 @@ No caminho B, faça isto antes do F-04 (passo 5.3), para o aluno aprovar o plano
    - gravação de tela: dado pessoal à mostra, parte importante cortada pelo `encaixe`;
    - o mesmo preço, nome ou data diferente em duas telas ou na fala, e preço que não deixa claro se é por mês ou total (regra 41);
    - tela que muda de dono sem dizer de quem é (`guias/tela-livre.md`);
-   - efeito de cena: o texto que devia ficar atrás da cabeça está atrás, o rosto ficou livre, a saída é limpa antes da próxima cena. A folha já traz a chegada, o meio e a saída de cada efeito.
+   - efeito de cena: o texto que devia ficar atrás da cabeça está atrás, o rosto ficou livre, a saída é limpa antes da próxima cena. A folha já traz a chegada, o meio e a saída de cada efeito;
+   - rosto de outro momento enquanto a voz fala (replay, "antes e depois", tela dividida com outro trecho): troque por mãos, tela ou o rosto ao vivo (regra 58).
 5. Achou: corrija em `cenas.json` (tempo, faixa, tela, zoom) e repita de 1 a 4. No máximo 3 vezes. Se sobrar defeito, ele vai para o avaliador.
 
 ### 8. GATE 2: a prévia
 Antes da prévia, corrija em silêncio tudo o que já se sabe que mexe na imagem (defeitos do passo 7). Assim a prévia é mostrada uma vez.
 1. `./estudio previa --projeto P`. Ele roda a checagem de marca antes. `MARCA_REPROVADA`: leia `projetos/P/checagem-marca.json`, corrija a causa (cor ou termo proibido) e rode de novo. `POUCO_ESPACO_RENDER`: rode `./estudio espaco` e siga a skill `consertar`.
+   - **Boca contra voz.** Depois de montar e antes de abrir, a prévia confere, quadro a quadro, se a boca na tela é a da palavra que se ouve (leva um minuto a mais na primeira vez). `BOCA_FORA_DA_VOZ`: o vídeo não abre. Leia `dados.trechos` e corrija pela causa, como a ação do código manda (pausa acelerada vira seca; replay sai da tela), e rode a prévia de novo. O aluno nunca vê uma prévia com a boca fora da voz. `SINCRONIA_NAO_CONFERIDA`: a medida não rodou; olhe a boca ampliada nos quadros com fala antes do F-05. Para conferir outro arquivo do projeto: `./estudio sincronia --projeto P --arquivo final.mp4`.
 2. Diga o F-05.
 3. "Quero mudar uma coisa": aplique, volte ao passo 7 e mostre a nova prévia.
 4. "Aprovar": `./estudio estado --projeto P --etapa trilha --gate previa=aprovado --resposta "<palavras do aluno>"`. A partir daqui, **a imagem está congelada**. Se a imagem precisar mudar depois (avaliador, QA), junte todas as mudanças e mostre **uma única** nova prévia (F-05, com "É a última prévia"). Nunca reabra a prévia mais de uma vez depois da aprovação.

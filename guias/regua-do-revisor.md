@@ -13,6 +13,7 @@ O avaliador recebe no pacote (`regua.md`) só a segunda parte, e só do tipo del
 - **O brief não direciona.** Não diga a nota esperada, não diga qual versão é a nova, não peça para "justificar por que não mais", não sugira o problema.
 - **Nota mínima para passar: 8,5.** Abaixo disso, a peça volta para correção, em até 3 rodadas.
 - **Diferença de até 0,1 entre duas notas é ruído.** Não comemore nem lamente 0,1.
+- **No vídeo, a boca contra a voz é barreira.** Com "BOCA CONTRA VOZ: reprova", o vídeo volta para correção como se a nota estivesse abaixo de 8,5, qualquer que seja a nota. A prévia já confere isso pela medida (`sincronia/relatorio.json`); o avaliador olha o que a medida não pega.
 - **No vídeo, teto por tipo de mudança.** Mexer só em som e texto costuma parar em 8. Para passar de 8,5 é preciso mexer na imagem: o gancho, os trechos parados, o zoom. Isso não vale para o roteiro, que é só texto.
 - **Peça sozinha costuma levar nota mais alta do que merece.** Na dúvida entre duas ideias, mande as duas lado a lado.
 - **A referência nunca entra no pacote.** O avaliador mede contra as regras e a direção de arte, não contra o vídeo de outra pessoa.
@@ -45,6 +46,12 @@ Cada critério leva uma nota de 0 a 10. A nota final é a soma de (nota × peso)
 | Clareza | 1 | Uma ideia só. Frases curtas, faladas. Um pedido só, de pouco esforço, e o fim volta ao gancho. |
 
 ### Régua de vídeo (tipo `video`)
+
+**Barreira: Boca contra voz em todo quadro com rosto** (passa ou reprova, sem nota). Reprova se, em qualquer quadro com o rosto e a voz:
+- a boca na tela não é a da palavra que se ouve (mais de um quadro de diferença; `boca-contra-voz.json` traz a conferência do kit, com os trechos que ela achou e o que foi conferido a olho);
+- aparece o rosto de outro momento com a voz de agora: replay, "antes e depois", comparação ou tela dividida com outro trecho;
+- um trecho acelerado mostra a boca mexendo;
+- a boca fica aberta ou falando em silêncio por mais de 0,3 s.
 
 | Critério | Peso | O que olhar |
 |---|---|---|
@@ -101,7 +108,7 @@ PERGUNTAS FIXAS:
 3. Pararia em: ...
 ```
 
-No vídeo, cada problema tem o segundo e não há a linha VERDADE E RISCOS (a verdade entra no critério "Verdade e marca"). No roteiro, cada problema cita o bloco ou a frase. No carrossel, cada problema cita o slide.
+No vídeo, cada problema tem o segundo e, no lugar da linha VERDADE E RISCOS (a verdade entra no critério "Verdade e marca"), vem a linha BOCA CONTRA VOZ: passa (se reprovar: "reprova", com o segundo e o que se vê). No roteiro, cada problema cita o bloco ou a frase. No carrossel, cada problema cita o slide.
 
 ---
 
@@ -144,11 +151,12 @@ A pasta {{caminho do pacote}} tem:
 - transcricao.txt (a fala com os tempos);
 - a folha de som (o que soa em cada segundo), se existir;
 - direção de arte (o que deveria dominar a tela em cada trecho);
+- boca-contra-voz.json (a conferência do kit: em que trechos a boca saiu da voz; lista vazia é bom);
 - roteiro, legenda do post (se existir), briefing-resumo.json, regras.md e regua.md.
 
 Se a pasta tiver uma versão A e uma versão B, avalie as duas, lado a lado, com a mesma régua.
 
-Olhe todos os quadros com atenção, um por um, procurando: texto fora da zona segura, legenda sobre a boca, sobra esmaecida de tela anterior, tela branca, trecho parado mais de 2 segundos, rosto pequeno ou emoldurado. Dê uma nota de 0 a 10 para cada critério da "Régua de vídeo" de regua.md e calcule a nota ponderada. Liste os problemas do mais grave ao menos grave, cada um com o segundo e a correção. Responda às 3 perguntas fixas.
+Olhe todos os quadros com atenção, um por um, procurando: texto fora da zona segura, legenda sobre a boca, sobra esmaecida de tela anterior, tela branca, trecho parado mais de 2 segundos, rosto pequeno ou emoldurado. Em cada quadro com o rosto, confira com a transcrição se a boca e a expressão combinam com a fala daquele segundo, e se alguma tela ou efeito mostra o rosto de outro momento. Diga se a barreira "Boca contra voz em todo quadro com rosto" passa ou reprova. Dê uma nota de 0 a 10 para cada critério da "Régua de vídeo" de regua.md e calcule a nota ponderada. Liste os problemas do mais grave ao menos grave, cada um com o segundo e a correção. Responda às 3 perguntas fixas.
 
 Use o formato de "O que o avaliador devolve" em regua.md. Escreva em português.
 ```

@@ -198,11 +198,12 @@ Nunca use expressão regular para interpretar o que o aluno escreveu. Quem enten
 
 O molde do vídeo já traz o ritmo, o zoom, a faixa, a legenda e o som que levaram um Reel real à nota 8,7 de 10 no avaliador independente. Aquele vídeo precisou de 9 versões; com estas regras, o do aluno chega lá em 1 ou 2.
 
-- O molde é o ponto de partida, não o teto. Siga `guias/regras-de-producao.md` (56 regras) e melhore quando a cena pedir: tela livre, gravação de tela, app real pesquisado e o repertório de movimento do método das camadas (`guias/tela-livre.md`). As regras travam só as decisões do aluno, a verdade e o resultado; o jeito de criar é seu.
+- O molde é o ponto de partida, não o teto. Siga `guias/regras-de-producao.md` (58 regras) e melhore quando a cena pedir: tela livre, gravação de tela, app real pesquisado e o repertório de movimento do método das camadas (`guias/tela-livre.md`). As regras travam só as decisões do aluno, a verdade e o resultado; o jeito de criar é seu.
 - A tela mostra acontecendo o que a fala diz. Quando a fala cita um app ou uma ação, pesquise a referência real e desenhe, ou use a gravação de tela do aluno.
 - Sem referência baixada, use `guias/regua-embutida.md` e siga. Nunca prenda o aluno por causa de um download.
 - Referência é régua, não molde. Nunca copie o desenho de ninguém.
 - Rosto grande ou nada: cheio ou dividido, sem moldura.
+- Boca contra voz em todo quadro com rosto: a prévia confere sozinha e não abre com a boca fora da voz. Pausa só corre com a boca parada, nada acelerado nem zoom seco nos primeiros 6 s, e nunca o rosto de outro momento com a voz de agora (regras 57 e 58).
 - Nada parado mais de 2 segundos. Todo movimento tem som.
 - Trilha 14 dB abaixo da voz, audível no celular, final em −14 LUFS, estéreo.
 - Ninguém dá nota ao próprio trabalho: o avaliador independente roda sempre, até 8,5. "Parece cópia?" reprova. No roteiro e no carrossel, afirmação falsa também reprova, com qualquer nota. No roteiro, 8 ou mais na melhor das 3 rodadas segue corrigido, porque o aluno ainda aprova o texto. Toda nota fica gravada (`estado --nota-revisor`), e o `entregar` não entrega abaixo de 8,5 sem o "Postar assim" do aluno.
