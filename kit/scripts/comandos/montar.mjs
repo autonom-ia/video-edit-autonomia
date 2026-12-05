@@ -10,12 +10,12 @@ import { montarComposicao, htmlDosSons, jsonParaScript } from '../lib/composicao
 import { estiloCss } from '../lib/amostra.mjs';
 import { escaparHtml, preencher } from '../lib/texto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree } from '../lib/telas-livres.mjs';
+import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree, maoNaFrente } from '../lib/telas-livres.mjs';
 import { MIDIA, RITMO, RECORTE, FAIXA, TELA_LIVRE } from '../lib/regras.mjs';
 import { lerRosto, legendaSugerida, conferirLegendaNoRosto, origemDoZoom, rostoMedido } from '../lib/rosto.mjs';
 import { arquivosDoEfeito } from '../lib/efeitos.mjs';
 import { conferirRecortes, assinaturaDoTake, medidasDaPessoa, cenaForaDoTake } from '../lib/recorte.mjs';
-import { conferirMaos, lerMaos, trechosDasMaos } from '../lib/maos.mjs';
+import { conferirMaos, lerMaos, trechosDasMaos, estadoDosVideosDaMao, arquivoDoVideoDaMao } from '../lib/maos.mjs';
 
 // Tela que passa do fim do vídeo, ou gravação mais curta que o tempo da tela (congelaria).
 export function conferirDuracoes(telas, duracaoVideo, duracaoDasMidias) {
@@ -205,8 +205,13 @@ export default async function montar({ opcoes }) {
   }
 
   const recortes = copiarRecortes(projeto, dados, take, assets, info.duracao_imagem);
-  const medidaDasMaos = trechosDasMaos(dados.telas).length ? conferirMaos(lerMaos(projeto.pasta), assinaturaDoTake(take), dados.telas) : { faltando: [], prontos: {} };
+  const medidaDasMaos = trechosDasMaos(dados.telas).length ? conferirMaos(lerMaos(projeto.pasta), assinaturaDoTake(take), dados.telas, estadoDosVideosDaMao(projeto.pasta, dados.telas)) : { faltando: [], prontos: {} };
   if (medidaDasMaos.faltando.length) reprovado('MAOS_FALTANDO', { telas: medidaDasMaos.faltando });
+  // mão na frente do objeto: o vídeo só da mão vai junto com os recortes
+  for (const tela of (dados.telas || []).filter(maoNaFrente)) {
+    const arquivo = arquivoDoVideoDaMao(projeto.pasta, tela.id);
+    copiarOuLigar(arquivo, path.join(assets, RECORTE.pasta, path.basename(arquivo)));
+  }
   const medidas = medidasDaPessoa(projeto.arq(RECORTE.pasta), assinaturaDoTake(take));
   const rosto = lerRosto(projeto.arq('rosto.json'), assinaturaDoTake(take));
   const avisosDoRosto = [];

@@ -132,6 +132,8 @@
       livres[t.id](tl, {
         sel: t.sel, el: document.querySelector(t.sel), entrada: t.entrada, entra: t.entra, sai: t.sai, duracao: t.sai - t.entrada,
         camada: t.camada || 'frente',
+        // "mao_na_frente": qual mão passa na frente do objeto (a tela fica atrás da pessoa, só a mão volta)
+        maoNaFrente: t.maoNaFrente || null,
         // fn(t) a cada quadro em que a tela está no ar (three.js: renderer.render dentro dela)
         desenhar: function (fn) { desenhos.push({ de: noAr.de, ate: noAr.ate, fn: fn }); },
         naTela: naTela,

@@ -1,13 +1,13 @@
 // Monta os dados da composição do Reel (5 camadas): take, legenda palavra a palavra,
 // rosto cheio ou dividido sem moldura, faixa clara 0/35/50/100, telas, zoom e som em cada movimento.
 // Portado do molde que levou o primeiro vídeo à nota 8,7, sem nada específico de marca.
-import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS, TELA_LIVRE } from './regras.mjs';
+import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS, MAO_NA_FRENTE, TELA_LIVRE } from './regras.mjs';
 import { gruposDeLegenda, tempoDosGrupos, legendaY, corDaLegenda } from './legenda.mjs';
 import { htmlDaTela, htmlDaMidia, itensDaTela } from './telas.mjs';
 import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho } from './cenas.mjs';
 import { fichaDoEfeito } from './efeitos.mjs';
 import { pessoaDaCena, ultimoQuadro } from './recorte.mjs';
-import { camadaDaTela, intervaloNoAr, pedeMaos } from './telas-livres.mjs';
+import { camadaDaTela, intervaloNoAr, pedeMaos, maoNaFrente } from './telas-livres.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
 
 const r3 = (n) => arred(n, 3);
@@ -189,7 +189,10 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
       const no = intervaloNoAr(tela);
       const { inicio, fim } = trechoDoRecorte(recortes[tela.id], { inicio: no.inicio, fim: Math.min(no.fim, ultimoQuadro(duracao)) });
       recorte = `#rec-${tela.id}`;
-      videosRecorte.push(`<video id="rec-${escaparHtml(tela.id)}" class="clip recorte" src="assets/recorte/${escaparHtml(tela.id)}.webm" data-start="${r3(inicio)}" data-duration="${r3(fim - inicio)}" data-track-index="${TRILHA_RECORTE_TELA + k}" muted playsinline></video>`);
+      // com "mao_na_frente", vai por cima só a mão (o recorte vezes a máscara dela, ./estudio maos):
+      // o objeto cobre o corpo e passa por trás dos dedos. Os quadros são os mesmos do recorte.
+      const arquivo = maoNaFrente(tela) ? `${tela.id}${MAO_NA_FRENTE.sufixo}` : tela.id;
+      videosRecorte.push(`<video id="rec-${escaparHtml(tela.id)}" class="clip recorte" src="assets/recorte/${escaparHtml(arquivo)}.webm" data-start="${r3(inicio)}" data-duration="${r3(fim - inicio)}" data-track-index="${TRILHA_RECORTE_TELA + k}" muted playsinline></video>`);
     }
     const n = itensDaTela(tela);
     const folga = Math.max(0.3, tela.sai - entrada - 0.9);
@@ -206,6 +209,7 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
     if (tela.tipo === 'livre') extra.camada = camadaDaTela(tela);
     if (recorte) extra.recorte = recorte;
     if (pedeMaos(tela)) extra.maos = maos[tela.id] || [];
+    if (maoNaFrente(tela)) extra.maoNaFrente = maoNaFrente(tela);
     info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada: r3(entrada), entra: r3(tela.entra), sai: r3(tela.sai), itens, barra, faixa, entradaPropria, ...extra });
   });
   return { html: htmls.join('\n'), htmlAtras: htmlsAtras.join('\n'), htmlMidias: htmlsMidia.join('\n'), htmlRecortes: videosRecorte.join('\n'), info };
