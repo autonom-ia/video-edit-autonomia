@@ -16,7 +16,7 @@ No Codex: siga a regra única do CLAUDE.md, seção 5. Em resumo, `musica` pede 
 ## Leia antes
 
 - `minha-marca/briefing.json`, `minha-marca/marca.json` e, se existir, `minha-marca/aprendizados.md`.
-- `guias/regras-de-producao.md`, `guias/camadas.md`, `guias/tela-livre.md`, `guias/textos-do-estudio.md` (F-00 a F-09), `guias/postagem.md`.
+- `guias/regras-de-producao.md`, `guias/camadas.md`, `guias/tela-livre.md`, `guias/textos-do-estudio.md` (F-00 a F-11), `guias/postagem.md`.
 - O estilo do nicho do aluno em `guias/nichos/` (o `LEIA-ME.md` diz qual), ou `minha-marca/estilo-do-nicho.md`, se existir.
 - As skills do HyperFrames, se você precisar de um detalhe do motor (GSAP, 3D, SVG): vêm com o pacote, em `node_modules/hyperframes`.
 
@@ -151,10 +151,22 @@ Formato, fps, codec, volume, filtros; tamanho, posição e animação de legenda
 
 Se o aluno pedir voz gerada, avatar, música paga ou qualquer serviço de nuvem: F-09. Voz sintética, rosto simulado e filtro de rosto o estúdio não faz.
 
+Nada pago sem você ligar e confirmar. A única IA paga que o estúdio sabe usar é o cenário de um lugar, com a conta do próprio aluno na fal ou na ElevenLabs, e ela vem desligada:
+1. Só se o aluno pedir (F-09, opção 2, ou ele chegar dizendo que tem conta e quer o fundo de um lugar). Ligar: F-10 e `./estudio ia-paga ligar`.
+2. Escreva a descrição do lugar vazio, concreta e sem marca nem pessoa ("uma oficina mecânica pequena, bancada de ferramentas, um carro ao fundo, luz de fim de tarde"). Prefira `--tipo imagem`: é mais barata e o cenário fica firme atrás da pessoa.
+3. `./estudio ia-paga orcar --projeto P --plataforma <fal|elevenlabs> --tipo imagem --descricao "<o lugar>" --nome <nome>`. Não usa a internet.
+4. F-11 com `dados.custo` e `dados.o_que_sai`. Só com o OK dele: `./estudio ia-paga gerar --projeto P --pedido <nome> --resposta "<as palavras dele>"`.
+5. O arquivo sai em `midia/` (`dados.arquivo.imagem`). Use como cenário: tela livre com `"camada": "atras"` e a imagem cobrindo o quadro (`guias/tela-livre.md`), depois `./estudio recortar`.
+6. Na legenda, diga que o cenário foi feito com IA (`guias/postagem.md`).
+
+Se um código `IA_PAGA_*` aparecer, siga a ação dele. Na dúvida, o cenário desenhado na tela livre é sempre o caminho grátis.
+
+Se o aluno pedir para desligar: `./estudio ia-paga desligar --plataforma <id>` (ou `--todas`). Para tirar a chave do computador: `./estudio ia-paga esquecer-chave --plataforma <id>`, e diga que, para cancelar de vez, ele apaga a chave no site da plataforma.
+
 ## Saídas
 
 `projetos/P/`: `bruto/`, `midia/`, `telas-livres/`, `transcricao-bruta.json`, `trechos.json`, `take.mp4`, `voz.wav`, `transcricao-take.json`, `correcoes.json`, `transcricao.json`, `cenas.json`, `cenas.md`, `telas/`, `comp/`, `quadros/`, `checagem-marca.json`, `previa.mp4`, `sem-trilha.mp4`, `trilha/`, `final-mix.mp4`, `qa/`, `revisor/`, `revisao-video-N.md`, `final.mp4`, `postagem.txt`. Em `3-videos-prontos/`: o vídeo, a capa e a legenda.
 
 ## Onde você para e pergunta
 
-F-04 (só caminho B), F-05, F-06. Quando o caso exige: F-01b, F-01d, F-01c, F-01e, F-03, F-07, F-09. Nada mais.
+F-04 (só caminho B), F-05, F-06. Quando o caso exige: F-01b, F-01d, F-01c, F-01e, F-03, F-07, F-09, e F-10 e F-11 (só quando o aluno pediu IA paga). Nada mais.

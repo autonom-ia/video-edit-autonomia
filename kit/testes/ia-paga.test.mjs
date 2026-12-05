@@ -445,3 +445,16 @@ test('pelo ./estudio: estado diz desligada e gerar desligado sai com erro, sem t
   assert.equal(g.status, 1);
   assert.equal(linha.codigo, 'IA_PAGA_DESLIGADA');
 });
+
+// ---------- textos ----------
+
+test('os textos dizem "nada pago sem você ligar e confirmar" e a ação paga está no roteador', () => {
+  const ler = (r) => fs.readFileSync(path.join(RAIZ, r), 'utf8');
+  for (const arq of ['AGENTS.md', 'README.md']) assert.ok(ler(arq).toLowerCase().includes('nada pago sem você ligar e confirmar'), arq);
+  assert.ok(ler('AGENTS.md').includes('ia-paga'));
+  assert.ok(ler('AGENTS.md').includes('`fazer-video`, seção "Pedidos pagos"'), 'o roteador leva o pedido de IA paga à skill');
+  const textos = ler('guias/textos-do-estudio.md');
+  assert.ok(textos.includes('**F-10**') && textos.includes('**F-11**'));
+  assert.ok(ler('.agents/skills/fazer-video/SKILL.md').includes('ia-paga'));
+  assert.ok(ler('guias/tela-livre.md').includes('ia-paga'));
+});

@@ -61,6 +61,7 @@ Você entende o pedido do aluno. Não existe lista de palavras: decida pelo sent
 | Gravar um vídeo novo, ter uma ideia, montar um roteiro | `criar-roteiro` |
 | Transformar um vídeo já gravado num Reel, continuar um vídeo parado | `fazer-video` |
 | Fazer um carrossel, slides ou post de arrastar, transformar um vídeo ou texto em carrossel, continuar um carrossel parado | `fazer-carrossel` |
+| Usar a conta dele na fal ou na ElevenLabs (IA paga) para o cenário de um lugar, ou desligar e tirar a chave | `fazer-video`, seção "Pedidos pagos" |
 | Uma nota ou uma revisão de um roteiro, vídeo ou carrossel | `avaliar` |
 | Saber como foi um vídeo ou carrossel postado, mandar números ou print | `postar-e-medir` |
 | Algo deu erro, travou, sumiu | `consertar` |
@@ -89,6 +90,7 @@ Rode tudo de dentro da pasta do estúdio: `~/estudio-de-reels` no Mac; `%USERPRO
 - **Use o `./estudio` para montar, conferir e entregar.** Ele acha os programas sozinho e roda a checagem de marca antes do render. Nunca rode `hyperframes render` fora dele.
 - **Criar é livre.** Você escreve as telas livres (HTML, CSS e GSAP), prepara gravação de tela com `./estudio midia` e pesquisa a referência real de cada app citado. Veja `guias/tela-livre.md`.
 - **Efeitos de cena** (capa de revista, troca de fundo, quebra, câmera, gráfico...): `./estudio efeitos` lista todos com o "quando usar". Escolha pelo sentido da fala, com o `porque` escrito (regras 54 a 56). Efeito que recorta a pessoa, e tela livre com `"camada": "atras"` (cenário atrás da pessoa), pedem `./estudio recortar` antes do `montar`. Tela livre com `"maos": true` (objeto que segue a mão) pede `./estudio maos`. Objeto 3D com three.js, cenário e mão: `guias/tela-livre.md`.
+- **IA paga (opcional, vem desligada):** o aluno que tem conta na fal ou na ElevenLabs pode gerar o cenário de um lugar (imagem ou vídeo curto, sem pessoa) com a conta dele: `./estudio ia-paga`. Só quando ele pede. Ligar pede o F-10; cada pedido pede o F-11, com o custo antes. Veja a seção 9 e `guias/tela-livre.md`.
 - Comando que falha duas vezes: skill `consertar`.
 
 ## 5. Caixinhas de permissão
@@ -103,8 +105,8 @@ Se o aluno não aprovar, diga o que deixa de acontecer sem aquele passo e pergun
 
 **No Codex** (regra única; as skills só apontam para cá). A pasta de ferramentas fica dentro do estúdio, então gravar arquivos já é permitido. Peça para sair da área protegida, o que também libera a internet, nestes casos:
 - **Todo o instalador e a verificação**, a começar pelo `checar`: rode já pedindo internet, com o texto `CODEX-INTERNET` de `instalar/mensagens.json`. Os passos `atalho`, `pastas`, `montador` e a ação `desinstalar` mexem fora da pasta do estúdio (Área de Trabalho, navegador escondido, janelas). Se o `checar` disser `SEM_INTERNET` ou `INTERNET_BLOQUEADA_PELA_CAIXA` no Codex, rode de novo pedindo internet antes de falar do Wi-Fi.
-- **Kit que baixa:** `musica`, `referencias`, `baixar-fonte`. Frase: "O Codex vai pedir para usar a internet. Pode aprovar: é para baixar {{o quê}}."
-- **Kit que abre janela ou o navegador escondido:** `abrir`, `amostras`, `telas`, `quadros`, `montar`, `folha`, `pagina-de-aprovacao`, `previa`, `render`, `variantes`, `capas`, `carrossel`, `entregar`, `pacote-revisor`, `referencias`. Frase: "O Codex vai pedir para eu rodar fora da área protegida. É para abrir o navegador escondido que desenha o vídeo, ou uma janela para você ver. Pode aprovar."
+- **Kit que baixa:** `musica`, `referencias`, `baixar-fonte`, `ia-paga gerar` e `ia-paga conferir`. Frase: "O Codex vai pedir para usar a internet. Pode aprovar: é para baixar {{o quê}}." (Na IA paga: "é para falar com a sua conta na {{plataforma}}".)
+- **Kit que abre janela ou o navegador escondido:** `abrir`, `amostras`, `telas`, `quadros`, `montar`, `folha`, `pagina-de-aprovacao`, `previa`, `render`, `variantes`, `capas`, `carrossel`, `entregar`, `pacote-revisor`, `referencias`, `ia-paga ligar` (abre o arquivo da chave). Frase: "O Codex vai pedir para eu rodar fora da área protegida. É para abrir o navegador escondido que desenha o vídeo, ou uma janela para você ver. Pode aprovar."
 - O resto do kit (`receber`, `transcrever`, `cortar`, `alinhar`, `estado`, `marca` e os outros) roda dentro da área, sem pedido extra.
 - **Como pedir.** No próprio comando, com `sandbox_permissions: "require_escalated"` e uma justificativa curta. `request_permissions` não serve para isso: ele libera pasta e internet, mas o navegador escondido e o baixador continuam sem abrir. Se um comando devolver `AREA_PROTEGIDA`, siga a ação desse código.
 
@@ -134,10 +136,11 @@ Só nestes momentos. Os textos exatos estão nos arquivos indicados.
 | Nota baixa depois de 3 rodadas | P-03b, P-03c (frase sem prova), F-07 | idem |
 | Carrossel: foto (uma vez só), capa e slides | C-00, C-01, C-02; C-03 ou C-03b só com nota baixa depois de 3 rodadas | idem |
 | Algo pago | F-09 | idem |
+| IA paga para o cenário: ligar com a conta do aluno, e o custo antes de cada pedido | F-10, F-11 | idem |
 | Medição | M-01, M-01b ou M-01c | idem |
 | Pesquisa de mercado (fora do orçamento por vídeo) | R-01a a R-01d (só na primeira vez), R-02, R-03 (só sem navegador), R-04 | idem |
 
-**Orçamento por vídeo, fora a instalação: no máximo 5 decisões** (pauta, gancho, GATE 1, GATE 2, música). No caminho B, sem pauta e sem gancho. Não existe pergunta antes das pautas: o P-02 já traz "ou me diga o seu assunto". O avaliador roda depois da conferência técnica (passo 12 da skill fazer-video). Se ele ou o QA pedirem mudança na imagem, junte tudo e mostre uma única nova prévia ("É a última prévia"), que conta como parte do GATE 2. Nunca mais de uma. F-01b, F-01d, F-01c, F-01e e F-03 só aparecem quando o caso exige. **Por carrossel: 2 decisões** (a capa e os slides prontos), mais a foto na primeira vez.
+**Orçamento por vídeo, fora a instalação: no máximo 5 decisões** (pauta, gancho, GATE 1, GATE 2, música). No caminho B, sem pauta e sem gancho. Não existe pergunta antes das pautas: o P-02 já traz "ou me diga o seu assunto". O avaliador roda depois da conferência técnica (passo 12 da skill fazer-video). Se ele ou o QA pedirem mudança na imagem, junte tudo e mostre uma única nova prévia ("É a última prévia"), que conta como parte do GATE 2. Nunca mais de uma. F-01b, F-01d, F-01c, F-01e e F-03 só aparecem quando o caso exige. F-09, F-10 e F-11 ficam fora do orçamento: só aparecem quando o aluno pede algo pago. **Por carrossel: 2 decisões** (a capa e os slides prontos), mais a foto na primeira vez.
 
 **O que você nunca pergunta:**
 - formato, fps, codec, volume, LUFS, dB, filtros;
@@ -162,13 +165,18 @@ O roteiro vende com verdade: cada frase faz quem assiste querer o que vem depois
 - **Abra pelo problema de quem assiste**, nunca pela biografia ou apresentação.
 - **Toda pauta tem premissa e prova.** Sem prova no briefing, ela é hipótese e leva no cartão do P-02 a linha "Para ser verdade", que o aluno confirma ao escolher. Pauta com prova sempre vem antes de hipótese.
 
-## 9. Nada pago, nada sobe, nada falso
+## 9. Nada pago sem você ligar e confirmar, nada sobe, nada falso
 
-- HeyGen, ElevenLabs, fal.ai, Gemini, serviços de nuvem e a publicação do HyperFrames ficam desligados. Se o aluno pedir algo pago: F-09.
+- HeyGen, Gemini, serviços de nuvem e a publicação do HyperFrames ficam desligados. Se o aluno pedir algo pago: F-09.
+- **A IA paga vem desligada.** A única exceção é o cenário de um lugar (imagem ou vídeo curto, sem pessoa), com a conta do próprio aluno na fal ou na ElevenLabs (`./estudio ia-paga`). Só quando ele pede:
+  - ligar: F-10, e `ia-paga ligar --resposta` com as palavras dele. O estúdio abre um arquivo de texto e ele cola a chave lá, sozinho. A chave fica só no computador dele (dentro de `.ferramentas`, fora do git) e nunca passa pela conversa. Você nunca lê, mostra nem pede a chave;
+  - cada pedido: `ia-paga orcar` (não usa a internet), F-11 com o custo e o que sai do computador, e só com as palavras dele `ia-paga gerar --resposta`. Um "faz tudo" ou "pode seguir" não confirma custo. Orçamento novo, OK novo;
+  - o que sai é só a descrição do lugar, em texto. O vídeo, a foto e a voz do aluno nunca vão junto;
+  - o cenário gerado é um lugar inventado: a fala não diz que é o lugar dele de verdade, e a legenda diz que o cenário foi feito com IA (`guias/postagem.md`).
 - O vídeo do aluno nunca sai do computador dele.
-- Sem voz sintética, sem rosto simulado, sem filtro de rosto.
+- Sem voz sintética, sem rosto simulado, sem filtro de rosto, nem com a IA paga ligada.
 - Nunca publique no Instagram nem em lugar nenhum. Quem posta é o aluno.
-- Nunca peça senha, chave ou cartão.
+- Nunca peça senha, chave ou cartão na conversa.
 - Nunca baixe modelo ou arquivo maior que 1 GB fora da instalação sem perguntar.
 - Nunca instale nada fora do instalador do estúdio.
 
@@ -190,7 +198,7 @@ Nunca use expressão regular para interpretar o que o aluno escreveu. Quem enten
 | `modelos/` | Moldes de pauta, roteiro, cenas, carrossel, revisão, medição e aprendizados |
 | `kit/` | O motor do estúdio. Não edite: a atualização sobrescreve. O que você cria (telas livres, mídia) fica na pasta do projeto |
 | `instalar/` | O instalador e os textos de instalação. Não edite |
-| `.ferramentas/` | Os programas do estúdio (escondida). Só o instalador mexe. Desinstalar apaga só ela e os atalhos |
+| `.ferramentas/` | Os programas do estúdio (escondida). Só o instalador mexe, fora a pasta `ia-paga/` (o interruptor e a chave da IA paga, que só o `./estudio ia-paga` toca). Desinstalar apaga só ela e os atalhos |
 
 **Nunca apague** `minha-marca/`, `projetos/`, `1-referencias/`, `2-videos-brutos/` nem `3-videos-prontos/`, nem o que está dentro delas. A única limpeza permitida é a do `./estudio limpar`.
 

@@ -239,7 +239,33 @@ Logo depois do F-08, diga o F-00 no sentido do computador para o celular. Para c
 > 1. Não, seguir grátis ★
 > 2. Sim, eu pago
 
-Se o aluno escolher 2: diga, em palavras simples, que esse serviço não vem ligado no estúdio e que, para usar, ele precisa pedir ajuda no suporte do curso. Siga grátis enquanto isso. Nunca peça senha, chave ou cartão na conversa, nunca crie conta por ele e nunca ligue o serviço por conta própria. Voz sintética e rosto simulado o estúdio não faz, nem pago.
+Se o aluno escolher 2:
+- **Cenário de um lugar** (o fundo atrás dele virar uma oficina, uma clínica, uma loja) e ele tem conta na fal ou na ElevenLabs: siga para o F-10.
+- **Qualquer outra coisa paga:** diga, em palavras simples, que esse serviço não vem ligado no estúdio e que, para usar, ele precisa pedir ajuda no suporte do curso. Siga grátis enquanto isso.
+
+Nunca peça senha, chave ou cartão na conversa, nunca crie conta por ele e nunca ligue o serviço por conta própria. Voz sintética e rosto simulado o estúdio não faz, nem pago.
+
+**F-10**, ligar a IA paga com a conta do aluno (só quando ele pediu o cenário e tem conta):
+> Dá para fazer o cenário com a sua conta na {{plataforma}}. Funciona assim:
+> - quem paga é você, na sua conta;
+> - antes de cada cenário eu te digo quanto custa, e só faço com o seu OK;
+> - o que vai para a {{plataforma}} é só a descrição do lugar, em texto. O seu vídeo não sai do computador;
+> - a sua chave fica só no seu computador. Eu abro um arquivo, você cola a chave nele e salva. Nunca cole a chave aqui na conversa.
+>
+> Quer ligar?
+> 1. Não, fazer o cenário desenhado ★ (grátis, e fica bom)
+> 2. Sim, ligar com a minha conta
+
+Em 2: `./estudio ia-paga ligar --plataforma <fal|elevenlabs> --resposta "<as palavras dele>"`. Diga o texto de `IA_PAGA_COLE_A_CHAVE` (onde pegar a chave, em palavras simples). Quando ele disser que salvou, `./estudio ia-paga estado`: com `tem_chave` igual a true, siga. Se quiser conferir a chave antes de gastar, `./estudio ia-paga conferir` (não cobra nada).
+
+**F-11**, o custo antes de cada cenário (depois do `./estudio ia-paga orcar`, que não usa a internet):
+> Este cenário custa {{custo.texto}}, cobrado {{custo.cobranca}}.
+> O que sai do seu computador: {{o_que_sai}}.
+> Posso fazer?
+> 1. Pode fazer ★
+> 2. Não, fazer o cenário desenhado
+
+Em 1: `./estudio ia-paga gerar --projeto P --pedido <nome> --resposta "<as palavras dele>"`, com as palavras dele, sem resumir. Um pedido geral antes do F-11 ("faz tudo", "capricha") não vale como OK. Quando a plataforma não publica o custo (ElevenLabs), diga isso com essas palavras: o custo sai dos créditos do plano dele e aparece na conta dele. Cada orçamento novo pede um OK novo.
 
 ## "quero um carrossel"
 

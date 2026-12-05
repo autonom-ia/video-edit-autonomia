@@ -173,6 +173,37 @@ Com `"camada": "atras"` nos `campos`, a tela fica entre o vídeo e a pessoa reco
 - Fica dentro do zoom, junto com a pessoa: quando o rosto cresce, o cenário cresce junto. Por isso `ctx.naTela`, `ctx.maoEm` e `ctx.seguirMao` já devolvem a posição na moldura da tela, sem o zoom contado duas vezes: o ponto da mão cai no mesmo lugar na frente e atrás. Atrás, o que você desenha cresce com o zoom, como o resto do cenário (o tamanho, e também `dx` e `dy` do `seguirMao`). E fica atrás da pessoa: um objeto na palma some atrás da mão. Objeto que a pessoa segura vai na camada da frente.
 - Pode ser imagem da pasta `midia`, HTML e CSS, SVG ou three.js.
 
+#### Cenário feito com IA paga (opcional, vem desligado)
+
+Quando o aluno tem conta na fal ou na ElevenLabs e pediu um lugar de verdade atrás dele (uma oficina, uma loja, uma clínica), o `./estudio ia-paga` gera a imagem do lugar vazio com a conta dele. As regras de ligar e de pedir o OK do custo estão no `AGENTS.md`, seção 9, e nos textos F-10 e F-11.
+
+```
+./estudio ia-paga orcar --projeto P --plataforma fal --tipo imagem --descricao "uma oficina mecânica pequena, bancada de ferramentas, um carro ao fundo, luz de fim de tarde" --nome oficina
+./estudio ia-paga gerar --projeto P --pedido oficina --resposta "<as palavras do aluno>"
+```
+
+- O `orcar` não usa a internet; o `gerar` só roda com o OK do aluno ao custo daquele pedido.
+- O estúdio já pede o lugar vazio, vertical e sem pessoa, letreiro ou marca. Descreva só o lugar, concreto, em uma ou duas frases.
+- Sai `midia/oficina.jpg` (1080 x 1920 na fal). Com `--tipo video`, sai também `midia/oficina.mp4` e a foto do quadro do meio em `midia/oficina.jpg`: use a foto como cenário atrás da pessoa, porque a tela livre não toca vídeo no tempo do quadro. O vídeo serve para uma tela `midia`.
+- Confira a imagem antes de usar: sem pessoa, sem rosto, sem letreiro legível nem marca. Se aparecer, faça um orçamento novo com outra descrição (o aluno confirma o custo de novo) ou siga com o cenário desenhado.
+- Na tela livre, a imagem cobre o quadro:
+
+```html
+<style>
+#tela-t03 .lugar { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+</style>
+<img class="lugar" src="assets/midia/oficina.jpg" alt="">
+<script>
+window.__telaLivre = window.__telaLivre || {};
+window.__telaLivre['t03'] = function (tl, ctx) {
+  tl.fromTo(ctx.sel + ' .lugar', { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'expo.out' }, ctx.entrada);
+  tl.to(ctx.sel + ' .lugar', { opacity: 0, duration: 0.3 }, ctx.sai);
+};
+</script>
+```
+
+- A legenda do post diz que o cenário foi feito com IA (`guias/postagem.md`, regra 11).
+
 ### Objeto que segue a mão (`"maos": true`)
 
 Com `"maos": true` nos `campos`, a tela recebe onde estão as mãos em cada quadro. Rode `./estudio maos --projeto P` antes do `montar`. Ele mede as mãos em cada quadro do tempo da tela (leva cerca de 1 minuto para cada 5 s de tela) e avisa `MAO_POUCO_VISTA` quando a mão quase não aparece.
