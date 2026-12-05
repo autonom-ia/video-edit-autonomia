@@ -120,7 +120,7 @@ Na tabela:
 
 ## 3D de verdade, cenário atrás da pessoa e objeto na mão
 
-Quatro coisas que a tela livre também faz. Use quando a fala pede: um objeto que a pessoa "segura", um lugar que muda, uma coisa que gira de verdade, um objeto que passa por trás dos dedos.
+Cinco coisas que a tela livre também faz. Use quando a fala pede: um objeto que a pessoa "segura", um lugar que muda, uma coisa que gira de verdade, um objeto que passa por trás dos dedos, um objeto que se comporta como se estivesse na mão (rasga, pende, cai, gira com o gesto).
 
 ### Objeto 3D (three.js)
 
@@ -205,6 +205,43 @@ Com `"mao_na_frente"` nos `campos`, o objeto da tela cobre o corpo da pessoa e p
 - Desenhe o objeto do tamanho que ele tem: o que ficar fora da mão cobre a camiseta, e o que ficar debaixo dos dedos some atrás deles. `ctx.maoNaFrente` diz qual mão está na frente.
 - O antebraço fica atrás do objeto (a máscara pega só até o começo do punho). Objeto que desce pelo braço (o papel que cai por trás do braço inteiro) pede outra solução.
 - Confira numa tira de quadros densa, de 10 por segundo, olhando a borda dos dedos: fio da camiseta em volta do dedo, dedo cortado, ou a mão que some de repente quando o detector a perde (ela some em 0,1 s, depois dos 0,2 s em que a mão fica parada no último lugar). Mão borrada ou fora do vídeo passa para trás do objeto: ajuste o tempo da tela para o trecho em que a mão aparece.
+
+### Objeto preso na mão (`ctx.prender`, `ctx.papel`, `ctx.corda`, `ctx.sombraNaMao`)
+
+Para o objeto se comportar como se estivesse na mão: a conta que rasga e fica pendurada, o cubo que gira no sentido do empurrão e fica apoiado na palma, a cordinha que passa entre os dedos e desce com a mão. Vale em toda tela com as mãos medidas (`"maos": true` ou `"mao_na_frente"`). Com `"mao_na_frente"`, os dedos ficam na frente do objeto, e é isso que faz ele parecer seguro.
+
+- `ctx.prender({ qual, ponto })` prende o objeto a um ponto da mão. `ponto`: `'palma'` (o padrão, o meio da palma), `'pinca'` (entre a ponta do polegar e a do indicador: onde a mão segura papel e corda) ou um número de 0 a 20. `qual` é como no `ctx.maoEm`.
+  - `.em(t)` devolve `{ x, y, rad, angulo, vx, vy, vrad, velocidade, largura, visivel }`: a posição (na mesma moldura do `ctx.maoEm`), o giro da mão (`rad` em radianos, `angulo` em graus, 0 com os dedos para cima, positivo no sentido horário), a velocidade (px/s e rad/s) e a largura da mão. Sem a mão no quadro, fica onde ela foi vista por último, parado (`visivel: false`).
+  - `.balanco(t, { comprimento, amortece, firme, de, inicio })` é o giro de algo pendurado no ponto: a mão que acelera para a direita deixa a ponta para trás, e ele volta ao repouso aos poucos. Use direto no `rotate()`. `firme` (0 a 1) é quanto os dedos seguram: corda solta 0, papel na pinça uns 0,6.
+  - `.soltar(t, tSolta, { final, balanco, lado, giro, rad0 })`: o objeto solto continua com o embalo da mão e cai. Papel (o padrão): cai devagar (`final` 1500 px/s) balançando de lado. Objeto pesado: `{ final: 6000, balanco: 0, giro: 0 }`.
+  - `.giro(t, gestos)`: em cada gesto, um quarto de volta para o lado em que a mão foi (`passo` muda o tanto). Positivo é a frente indo para a direita: no three.js, `objeto.rotation.y = ...giro(t, gestos)`; num desenho 2D, o `rotate()` de uma roda que rola para aquele lado. Prenda na mão que empurra, não na que segura: `ctx.prender({ qual: 'esquerda', ponto: 8 }).giro(t, [21.35, 23.13])`. Mão parada no gesto não diz o lado: passe `{ t, sentido: 1 }` ou `-1`.
+- `ctx.papel({ largura, altura, rasga, solta })` é o papel preso pela pinça das duas mãos: inteiro, pende entre elas; no gesto (`rasga`), rasga de cima para baixo, com fiapos; cada metade fica pendurada na sua mão e balança; em `solta`, as mãos abrem e as duas caem balançando, para fora do quadro. Desenhe o papel inteiro num canvas do tamanho dele (`folha`) e chame `conta.desenhar(g, t, folha)` dentro do `ctx.desenhar`: ele recorta as metades, faz a borda rasgada e a sombra do papel na roupa. `conta.em(t)` diz o estado (inteiro, até onde rasgou, a pose de cada metade).
+- `ctx.corda({ qual, rabo, pega, desce })` é a corda que passa pela pinça: entra na mão por cima e sai por baixo, com `rabo` px pendurados do outro lado, balançando com a mão. Antes de `pega` (a mão fecha), ela desce do alto em `desce` segundos até onde a mão vai fechar. `corda.desenhar(g, t, { grossura, cor })` desenha e devolve `{ pontos, pinca, ponta }` (a `ponta` é onde vai um pingente).
+- `ctx.sombraNaMao(t, { qual, x, y, raio, forca })` desenha a sombra de contato embaixo do objeto (no `x, y` do pé dele), numa camada por cima da mão, só na pele: a palma escurece embaixo do cubo, a roupa não.
+
+```html
+<script>
+window.__telaLivre = window.__telaLivre || {};
+window.__telaLivre['t03'] = function (tl, ctx) {
+  var g = ctx.el.querySelector('canvas').getContext('2d');
+  var folha = document.createElement('canvas'); folha.width = 520; folha.height = 600;
+  var conta = ctx.papel({ largura: 520, altura: 600, rasga: 4.45, solta: 7.83 });
+  ctx.desenhar(function (t) {
+    g.clearRect(0, 0, 1080, 1920);
+    pintarAConta(folha.getContext('2d'));   // a sua conta inteira, em 520 x 600
+    conta.desenhar(g, t, folha);
+  });
+};
+</script>
+```
+
+Regras que vieram do Reel "Franquia em 5 segundos" (cada uma foi um erro reprovado):
+
+- **Papel que some debaixo da mão parece apagar a conta.** Prenda o papel na `'pinca'`, pela borda de cima, com o texto embaixo da mão. O pedaço que fica pendurado fica à vista, embaixo da mão; quando cai, cai para fora do quadro, nunca some atrás dos dedos.
+- **Corda nas costas da mão não parece segura.** A corda passa pela `'pinca'`, entre o polegar e o indicador, com `"mao_na_frente"`: os dedos cobrem o pedaço de dentro da mão, o resto entra por cima e sai por baixo. Nunca desenhe a corda por cima da mão nem presa na palma.
+- **Cubo girando contra o gesto parece errado.** O giro sai do `.giro(t, gestos)`, medido na mão que empurra, no instante do gesto. Confira numa tira de 10 quadros por segundo que a face da frente sai para o lado em que a mão foi.
+- O objeto apoiado na palma fica com a base no ponto da palma e a sombra de contato embaixo (`ctx.sombraNaMao`), sem flutuar acima dela.
+- O instante de cada gesto (`rasga`, `solta`, `pega`, os toques) vem do aluno ou é medido, como em "Objeto que segue a mão".
 
 ## Repertório (do método bolo de camadas, do Cauhi)
 
