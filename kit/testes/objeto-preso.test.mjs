@@ -293,7 +293,8 @@ function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 
   const ouvintes = [];
   const desenhado = [];
   const canvas = () => {
-    const c = { width: 0, height: 0, style: {}, offsetWidth: 1080, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1080, height: 1920 }) };
+    // o canvas da camada por cima da mão fica dentro do zoom: a caixa dele é a do take
+    const c = { width: 0, height: 0, style: {}, offsetWidth: 1080, getBoundingClientRect: () => take };
     const g = new Proxy({ canvas: c }, { get: (alvo, nome) => (nome in alvo ? alvo[nome] : (...a) => { desenhado.push(nome); return nome === 'createRadialGradient' ? { addColorStop() {} } : undefined; }), set: (alvo, nome, v) => { alvo[nome] = v; return true; } });
     c.getContext = () => g;
     c.ownerDocument = documento;
@@ -327,7 +328,7 @@ test('ctx.prender: posição, giro e velocidade na moldura da tela, com o zoom d
   const quadros = quadrosDe((t) => [200 + 300 * t, 1200]);
   // o take aparece ampliado 1,1x em volta do centro (tela na frente: o zoom entra na conta)
   const take = { left: -54, top: -96, width: 1188, height: 2112 };
-  const { ctx } = animacaoComTela(telaComMaos(quadros, { camada: 'frente', maoNaFrente: null }), { take });
+  const { ctx, ir } = animacaoComTela(telaComMaos(quadros, { camada: 'frente', maoNaFrente: null }), { take });
   const p = ctx.prender({ ponto: 'palma' }).em(1);
   const cru = contasDe(quadros).preso(1, { ponto: 'palma' });
   perto(p.x, -54 + cru.x * 1.1, 1e-6); perto(p.y, -96 + cru.y * 1.1, 1e-6);
@@ -335,6 +336,12 @@ test('ctx.prender: posição, giro e velocidade na moldura da tela, com o zoom d
   perto(p.angulo, (p.rad * 180) / Math.PI, 1e-9);
   const solto = ctx.prender({ ponto: 'palma' }).soltar(1.5, 1, { balanco: 0 });
   assert.ok(solto.y > p.y, 'cai');
+  // a sombra pedida no ponto preso (moldura da tela) cai no mesmo lugar do take na camada por cima
+  // da mão, que fica dentro do zoom
+  let sombra = null;
+  ctx.desenhar((t) => { sombra = ctx.sombraNaMao(t, { x: p.x, y: p.y, raio: 110 }); });
+  ir(1);
+  perto(sombra.x, cru.x, 1e-6); perto(sombra.y, cru.y, 1e-6); perto(sombra.rx, 100, 1e-6);
 });
 
 test('ctx.papel, ctx.corda e ctx.sombraNaMao: a sombra vai para a camada por cima da mão, limpa a cada quadro e só com a tela no ar', () => {

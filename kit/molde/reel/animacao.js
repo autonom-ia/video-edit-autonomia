@@ -220,7 +220,14 @@
           if (!c) return null;
           var s = daMao(op.qual);
           if (!s.length) return null;
-          return PRESO.sombraNaMao(c.getContext('2d'), maoNaTela(s, tempo, true, naTelaDe(c)), op);
+          // x, y e raio vêm na moldura da tela (a do ctx.prender); a camada por cima da mão fica
+          // dentro do zoom, então passam para a moldura dela
+          var naCamada = naTelaDe(c), b1 = baseDe(naTela), b2 = baseDe(naCamada), k = b2.k / b1.k, op2 = junta(op, {});
+          if (op.x !== undefined) op2.x = b2.ox + (op.x - b1.ox) * k;
+          if (op.y !== undefined) op2.y = b2.oy + (op.y - b1.oy) * k;
+          if (op.raio !== undefined) op2.raio = op.raio * k;
+          if (op.raioY !== undefined) op2.raioY = op.raioY * k;
+          return PRESO.sombraNaMao(c.getContext('2d'), maoNaTela(s, tempo, true, naCamada), op2);
         },
         // o elemento acompanha a mão: centro na palma (ou no ponto pedido), com giro e escala opcionais
         // Sem a mão no quadro, o elemento fica onde a mão foi vista por último (ou onde ela vai
