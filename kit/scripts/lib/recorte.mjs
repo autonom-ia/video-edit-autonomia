@@ -160,3 +160,43 @@ export function conferirRecortes(pastaProjeto, cenas, assinatura) {
   }
   return { faltando, prontos };
 }
+
+// Tira para conferir o recorte de perto (régua do revisor): 6 quadros seguidos do meio da cena,
+// sobre um verde forte, em duas linhas. Em cima, a cabeça quase no tamanho do take (orelha e
+// cabelo); embaixo, o tronco (barra e lados da camiseta, vão do braço). Piscar e halo da parede
+// antiga aparecem de um quadro para o outro.
+export const TIRA = Object.freeze({ quadros: 6, largura: 450, cor: '0x00B140' });
+const par = (v) => Math.max(2, Math.floor(v / 2) * 2);
+export function filtroDaTira(pessoa, quadros, { largura: L, altura: A } = MASTER) {
+  const n = Math.min(TIRA.quadros, quadros);
+  const inicio = Math.max(0, Math.floor(quadros / 2) - Math.floor(n / 2));
+  // a medida da trilha mais perto do começo da tira (a pessoa se mexe durante a cena)
+  let p = pessoa && Number.isFinite(pessoa.topo) ? pessoa : PESSOA_PADRAO;
+  for (const ponto of (pessoa && pessoa.trilha) || []) if (Math.abs(ponto.t * MASTER.fps - inicio) < Math.abs((p.t ?? 0) * MASTER.fps - inicio)) p = ponto;
+  const cabeca = Math.max(120, p.direita - p.esquerda);
+  // caixa dentro do quadro, com lados pares (o ffmpeg corta melhor assim)
+  const caixa = (x0, y0, x1, y1) => {
+    const x = Math.max(0, Math.min(L - 2, Math.round(x0)));
+    const y = Math.max(0, Math.min(A - 2, Math.round(y0)));
+    return { x, y, w: par(Math.min(L, x1) - x), h: par(Math.min(A, y1) - y) };
+  };
+  const c = caixa(p.esquerda - cabeca * 0.35, p.topo - cabeca * 0.2, p.direita + cabeca * 0.35, p.topo + cabeca * 1.3);
+  const t = caixa(p.esquerda - cabeca, p.topo + cabeca * 1.3, p.direita + cabeca, A);
+  const alto = (b) => par((b.h * TIRA.largura) / b.w);
+  const fundo = (b, nome) => `color=c=${TIRA.cor}:s=${TIRA.largura}x${alto(b)}:r=${MASTER.fps},format=rgba[${nome}]`;
+  const filtro = [
+    `[0:v]trim=start_frame=${inicio}:end_frame=${inicio + n},setpts=PTS-STARTPTS,format=rgba,split=2[a][b]`,
+    `[a]crop=${c.w}:${c.h}:${c.x}:${c.y},scale=${TIRA.largura}:${alto(c)}[a2]`,
+    `[b]crop=${t.w}:${t.h}:${t.x}:${t.y},scale=${TIRA.largura}:${alto(t)}[b2]`,
+    fundo(c, 'fa'),
+    fundo(t, 'fb'),
+    `[fa][a2]overlay=shortest=1,tile=${n}x1,pad=iw:ih+8:0:0:white[ta]`,
+    `[fb][b2]overlay=shortest=1,tile=${n}x1[tb]`,
+    '[ta][tb]vstack',
+  ].join(';');
+  return { inicio, quadros: n, filtro, cabeca: c, tronco: t };
+}
+
+export function tiraDoTrecho(pastaRecorte, id) {
+  return path.join(pastaRecorte, `${id}-tira.jpg`);
+}

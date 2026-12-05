@@ -223,6 +223,15 @@ export const SERIE = Object.freeze({ titulo: 5, item: 3, itensMin: 2, itensMax: 
 // crf: qualidade do VP9 com transparência (menor = melhor; 18 fica igual ao take a olho nu).
 export const RECORTE = Object.freeze({ pasta: 'recorte', crf: 18 });
 
+// Recorte firme no Mac (kit/mac/recorte-firme.swift, issue #49).
+// amostras: no máximo tantas amostras do take para o fundo real (uma a cada 12 quadros até lá).
+// desvioMaximo: quanto o fundo pode mudar entre as amostras (média, em tons de 0 a 255) para valer
+// como câmera parada. Medido no mesmo take: 2,7 parado; 6,9 com um balanço de câmera na mão
+// simulado (18 e 30 px). Acima do limite a borda só puxa a cor de dentro.
+// desconhecidoMaximo: fração do fundo nunca vista acima da qual o fundo real não ajuda.
+// contexto: quadros antes e depois de cada cena que entram na firmeza no tempo.
+export const RECORTE_MAC = Object.freeze({ amostras: 150, desvioMaximo: 4.5, desconhecidoMaximo: 0.8, contexto: 2 });
+
 // Mídia preparada pelo comando "midia" (gravação de tela, vídeo de apoio, imagem).
 export const MIDIA = Object.freeze({
   pasta: 'midia',
