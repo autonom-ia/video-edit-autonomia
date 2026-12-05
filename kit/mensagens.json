@@ -328,8 +328,16 @@
     "acao": "Siga normalmente. Confira orelha, cabelo e barra da camiseta na tira de quadros (régua do revisor). Na próxima gravação, sugira apoiar o celular em algo firme (guia de gravação)."
   },
   "RECORTE_MAC_INDISPONIVEL": {
-    "texto": "Usei o recorte de sempre. O recorte firme do Mac precisa das ferramentas de programador da Apple, que não estão neste computador.",
-    "acao": "Siga normalmente, sem pedir nada ao aluno: o recorte de sempre funciona. Confira orelha, cabelo e barra da camiseta na tira de quadros. Se dados.motivo for nao_compilou, avise quem mantém o estúdio com dados.detalhe."
+    "texto": "Usei o recorte de sempre: o recorte firme do Mac não está disponível neste computador.",
+    "acao": "Siga normalmente, sem pedir nada ao aluno: o recorte de sempre funciona. Confira orelha, cabelo e barra da camiseta na tira de quadros. dados.motivo: sem_ferramentas (faltam as ferramentas de programador da Apple; não peça para instalar), sistema (não é Mac), nao_compilou (avise quem mantém o estúdio com dados.detalhe)."
+  },
+  "RECORTE_FUNDO_FALHOU": {
+    "texto": "Não consegui olhar o fundo do vídeo inteiro. O recorte saiu firme, mas a borda usa só a cor da pessoa.",
+    "acao": "Siga normalmente. Confira orelha, cabelo e barra da camiseta na tira de quadros. Se repetir em outros vídeos, avise quem mantém o estúdio com dados.detalhe."
+  },
+  "RECORTE_TRONCO_SEM_MAC": {
+    "texto": "O conserto da camiseta só existe no recorte firme do Mac; aqui ele não foi feito.",
+    "acao": "Não diga que consertou. Confira a tira: se a camiseta ainda fura, troque o efeito daquele trecho por um que não recorte a pessoa, ou siga e conte ao aluno na prévia."
   },
   "RECORTE_FALTANDO": {
     "texto": "Falta o recorte da pessoa (ou ele está velho) para um efeito que precisa dele.",

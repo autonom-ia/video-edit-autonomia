@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
-  FONTE_SWIFT, MOTORES, escolherMotor, lerTrechosDoTronco, troncoNaCena, passoDaPlaca, placaServe,
+  FONTE_SWIFT, MOTORES, escolherMotor, lerTrechosDoTronco, troncoNaCena, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe,
   reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila, versaoDoPrograma, caminhoDoPrograma,
   temFerramentasDaApple,
 } from '../scripts/lib/recorte-mac.mjs';
@@ -53,6 +53,39 @@ test('tronco na cena: vira quadros da própria cena e só o que cai dentro dela'
   assert.equal(troncoNaCena([{ de: 1, ate: 2 }, { de: 13, ate: 14 }], cena), '');
   assert.equal(troncoNaCena([{ de: 9, ate: 10.1 }, { de: 11.9, ate: 30 }], cena), '0-3,57-59');
   assert.equal(troncoNaCena([], cena), '');
+});
+
+test('rodar de novo sem --tronco mantém o conserto; com --tronco, vale o novo', () => {
+  const cena = { inicio: 10, fim: 12 };
+  const anotado = { inicio: 10, fim: 12, motor: 'mac', versao: 'v1', tronco: '15-30' };
+  assert.equal(troncoDaCena(null, cena, anotado), '15-30');
+  assert.equal(troncoDaCena([], cena, anotado), '');
+  assert.equal(troncoDaCena([{ de: 11, ate: 11.5 }], cena, anotado), '30-45');
+  // a cena mudou de tempo: o conserto antigo não vale mais
+  assert.equal(troncoDaCena(null, { inicio: 10.5, fim: 12 }, anotado), '');
+  assert.equal(troncoDaCena(null, cena, undefined), '');
+});
+
+test('recorte pronto: refaz só quando o jeito pedido mudou', () => {
+  const mac = { motor: 'mac', versao: 'v1', tronco: '' };
+  const padrao = { motor: 'padrao' };
+  // nada mudou
+  assert.equal(jeitoMudou({ anotado: mac, motor: 'mac', pedido: '', versao: 'v1', tronco: '' }), false);
+  // programa novo
+  assert.equal(jeitoMudou({ anotado: mac, motor: 'mac', pedido: '', versao: 'v2', tronco: '' }), true);
+  // conserto do tronco novo
+  assert.equal(jeitoMudou({ anotado: mac, motor: 'mac', pedido: '', versao: 'v1', tronco: '3-9' }), true);
+  // recorte de sempre feito antes continua valendo sem pedido; com --motor mac, refaz
+  assert.equal(jeitoMudou({ anotado: padrao, motor: 'mac', pedido: '', versao: 'v1', tronco: '' }), false);
+  assert.equal(jeitoMudou({ anotado: padrao, motor: 'mac', pedido: 'mac', versao: 'v1', tronco: '' }), true);
+  assert.equal(jeitoMudou({ anotado: padrao, motor: 'mac', pedido: '', versao: 'v1', tronco: '3-9' }), true);
+  // manifesto antigo, sem motor: é o de sempre
+  assert.equal(jeitoMudou({ anotado: {}, motor: 'padrao', pedido: '', versao: '', tronco: '' }), false);
+  // --motor padrao depois do Mac refaz; rodar de novo sem opção mantém o de sempre
+  assert.equal(jeitoMudou({ anotado: mac, motor: 'padrao', pedido: 'padrao', versao: '', tronco: '' }), true);
+  assert.equal(jeitoMudou({ anotado: padrao, motor: 'mac', pedido: '', versao: 'v1', tronco: '' }), false);
+  // Mac que perdeu as ferramentas: o recorte do Mac feito antes continua valendo
+  assert.equal(jeitoMudou({ anotado: mac, motor: 'padrao', pedido: '', versao: '', tronco: '' }), false);
 });
 
 test('fundo real: uma amostra a cada 12 quadros, até o limite de amostras', () => {

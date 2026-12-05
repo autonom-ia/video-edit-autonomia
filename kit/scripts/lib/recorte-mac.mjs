@@ -46,16 +46,20 @@ export function caminhoDoPrograma(versao, ferramentas = FERR) {
 }
 
 // Compila na primeira vez e guarda. Devolve { programa } ou { erro } (quem chama volta ao padrão).
-export async function prepararPrograma() {
-  const versao = versaoDoPrograma();
+// A falha também fica guardada, por versão: o próximo recortar não perde minutos tentando de novo.
+export async function prepararPrograma(versao = versaoDoPrograma()) {
   const programa = caminhoDoPrograma(versao);
+  const falhou = path.join(path.dirname(programa), 'erro.txt');
   if (fs.existsSync(programa)) return { programa, versao };
+  if (fs.existsSync(falhou)) return { erro: fs.readFileSync(falhou, 'utf8') };
   fs.mkdirSync(path.dirname(programa), { recursive: true });
   const parcial = `${programa}.parcial`;
   const r = await rodar('swiftc', ['-Ounchecked', FONTE_SWIFT, '-o', parcial], { timeoutMs: 10 * 60 * 1000 });
   if (r.codigo !== 0 || !fs.existsSync(parcial)) {
     fs.rmSync(parcial, { force: true });
-    return { erro: ultimasLinhas(`${r.saida}\n${r.erro}`, 6) || 'o Swift não compilou' };
+    const erro = ultimasLinhas(`${r.saida}\n${r.erro}`, 6) || 'o Swift não compilou';
+    if (!r.tempoEsgotado) fs.writeFileSync(falhou, erro);
+    return { erro };
   }
   fs.renameSync(parcial, programa);
   return { programa, versao };
@@ -89,6 +93,29 @@ export function troncoNaCena(trechos, cena, fps = MASTER.fps) {
     if (j >= i && i < quadros && j >= 0) partes.push(`${i}-${j}`);
   }
   return partes.join(',');
+}
+
+// O conserto do tronco que vale para a cena nesta rodada: o pedido agora (--tronco) ou, sem ele, o que
+// a cena já tinha, se ela não mudou de tempo. Rodar o recortar de novo sem opções não desfaz o conserto.
+// trechos: o --tronco lido, ou null quando a rodada não trouxe --tronco.
+export function troncoDaCena(trechos, cena, anotado) {
+  if (trechos) return troncoNaCena(trechos, cena);
+  const mesmoTempo = anotado && Math.abs(anotado.inicio - cena.inicio) < 1e-3 && Math.abs(anotado.fim - cena.fim) < 1e-3;
+  return mesmoTempo ? anotado.tronco || '' : '';
+}
+
+// Um recorte pronto precisa ser refeito por causa do jeito como foi feito? (Tempo, take e arquivo
+// faltando são conferidos fora.) anotado: o trecho no manifesto. pedido: o --motor da rodada ('' sem).
+// - pediu outro motor: refaz; sem pedir, um recorte do outro motor continua valendo (o de sempre feito
+//   antes, ou o do Mac num Mac que perdeu as ferramentas);
+// - o programa do Mac mudou de versão: refaz com o novo;
+// - no Mac, o conserto do tronco mudou: refaz.
+export function jeitoMudou({ anotado, motor, pedido, versao, tronco }) {
+  const feito = anotado.motor || 'padrao';
+  if (pedido && feito !== motor) return true;
+  if (motor !== 'mac') return false;
+  if (feito === 'mac' && anotado.versao !== versao) return true;
+  return (feito === 'mac' ? anotado.tronco || '' : '') !== tronco;
 }
 
 // Amostras do take para o fundo real: uma a cada 12 quadros (0,4 s), no máximo RECORTE_MAC.amostras.
@@ -202,6 +229,15 @@ export function encadear(etapas, { timeoutMs = 2 * 60 * 60 * 1000 } = {}) {
         if (abertos === 0) fechar();
       });
     });
+    // uma etapa nem abriu: as outras não teriam com quem falar
+    if (filhos.some((f) => !f)) {
+      filhos.forEach((f, j) => {
+        if (f) {
+          resultado[j].derrubada = true;
+          f.kill('SIGKILL');
+        }
+      });
+    }
     for (let k = 0; k < filhos.length; k += 1) {
       const atual = filhos[k];
       const proximo = filhos[k + 1];

@@ -10,7 +10,7 @@ import { aviso } from '../lib/saida.mjs';
 import { carrosselDesenhado, exigirCarrossel, guardarRodada } from '../lib/peca-do-carrossel.mjs';
 import { folhaDeQuadros } from '../lib/chrome.mjs';
 import { reguaDoPacote, regrasDoPacote, roteiroDoPacote } from '../lib/pacote.mjs';
-import { lerManifesto, tiraDoTrecho } from '../lib/recorte.mjs';
+import { lerManifesto, tiraDoTrecho, trechosDoRecorte } from '../lib/recorte.mjs';
 
 function copiarSeExiste(origem, destino, avisos, nome) {
   if (fs.existsSync(origem)) {
@@ -111,9 +111,16 @@ export default async function pacoteRevisor({ opcoes }) {
     copiarSeExiste(projeto.arq('qa', 'ouvido', 'sheet.png'), path.join(pasta, 'ouvido-folha.png'), null, 'sheet');
     copiarSeExiste(projeto.arq('qa', 'relatorio.md'), path.join(pasta, 'conferencia-tecnica.md'), null, 'qa');
     // a tira de perto de cada cena com a pessoa recortada (orelha, cabelo, camiseta)
+    // só das cenas que ainda recortam a pessoa; manifesto quebrado não derruba o pacote
     const pastaRecorte = projeto.arq(RECORTE.pasta);
-    for (const id of Object.keys(lerManifesto(pastaRecorte).trechos || {}).sort()) {
-      copiarSeExiste(tiraDoTrecho(pastaRecorte, id), path.join(pasta, `tira-recorte-${id}.jpg`), null, 'tira do recorte');
+    let anotados = {};
+    try {
+      anotados = lerManifesto(pastaRecorte).trechos || {};
+    } catch {
+      avisos.push(aviso('PACOTE_INCOMPLETO', { falta: 'recorte/manifesto.json (rode ./estudio recortar)' }));
+    }
+    for (const t of trechosDoRecorte(cenas ? cenas.cenas : [])) {
+      if (anotados[t.id]) copiarSeExiste(tiraDoTrecho(pastaRecorte, t.id), path.join(pasta, `tira-recorte-${t.id}.jpg`), null, 'tira do recorte');
     }
   }
   if (tipo !== 'premissa') {
