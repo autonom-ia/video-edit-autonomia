@@ -109,6 +109,8 @@ export default async function pacoteRevisor({ opcoes }) {
     if (t) escreverTexto(path.join(pasta, 'transcricao.txt'), `${t.palavras.map((p) => p.texto).join(' ')}\n`);
     copiarSeExiste(projeto.arq('qa', 'ouvido', 'sheet.png'), path.join(pasta, 'ouvido-folha.png'), null, 'sheet');
     copiarSeExiste(projeto.arq('qa', 'relatorio.md'), path.join(pasta, 'conferencia-tecnica.md'), null, 'qa');
+    // A conferência da boca contra a voz (feita na prévia): o avaliador olha o que a medida não pega.
+    copiarSeExiste(projeto.arq('sincronia', 'relatorio.json'), path.join(pasta, 'boca-contra-voz.json'), avisos, 'sincronia/relatorio.json (rode ./estudio sincronia)');
   }
   if (tipo !== 'premissa') {
     const estado = lerEstado(projeto);

@@ -15,6 +15,7 @@ import { MIDIA, RITMO, RECORTE, FAIXA } from '../lib/regras.mjs';
 import { lerRosto, legendaSugerida, conferirLegendaNoRosto, origemDoZoom, rostoMedido } from '../lib/rosto.mjs';
 import { arquivosDoEfeito } from '../lib/efeitos.mjs';
 import { conferirRecortes, assinaturaDoTake, medidasDaPessoa, cenaForaDoTake } from '../lib/recorte.mjs';
+import { conferirZoomSeco, cortesSecos, segmentosDoCorte } from '../lib/ritmo.mjs';
 
 // Tela que passa do fim do vídeo, ou gravação mais curta que o tempo da tela (congelaria).
 export function conferirDuracoes(telas, duracaoVideo, duracaoDasMidias) {
@@ -149,6 +150,11 @@ export default async function montar({ opcoes }) {
   const info = resumoDoVideo(await sondar(take));
   const foraDoTake = cenaForaDoTake(dados.cenas, [], info.duracao);
   if (foraDoTake) falha('EFEITO_FORA_DO_TAKE', foraDoTake);
+  // Zoom seco (pulo de tamanho) só em corte seco do take e nunca nos primeiros segundos (Issue #50).
+  const arqCorte = projeto.arq('corte', 'trechos-ajustados.json');
+  const segmentos = segmentosDoCorte(fs.existsSync(arqCorte) ? lerJson(arqCorte) : null);
+  const zoomSeco = conferirZoomSeco(dados.cenas, cortesSecos(segmentos));
+  if (zoomSeco.length) reprovado('ZOOM_SECO_FORA_DO_CORTE', { problemas: zoomSeco });
   const gsap = path.join(RAIZ, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
   if (!fs.existsSync(gsap)) falha('MONTADOR_FALTANDO', { detalhe: 'gsap' });
 

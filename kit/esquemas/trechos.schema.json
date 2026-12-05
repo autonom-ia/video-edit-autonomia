@@ -34,6 +34,10 @@
           },
           "motivo": {
             "type": "string"
+          },
+          "emenda": {
+            "description": "Como este trecho emenda no anterior: seca (corta a pausa, o padrão) ou acelerada (a pausa fica, a imagem corre e a voz encosta na frase seguinte). Só vale para dois trechos em seguida no bruto; o cortar confere as regras e, se não couber, deixa seca e avisa.",
+            "enum": ["seca", "acelerada"]
           }
         }
       }

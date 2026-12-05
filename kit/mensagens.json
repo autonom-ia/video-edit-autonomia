@@ -446,5 +446,25 @@
   "VOZ_SEM_LIMPEZA": {
     "texto": "Não consegui limpar o ruído de fundo da sua voz com o modelo novo. Usei o filtro simples.",
     "acao": "Veja dados.detalhe. Sem internet na primeira vez o modelo não baixa: com internet, rode ./estudio cortar de novo. Se continuar, rode a skill consertar."
+  },
+  "PAUSA_NAO_ACELERADA": {
+    "texto": "Uma pausa que ia correr mais rápido ficou com corte normal.",
+    "acao": "Não é erro. Leia dados.motivo da emenda do trecho dados.trecho: o kit deixou a emenda seca porque acelerar ali soaria artificial (fala ou boca mexendo na pausa, começo do vídeo, pausa curta ou longa demais) ou porque não deu para medir a boca. Siga sem mudar nada. Não mostre isso ao aluno."
+  },
+  "BOCA_FORA_DA_VOZ": {
+    "texto": "Num pedaço do vídeo a boca não bate com a voz. Vou consertar antes de te mostrar.",
+    "acao": "Leia dados.trechos: de_s e ate_s (tempo do vídeo), o_que, maior_diferenca_quadros, pausa_acelerada_do_trecho (o trecho cai numa pausa acelerada) e rosto_de_s (rosto de outro momento). Pausa acelerada: troque \"emenda\" desse trecho para \"seca\" em trechos.json, rode ./estudio cortar e refaça do passo 3.5 da skill fazer-video. Rosto de outro momento: tire o replay da tela livre ou do efeito (enquanto a voz fala, mostre as mãos, a tela ou o rosto ao vivo) e rode montar e previa de novo. Sem causa nenhuma no vídeo: fotografe esses segundos (./estudio quadros --projeto P --fonte previa --momentos cada-segundo), olhe a boca ampliada e, só se ela estiver certa, rode ./estudio previa --projeto P --boca-conferida \"<o que você viu>\". Não mostre isso ao aluno."
+  },
+  "BOCA_CONFERIDA_A_OLHO": {
+    "texto": "A conferência da boca acusou um trecho, mas a boca foi conferida a olho e está certa.",
+    "acao": "Fica gravado em sincronia/relatorio.json com o que foi visto. Siga."
+  },
+  "SINCRONIA_NAO_CONFERIDA": {
+    "texto": "Não consegui conferir a boca contra a voz. O vídeo sai, mas vou olhar a boca nos quadros.",
+    "acao": "Veja dados.detalhe. Antes do F-05, olhe a boca ampliada nos quadros com fala (régua do revisor, item boca contra voz). Se o detalhe falar de programa faltando, siga a skill consertar."
+  },
+  "ZOOM_SECO_FORA_DO_CORTE": {
+    "texto": "Um zoom ia pular no meio da fala. Vou trocar.",
+    "acao": "Para cada item de dados.problemas, troque o zoom \"abertura\" da cena por \"punch\" ou \"lento\" em cenas.json, ou faça a cena começar no corte seco (corte_mais_perto). Nos primeiros 6 s, só punch ou lento. Rode ./estudio montar de novo. Não mostre isso ao aluno."
   }
 }
