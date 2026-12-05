@@ -566,5 +566,105 @@
   "ZOOM_SECO_FORA_DO_CORTE": {
     "texto": "Um zoom ia pular no meio da fala. Vou trocar.",
     "acao": "Para cada item de dados.problemas, troque o zoom \"abertura\" da cena por \"punch\" ou \"lento\" em cenas.json, ou faça a cena começar no corte seco (corte_mais_perto). Nos primeiros 6 s, só punch ou lento. Rode ./estudio montar de novo. Não mostre isso ao aluno."
+  },
+  "IA_PAGA_DESLIGADA": {
+    "texto": "A IA paga está desligada. O estúdio faz o vídeo sem ela.",
+    "acao": "Se dados.ja_pago for true, o cenário já foi pago e só falta baixar: diga isso ao aluno e pergunte se ele quer ligar de novo só para buscar (não cobra outra vez); com o sim dele, ia-paga ligar e o mesmo gerar. Senão, siga sem IA paga. Só ligue se o aluno pediu para usar a conta dele: diga o F-10 de guias/textos-do-estudio.md e, com o sim dele, rode ia-paga ligar com --resposta e as palavras dele."
+  },
+  "IA_PAGA_SEM_RESPOSTA": {
+    "texto": "Isso gasta dinheiro da sua conta. Preciso da sua resposta antes.",
+    "acao": "Mostre o F-10 (para ligar) ou o F-11 (o custo do pedido) e espere. Rode de novo com --resposta e as palavras do aluno, sem resumir (e, no gerar, com o --orcamento do F-11 que ele viu). Pedido geral (\"faz tudo\", \"capricha\") não confirma custo."
+  },
+  "IA_PAGA_COLE_A_CHAVE": {
+    "texto": "Abri um arquivo de texto. Cole nele a sua chave da {{plataforma}}, salve e feche. Não cole a chave aqui na conversa.",
+    "acao": "Diga o texto e o endereço de dados.onde_pegar_a_chave em palavras simples (\"na sua conta da plataforma, em chaves\"). Se dados.arquivo_aberto for false, rode ./estudio abrir com arquivos.chave. Quando o aluno disser que salvou, rode ia-paga estado. Nunca leia nem mostre o arquivo da chave."
+  },
+  "IA_PAGA_SEM_CHAVE": {
+    "texto": "Ainda não achei a sua chave no arquivo.",
+    "acao": "Rode ia-paga ligar de novo com a resposta que o aluno já deu (ele abre o arquivo outra vez) e diga para colar a chave na linha vazia, salvar e fechar. Nunca peça a chave na conversa. Se o pedido já foi enviado, o gerar com a chave de volta só busca o resultado, sem cobrar outra vez."
+  },
+  "IA_PAGA_CHAVE_RECUSADA": {
+    "texto": "A plataforma não aceitou a sua chave. Nada foi cobrado.",
+    "acao": "Peça para o aluno criar uma chave nova na conta dele. Rode ia-paga esquecer-chave e depois ia-paga ligar com a resposta que ele já deu: o arquivo abre vazio para colar a chave nova. Na ElevenLabs, a chave precisa da permissão de imagem e vídeo."
+  },
+  "IA_PAGA_SEM_CREDITO": {
+    "texto": "A sua conta na plataforma está sem saldo ou sem o plano que permite isso.",
+    "acao": "Diga em palavras simples. Na ElevenLabs, a API de imagem e vídeo pede o plano Pro ou maior. Siga sem IA paga: um cenário desenhado na tela livre serve."
+  },
+  "IA_PAGA_RECUSADA": {
+    "texto": "A plataforma recusou o pedido: a chave pode estar sem permissão, ou a conta sem saldo.",
+    "acao": "Leia dados.detalhe e diga ao aluno o que for o caso, em palavras simples. Siga sem IA paga enquanto ele confere a conta."
+  },
+  "IA_PAGA_OCUPADA": {
+    "texto": "A plataforma está cheia de pedidos agora.",
+    "acao": "Espere um minuto e rode o mesmo gerar de novo. O orçamento continua valendo por 2 horas."
+  },
+  "IA_PAGA_FORA_DO_AR": {
+    "texto": "A plataforma está com problema agora.",
+    "acao": "Rode o mesmo gerar de novo daqui a alguns minutos. Se falhar duas vezes, siga com um cenário desenhado."
+  },
+  "IA_PAGA_PEDIDO_RECUSADO": {
+    "texto": "A plataforma não aceitou o pedido do jeito que mandei.",
+    "acao": "Leia dados.detalhe. Se o problema é a descrição, reescreva só o lugar e faça um orçamento novo (o aluno confirma o custo de novo). Se o problema é do estúdio, siga com um cenário desenhado e avise no suporte."
+  },
+  "IA_PAGA_SEM_INTERNET": {
+    "texto": "Não consegui falar com a plataforma. Parece que a internet caiu.",
+    "acao": "No Codex, rode de novo pedindo internet (CODEX-INTERNET). Senão, peça para conferir o Wi-Fi e rode de novo."
+  },
+  "IA_PAGA_ENDERECO_ESTRANHO": {
+    "texto": "A plataforma respondeu com um endereço que não é o dela. Parei por segurança.",
+    "acao": "Não tente de novo. Siga com um cenário desenhado e avise no suporte do curso."
+  },
+  "IA_PAGA_RESULTADO_ESTRANHO": {
+    "texto": "A plataforma respondeu, mas não veio o arquivo que eu esperava.",
+    "acao": "Leia dados.detalhe. Não faça orçamento novo: o pedido já foi aceito e continua guardado. Rode o mesmo gerar daqui a uns minutos: ele só busca o mesmo pedido, sem pagar de novo. Se repetir, siga com um cenário desenhado e avise no suporte; o pedido fica guardado para buscar depois."
+  },
+  "IA_PAGA_ACOMPANHAMENTO_RECUSADO": {
+    "texto": "A plataforma recusou a consulta do cenário. O pedido já tinha sido aceito e pode ter sido cobrado.",
+    "acao": "Não diga que nada foi cobrado e não faça orçamento novo: o pedido continua guardado. Veja dados.recusa. Se for IA_PAGA_CHAVE_RECUSADA, a chave mudou ou foi apagada na conta: peça para o aluno colar uma chave da mesma conta (ia-paga esquecer-chave e ia-paga ligar com a resposta que ele já deu). Se for IA_PAGA_SEM_CREDITO ou IA_PAGA_RECUSADA, peça para ele conferir a conta (saldo, plano, permissão da chave). Depois rode o mesmo ia-paga gerar: ele só busca o resultado, sem cobrar outra vez. Se o vídeo não pode esperar, siga com um cenário desenhado; o pedido fica guardado para buscar depois."
+  },
+  "IA_PAGA_PEDIDO_NAO_ACHADO": {
+    "texto": "Não achei esse orçamento.",
+    "acao": "Rode ia-paga orcar antes, mostre o custo ao aluno (F-11) e só gere com o OK dele."
+  },
+  "IA_PAGA_PEDIDO_USADO": {
+    "texto": "Esse pedido já foi feito. Não vou pagar de novo pelo mesmo.",
+    "acao": "Se dados.arquivo existe, use esse arquivo. Para outro cenário, faça um orçamento novo com outro nome."
+  },
+  "IA_PAGA_PEDIDO_VENCIDO": {
+    "texto": "Esse orçamento venceu. Vou refazer a conta.",
+    "acao": "Rode ia-paga orcar de novo com o mesmo nome, mostre o custo (F-11) e espere o OK do aluno. O gerar leva o número novo em --orcamento."
+  },
+  "IA_PAGA_PEDIDO_MUDOU": {
+    "texto": "O pedido não bate com o orçamento que você aprovou. Parei.",
+    "acao": "Rode ia-paga orcar de novo, mostre o custo (F-11) e, com o OK do aluno, rode o gerar com o número novo em --orcamento (dados.orcamento do orcar)."
+  },
+  "IA_PAGA_ENVIO_INCERTO": {
+    "texto": "O envio parou no meio, e não sei se a plataforma recebeu o pedido.",
+    "acao": "Não rode o gerar de novo. Peça para o aluno olhar na conta da plataforma (na lista de pedidos ou de uso) se o pedido aparece. Se aparece, espere e avise no suporte: não peça de novo. Se não aparece, rode ia-paga orcar com o mesmo nome e --nao-chegou, mostre o custo (F-11) e espere o OK novo dele."
+  },
+  "IA_PAGA_EM_ANDAMENTO": {
+    "texto": "Esse cenário já está sendo pedido. Não vou pedir de novo.",
+    "acao": "Não rode outro gerar nem orcar com esse nome. Outro comando do estúdio está cuidando desse pedido agora: espere ele terminar (num vídeo, até uns 15 minutos) e use o resultado dele. Quando ele terminar, ia-paga gerar com o mesmo nome continua o mesmo pedido, sem pagar de novo. Trava de comando que fechou sozinho é solta sozinha."
+  },
+  "IA_PAGA_DEMOROU": {
+    "texto": "A plataforma ainda está fazendo o cenário.",
+    "acao": "Rode o mesmo gerar de novo daqui a uns minutos. Ele continua o mesmo pedido, sem pagar de novo."
+  },
+  "IA_PAGA_BLOQUEADA": {
+    "texto": "A plataforma não aceitou fazer esse cenário pelas regras dela.",
+    "acao": "Reescreva a descrição do lugar, mais simples e sem marca ou pessoa, faça um orçamento novo e mostre o custo (F-11)."
+  },
+  "IA_PAGA_FALHOU": {
+    "texto": "A plataforma não conseguiu fazer o cenário.",
+    "acao": "Leia dados.detalhe. Faça um orçamento novo com o mesmo nome (o aluno confirma de novo) ou siga com um cenário desenhado."
+  },
+  "IA_PAGA_CHAVE_ILEGIVEL": {
+    "texto": "O arquivo da sua chave existe, mas não consegui abrir.",
+    "acao": "Veja dados.erro (EACCES: sem permissão de leitura; EISDIR: há uma pasta no lugar do arquivo). Rode ia-paga esquecer-chave e depois ia-paga ligar com a resposta que o aluno já deu: o arquivo abre vazio para colar a chave. Se continuar, avise no suporte. Nunca leia nem mostre o arquivo da chave."
+  },
+  "IA_PAGA_PEDIDO_PENDENTE": {
+    "texto": "Ficou cenário já pago que ainda não baixou. Ele continua guardado.",
+    "acao": "Diga ao aluno quais são (dados.pendentes: projeto e pedido). Com estado enviado, o cenário já foi pago: para buscar, ele liga de novo (com a chave) e o mesmo ia-paga gerar só baixa, sem cobrar outra vez. Com estado enviando, o envio ficou incerto: siga a ação de IA_PAGA_ENVIO_INCERTO."
   }
 }

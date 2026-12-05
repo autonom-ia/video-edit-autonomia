@@ -53,4 +53,4 @@ As fontes são variáveis (`*-Variable.ttf`). Foram copiadas sem modificação.
 ## O que nunca entra
 
 - Vídeo, música ou imagem de terceiros dentro do repositório.
-- Voz sintética, rosto simulado ou serviço pago ligado sem o aluno pedir.
+- Voz sintética, rosto simulado ou serviço pago ligado sem o aluno ligar e confirmar. A IA paga opcional (`./estudio ia-paga`, cenário de um lugar) usa a conta do próprio aluno na fal ou na ElevenLabs: o estúdio não traz chave, crédito nem conta de ninguém, e o que a plataforma gera segue os termos dela.

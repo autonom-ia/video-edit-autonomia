@@ -8,7 +8,7 @@ Você grava o vídeo no celular. O assistente monta o roteiro com você, corta a
 
 Também faz carrossel: você escolhe a capa, aprova os slides, e eles saem prontos para postar, nas suas cores e com a sua letra.
 
-Tudo roda no seu computador. O seu vídeo não sobe para lugar nenhum. Nada pago é usado sem você pedir.
+Tudo roda no seu computador. O seu vídeo não sobe para lugar nenhum. Nada pago sem você ligar e confirmar: se você tem conta na fal ou na ElevenLabs, pode ligar a sua conta para gerar o cenário de um lugar atrás de você, e o assistente diz o custo antes de cada pedido. Vem desligado.
 
 ## Antes de começar
 

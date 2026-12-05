@@ -127,6 +127,8 @@ Quando o aluno pedir "desinstalar o estúdio":
 
 Nunca apague a pasta do estúdio nem `minha-marca/`, `projetos/`, `1-referencias/`, `2-videos-brutos/` ou `3-videos-prontos/`, nem quando desinstalar.
 
+Se o aluno tinha ligado a IA paga, a chave dele mora dentro de `.ferramentas`: desinstalar apaga a chave junto. A conta dele na plataforma continua lá; para cancelar a chave de vez, ele apaga a chave no site da plataforma. A atualização não mexe na chave nem no interruptor.
+
 ## Regras
 
 - Só rode `atualizar` na seção "Atualizar", a pedido do aluno ou com um estúdio mais antigo já instalado.

@@ -39,6 +39,7 @@ Crédito     Se houver música CC BY, a linha de crédito que o kit gerou.
 8. **Sem número inventado.** Número só de `provas[]`, redondo, sem citar a fonte.
 9. **Passe por `guias/naturalidade.md`** antes de contar.
 10. **Crédito da música** (CC BY): a linha vem pronta em `projetos/<P>/trilha/opcao-N.json` (campo do texto de crédito). Cole no fim da legenda. CC0 não precisa, mas pode.
+11. **Cenário feito com IA paga** (`./estudio ia-paga`, quando o aluno ligou): uma frase curta no fim da legenda diz que o cenário foi feito com IA ("Cenário feito com IA."). O lugar é inventado: nem a fala nem a legenda dizem que é o lugar do aluno de verdade.
 
 ### Exemplo de forma (não copie o texto)
 
