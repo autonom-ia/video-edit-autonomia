@@ -287,7 +287,7 @@ test('sombra na mão: embaixo do objeto, do tamanho da mão; força zero não de
 // ---------- no molde e no ctx da tela ----------
 
 // Roda o animacao.js num navegador de mentira, com a camada por cima da mão do molde.
-function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 1920 } } = {}) {
+function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 1920 }, opacidade } = {}) {
   const D = { duracao: 10, faixas: [], zoom: [], zoomOrigem: null, legendas: [], telas: [tela], gancho: { fim: 0 }, cta: null, efeitos: [], serie: null, ease: 'none', maosBuraco: 0.2, saidaTela: 0.36 };
   const tl = new Proxy({}, { get: (_, nome) => (nome === 'then' ? undefined : () => tl) });
   const ouvintes = [];
@@ -309,11 +309,15 @@ function animacaoComTela(tela, { take = { left: 0, top: 0, width: 1080, height: 
       if (id === 'telas-sobre-mao') return camada;
       return null;
     },
-    querySelector: () => null,
+    // com opacidade, a tela existe e a linha do tempo diz a opacidade dela (gsap.getProperty)
+    querySelector: (sel) => (opacidade !== undefined && sel === tela.sel ? elTela : null),
     querySelectorAll: () => [],
     createElement: () => canvas(),
   };
-  const caixa = { window: { addEventListener: (nome, fn) => { if (nome === 'hf-seek') ouvintes.push(fn); } }, document: documento, gsap: { timeline: () => tl, set: () => {} } };
+  const elTela = { id: `tela-${tela.id}`, offsetWidth: 1080, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1080, height: 1920 }) };
+  const gsap = { timeline: () => tl, set: () => {} };
+  if (opacidade !== undefined) gsap.getProperty = (el, nome) => (el === elTela && nome === 'opacity' ? opacidade() : 0);
+  const caixa = { window: { addEventListener: (nome, fn) => { if (nome === 'hf-seek') ouvintes.push(fn); } }, document: documento, gsap };
   caixa.window.document = documento;
   let ctx = null;
   caixa.window.__telaLivre = { [tela.id]: (_tl, c) => { ctx = c; } };
@@ -391,6 +395,161 @@ test('preso.js: sem regex, sem acaso sem semente, sem relógio', () => {
   const texto = ler('kit/molde/reel/preso.js');
   // montado em pedaços para o teste de regex do kit não acusar este arquivo
   for (const proibido of ['Math.random', 'Date', 'setTimeout', 'setInterval', 'requestAnimationFrame', `new Reg${'Exp'}`, `.mat${'ch'}(`]) assert.equal(texto.includes(proibido), false, proibido);
+});
+
+// ---------- achados da revisão ----------
+
+test('giro: o passo do giro muda o tanto, nunca o lado (o passo não vira a janela da velocidade)', () => {
+  const x = (t) => 600 - 300 * Math.max(0, Math.min(1, (t - 0.95) / 0.3)) + 300 * Math.max(0, Math.min(1, (t - 2.45) / 0.3));
+  const c = contasDe(quadrosDe((t) => [x(t), 1300], { ate: 4 }));
+  for (const passo of [Math.PI / 4, Math.PI / 2, Math.PI]) {
+    assert.equal(c.sentido(1, { passo }), -1, `sentido com passo ${passo}`);
+    assert.equal(c.sentido(2.5, { passo }), 1, `sentido com passo ${passo}`);
+    perto(c.giro(1.8, [1, 2.5], { passo }), -passo, 0.03, `passo ${passo}: para a esquerda`);
+    perto(c.giro(3.5, [1, 2.5], { passo }), 0, 0.03, `passo ${passo}: e de volta`);
+  }
+  // o preso só lê o ponto: outras opções não mexem na velocidade
+  perto(c.preso(2.6, { ponto: 'palma', passo: Math.PI }).vx, c.preso(2.6, { ponto: 'palma' }).vx, 1e-9);
+  // pelo ctx da tela, como no guia: ctx.prender({ qual, ponto }).giro(t, gestos, { passo })
+  const quadros = quadrosDe((t) => [x(t), 1300], { ate: 4 });
+  const { ctx } = animacaoComTela(telaComMaos(quadros, { sai: 4, camada: 'frente', maoNaFrente: null }));
+  perto(ctx.prender({ ponto: 8 }).giro(1.8, [1, 2.5], { passo: Math.PI }), -Math.PI, 0.03, 'ctx.prender().giro com passo');
+});
+
+// Um canvas de mentira: grava as chamadas e cria outros canvas do mesmo jeito.
+function canvasDeMentira() {
+  const chamadas = [];
+  const doc = { createElement: () => novo() };
+  const novo = () => {
+    const c = { width: 1080, height: 1920, ownerDocument: doc };
+    const g = new Proxy({ canvas: c }, { get: (alvo, nome) => (nome in alvo ? alvo[nome] : (...a) => { chamadas.push(nome); return undefined; }), set: (alvo, nome, v) => { alvo[nome] = v; return true; } });
+    c.getContext = () => g;
+    return c;
+  };
+  return { g: novo().getContext('2d'), chamadas };
+}
+const numeros = (pose) => [pose.x, pose.y, pose.rad].every(Number.isFinite);
+
+test('papel sem mão medida: não quebra o vídeo, fica parado no meio e rasga pela hora', () => {
+  const conta = P.papel({ esquerda: P.criar([]), direita: P.criar([]) }, { largura: 400, altura: 500, rasga: 1, solta: 3 });
+  assert.equal(conta.completou, true);
+  const antes = conta.em(0.5);
+  assert.equal(antes.inteiro, true);
+  assert.ok(numeros(antes.pose), JSON.stringify(antes.pose));
+  perto(antes.pose.x, 540, 1e-6, 'no meio do quadro');
+  for (const t of [1.1, 2, 3.5]) {
+    const e = conta.em(t);
+    assert.equal(e.inteiro, false);
+    assert.ok(numeros(e.esquerda) && numeros(e.direita), `t=${t}`);
+  }
+  assert.equal(conta.em(2).ponta, 500, 'rasgou até embaixo pela hora');
+  const { g, chamadas } = canvasDeMentira();
+  assert.doesNotThrow(() => { conta.desenhar(g, 0.5, g.canvas); conta.desenhar(g, 2, g.canvas); conta.desenhar(g, 3.5, g.canvas); });
+  assert.ok(chamadas.includes('drawImage'));
+  // sem o op inteiro também não quebra
+  assert.doesNotThrow(() => P.papel({ esquerda: P.criar([]), direita: P.criar([]) }).em(1));
+});
+
+test('papel com uma mão só no trecho: fica preso na mão que existe, a outra ponta vem junto', () => {
+  const f = fixture();
+  const E = contasDe(f.maos, 'esquerda');
+  const conta = P.papel({ esquerda: E, direita: P.criar([]) }, { largura: 520, altura: 600, rasga: 4.45, solta: 7.5 });
+  assert.equal(conta.completou, true);
+  assert.equal(conta.em(4.3).inteiro, true);
+  for (const t of [1, 4.3, 4.5, 5.5, 7.3, 7.7]) {
+    const e = conta.em(t);
+    assert.ok(numeros(e.pose), `pose em ${t}`);
+    if (!e.inteiro) assert.ok(numeros(e.esquerda) && numeros(e.direita), `metades em ${t}`);
+  }
+  // a metade da esquerda segue a mão esquerda de verdade; a da direita, a mesma mão, mais à direita
+  const t = 5.5, e = conta.em(t), pe = E.preso(t, { ponto: 'pinca' });
+  perto(e.esquerda.x, pe.x, 1); perto(e.esquerda.y, pe.y, 1);
+  assert.ok(e.direita.x > e.esquerda.x, 'a outra ponta fica à direita');
+  // e o contrário: só a direita
+  const D = contasDe(f.maos, 'direita');
+  const outra = P.papel({ esquerda: P.criar([]), direita: D }, { largura: 520, altura: 600, rasga: 4.45 });
+  const r = outra.em(5.5), pd = D.preso(5.5, { ponto: 'pinca' });
+  perto(r.direita.x, pd.x, 1); perto(r.direita.y, pd.y, 1);
+  assert.ok(r.esquerda.x < r.direita.x);
+  // o papel com as duas mãos não muda
+  assert.equal(P.papel({ esquerda: E, direita: D }, { rasga: 4.45 }).completou, false);
+});
+
+test('ctx.papel numa tela com uma mão só (ou nenhuma) monta a tela sem erro', () => {
+  const uma = [];
+  for (let k = 0; k <= 90; k += 1) uma.push({ t: k / 30, maos: [maoAberta(400, 1200)] });
+  for (const quadros of [uma, []]) {
+    const { ctx } = animacaoComTela(telaComMaos(quadros));
+    const conta = ctx.papel({ largura: 400, altura: 500, rasga: 1.5 });
+    assert.equal(conta.completou, true, 'avisa que faltou mão');
+    for (const t of [1, 2]) {
+      const e = conta.em(t);
+      assert.ok(numeros(e.pose), `${quadros.length} quadros, t=${t}`);
+      if (!e.inteiro) assert.ok(numeros(e.esquerda) && numeros(e.direita));
+    }
+  }
+});
+
+test('papel: solta antes de rasga vale rasga (rasga e cai na mesma hora, sem sair voando)', () => {
+  const f = fixture();
+  const maos = { esquerda: contasDe(f.maos, 'esquerda'), direita: contasDe(f.maos, 'direita') };
+  const errado = P.papel(maos, { largura: 520, altura: 600, rasga: 4.45, solta: 3 });
+  const certo = P.papel(maos, { largura: 520, altura: 600, rasga: 4.45, solta: 4.45 });
+  assert.deepEqual(js(errado.em(5)), js(certo.em(5)));
+  assert.ok(errado.em(5).direita.y < 2500, `${errado.em(5).direita.y}`);
+});
+
+test("ponto 'pinça' (com cedilha) é a pinça, não a palma", () => {
+  const m = maoAberta(500, 1200);
+  assert.deepEqual(P.pontoDaMao(m, 'pinça'), P.pontoDaMao(m, 'pinca'));
+  assert.notDeepEqual(P.pontoDaMao(m, 'pinça'), P.pontoDaMao(m, 'palma'));
+});
+
+test('conferência: objeto preso na mão sem as mãos medidas reprova com o caminho', async () => {
+  const { conferirFragmento, pedeMaos } = await import('../scripts/lib/telas-livres.mjs');
+  const html = '<canvas></canvas><script>window.__telaLivre = window.__telaLivre || {}; window.__telaLivre["t01"] = function (tl, ctx) { var conta = ctx.papel({ rasga: 2 }); };</script>';
+  const semMaos = conferirFragmento(html, 't01', { temMaos: false });
+  assert.equal(semMaos.length, 1);
+  assert.ok(semMaos[0].includes('ctx.papel') && semMaos[0].includes('"maos": true') && semMaos[0].includes('./estudio maos'), semMaos[0]);
+  assert.deepEqual(conferirFragmento(html, 't01', { temMaos: true }), []);
+  assert.deepEqual(conferirFragmento(html, 't01'), [], 'sem dizer, não confere');
+  assert.deepEqual(conferirFragmento('<script>ctx.seguirMao(el, {});</script>', 't01', { temMaos: false }), [], 'seguirMao já se vira sem mão');
+  // a tela que pede as mãos: "maos": true ou "mao_na_frente"
+  assert.equal(pedeMaos({ tipo: 'livre', campos: { maos: true } }), true);
+  assert.equal(pedeMaos({ tipo: 'livre', campos: { mao_na_frente: 'ambas' } }), true);
+  assert.equal(pedeMaos({ tipo: 'livre', campos: {} }), false);
+});
+
+test('sombra na mão: copia a opacidade da tela (some junto na chegada e na saída padrão)', () => {
+  const quadros = quadrosDe((t) => [500, 1200]);
+  let o = 0.25;
+  const { ctx, ir, camada } = animacaoComTela(telaComMaos(quadros, { entradaPropria: false }), { opacidade: () => o });
+  ctx.desenhar((t) => ctx.sombraNaMao(t, {}));
+  ir(1); ir(1);
+  const sobre = camada.filhos[0];
+  assert.equal(sobre.style.opacity, '0.25');
+  o = 1; ir(1.5);
+  assert.equal(sobre.style.opacity, '1');
+});
+
+test('foto da tela livre: a mão de exemplo tem dedos e o prender leva o ponto ao balanço, ao soltar e ao giro', async () => {
+  const { paginaDaTelaLivre } = await import('../scripts/comandos/telas.mjs');
+  const projeto = { arq: (...p) => path.join(os.tmpdir(), ...p) };
+  const tela = { id: 't01', tipo: 'livre', campos: { arquivo: 'telas-livres/t01.html', descricao: 'x', entrada: 'propria', maos: true }, entra: 1, sai: 3 };
+  const fragmento = '<script>window.__telaLivre = window.__telaLivre || {}; window.__telaLivre["t01"] = function (tl, ctx) { window.__r = { mao: ctx.maoEm(0), pinca: ctx.prender({ ponto: "pinca" }).soltar(0.5, 1, {}), palma: ctx.prender({}).soltar(0.5, 1, {}) }; };</script>';
+  const pagina = paginaDaTelaLivre(tela, fragmento, projeto).tela;
+  // roda os scripts da página num navegador de mentira
+  const caixa = { window: {}, document: { querySelector: () => null }, gsap: { timeline: () => ({ seek() {} }), set() {} } };
+  caixa.window = caixa;
+  vm.createContext(caixa);
+  for (const nome of ['maos.js', 'preso.js']) vm.runInContext(ler(`kit/molde/reel/${nome}`), caixa);
+  const scripts = pagina.split('<script>').slice(1).map((x) => x.split('</script>')[0]);
+  for (const sc of scripts) vm.runInContext(sc, caixa);
+  const { mao, pinca, palma } = caixa.__r;
+  assert.equal(mao.pontos.length, 21);
+  const xs = mao.pontos.map((q) => q[0]);
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 60, 'dedos abertos, não uma linha');
+  assert.ok(Math.abs(pinca.y - palma.y) > 10, 'o soltar usa o ponto pedido');
 });
 
 // ---------- guias ----------

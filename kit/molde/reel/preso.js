@@ -30,12 +30,14 @@
 
   // O ponto da mão onde o objeto fica preso:
   // - 'palma' (o padrão): o meio da palma, média do pulso e das quatro juntas da base dos dedos;
-  // - 'pinca': entre a ponta do polegar (4) e a do indicador (8), onde a mão segura papel e corda;
+  // - 'pinca' (ou 'pinça'): entre a ponta do polegar (4) e a do indicador (8), onde a mão segura
+  //   papel e corda;
   // - um número de 0 a 20: um dos 21 pontos do MediaPipe.
   // Qualquer outro valor vale a palma (um erro de digitação não para o desenho).
+  var ehPinca = function (ponto) { return ponto === 'pinca' || ponto === 'pin\u00e7a'; };
   var pontoDaMao = function (m, ponto) {
     if (!temPontos(m)) return [m.x, m.y];
-    if (ponto === 'pinca') return media(m, [4, 8]);
+    if (ehPinca(ponto)) return media(m, [4, 8]);
     if (typeof ponto === 'number' && ponto >= 0 && ponto <= 20 && Math.floor(ponto) === ponto) return m.pontos[ponto].slice();
     return media(m, PALMA);
   };
@@ -88,15 +90,17 @@
       var p = pontoDaMao(s.m, ponto);
       return { x: p[0], y: p[1], rad: anguloDaMao(s.m), largura: larguraDaMao(s.m), visivel: s.visivel };
     };
-    // posição, giro e velocidade (px/s e rad/s), pela diferença central de ±h
+    // posição, giro e velocidade (px/s e rad/s), pela diferença central de ±0,05 s. Só lê o
+    // op.ponto: as outras opções (o passo do giro, o embalo do soltar) não mexem na velocidade.
+    var H = 0.05;
     var preso = function (t, op) {
-      op = op || {};
-      var c = estado(t, op.ponto);
+      var ponto = op ? op.ponto : undefined;
+      var c = estado(t, ponto);
       if (!c) return null;
       // Só com a mão no quadro: a posição guardada (mão sumida) não anda, e a mão que reaparece
       // longe não vira um tranco de velocidade. Na borda do sumiço, a diferença é de um lado só.
-      var h = op.passo || 0.05;
-      var a = estado(t - h, op.ponto), b = estado(t + h, op.ponto);
+      var h = H;
+      var a = estado(t - h, ponto), b = estado(t + h, ponto);
       if (!c.visivel) { a = c; b = c; }
       if (!a.visivel) a = { x: c.x, y: c.y, rad: c.rad, ha: 0 };
       if (!b.visivel) b = { x: c.x, y: c.y, rad: c.rad, ha: 0 };
@@ -162,7 +166,7 @@
     var soltar = function (t, tSolta, op) {
       op = op || {};
       var u = t - tSolta;
-      var s0 = preso(Math.min(t, tSolta), op);
+      var s0 = preso(Math.min(t, tSolta), { ponto: op.ponto });
       if (!s0) return null;
       var rad0 = op.rad0 || 0;
       if (u <= 0) return { x: s0.x, y: s0.y, rad: rad0, u: 0 };
@@ -177,9 +181,10 @@
 
     // Para onde o gesto vai em tg: +1 para a direita da tela, -1 para a esquerda, 0 sem movimento
     // de lado (menos de 40 px/s em média, de 0,1 s antes a 0,2 s depois).
+    // Só o op.ponto conta: o passo do giro (radianos) não muda o lado medido.
     var sentido = function (tg, op) {
-      var soma = 0, n = 0;
-      for (var u = -0.1; u <= 0.2 + 1e-9; u += 1 / 60) { var p = preso(tg + u, op); if (p) { soma += p.vx; n++; } }
+      var soma = 0, n = 0, ponto = { ponto: op ? op.ponto : undefined };
+      for (var u = -0.1; u <= 0.2 + 1e-9; u += 1 / 60) { var p = preso(tg + u, ponto); if (p) { soma += p.vx; n++; } }
       var v = n ? soma / n : 0;
       return Math.abs(v) < 40 ? 0 : v > 0 ? 1 : -1;
     };
@@ -207,7 +212,9 @@
     var sentidos = {};
     var sentidoGuardado = function (tg, op) { var k = tg + '|' + op.ponto; if (!(k in sentidos)) sentidos[k] = sentido(tg, op); return sentidos[k]; };
 
-    return { estado: estado, preso: preso, balanco: balanco, soltar: soltar, sentido: sentido, giro: giro, gravidade: G };
+    // vazio: nenhuma mão medida (preso devolve null); serie e buraco servem para o papel montar a
+    // mão que falta a partir da outra
+    return { estado: estado, preso: preso, balanco: balanco, soltar: soltar, sentido: sentido, giro: giro, gravidade: G, vazio: !serie || !serie.length, serie: serie || [], buraco: buraco };
   };
 
   // ---------- papel ----------
@@ -230,6 +237,43 @@
     return clamp(0.03 + 0.97 * Math.max(pelaHora, pelaMao), 0, 1) * altura;
   };
 
+  // A série de uma mão andada de dx px para o lado (a mão que falta, do lado da outra).
+  var deslocada = function (serie, dx) {
+    return serie.map(function (q) {
+      var r = {}, k;
+      for (k in q) r[k] = q[k];
+      r.x = q.x + dx;
+      if (q.pontos) r.pontos = q.pontos.map(function (p) { return [p[0] + dx, p[1]]; });
+      return r;
+    });
+  };
+  // Uma mão parada em (x, y), para o papel sem nenhuma mão medida.
+  var paradaEm = function (x, y) {
+    var pontos = [];
+    for (var k = 0; k < 21; k++) pontos.push([x, y]);
+    var m = { x: x, y: y, tamanho: 110, angulo: 0, pontos: pontos };
+    var a = {}, b = {}, c;
+    for (c in m) { a[c] = m[c]; b[c] = m[c]; }
+    a.t = -1e6; b.t = 1e6;
+    return [a, b];
+  };
+  // As duas mãos do papel, sempre com medida. Com só uma das duas medida no trecho (a outra ficou
+  // fora do quadro, ou a tela não pediu as mãos), a que falta segue a outra, do lado dela, a 80% da
+  // largura do papel: o papel fica inteiro preso na mão que existe e rasga pela hora. Sem nenhuma,
+  // as duas ficam paradas no meio do quadro, a um terço da altura. O vídeo nunca quebra por isso.
+  var maosDoPapel = function (maos, W) {
+    var E = maos && maos.esquerda, D = maos && maos.direita;
+    var semE = !E || E.vazio, semD = !D || D.vazio;
+    if (!semE && !semD) return { E: E, D: D, completou: false };
+    var abre = 0.8 * W, buraco = (!semE ? E : !semD ? D : {}).buraco || 0.2;
+    if (semE && semD) {
+      var y = 1920 / 3;
+      return { E: criar(paradaEm(540 - abre / 2, y), { buraco: buraco }), D: criar(paradaEm(540 + abre / 2, y), { buraco: buraco }), completou: true };
+    }
+    if (semE) return { E: criar(deslocada(D.serie, -abre), { buraco: buraco }), D: D, completou: true };
+    return { E: E, D: criar(deslocada(E.serie, abre), { buraco: buraco }), completou: true };
+  };
+
   // O papel preso pelas duas mãos (pela pinça de cada uma): inteiro, pende do meio das duas; no
   // gesto (rasga), rasga de cima para baixo; cada metade fica pendurada na sua mão e balança; em
   // solta, as mãos abrem e as metades caem balançando, para fora do quadro (nunca somem debaixo da
@@ -239,10 +283,14 @@
   //     pedaço, que balança pouco), segue (0 a 1, padrão 0: quanto o pedaço gira com o punho; no
   //     rasgo o punho torce e o papel não acompanha), final (velocidade de queda, px/s), rasga (s, o instante do gesto), solta (s, ou nada), duracao e cede (o rasgo),
   //     ponto ('pinca'), semente.
+  // solta antes de rasga vale rasga: o papel rasga e cai na mesma hora (nunca sai voando).
+  // Devolve também completou: true quando faltou mão medida e o papel usou a mão de reserva.
   var papel = function (maos, op) {
+    op = op || {};
     var W = op.largura || 540, H = op.altura || 600, AY = 0.03 * H;
     var ponto = op.ponto || 'pinca', rasga = op.rasga === undefined ? Infinity : op.rasga, solta = op.solta === undefined ? Infinity : op.solta;
-    var E = maos.esquerda, D = maos.direita;
+    if (solta < rasga) solta = rasga;
+    var duas = maosDoPapel(maos, W), E = duas.E, D = duas.D;
     var duracao = op.duracao || 0.22;
     var mao = function (lado, t) { return (lado < 0 ? E : D).preso(Math.min(t, solta), { ponto: ponto }); };
     // Onde cada dedo segura, da borda: o que foi pedido, ou a distância entre as duas mãos no gesto
@@ -344,7 +392,7 @@
       }
       return e;
     };
-    return { em: em, desenhar: desenhar, linha: linha, largura: W, altura: H, noMundo: noMundo };
+    return { em: em, desenhar: desenhar, linha: linha, largura: W, altura: H, noMundo: noMundo, completou: duas.completou };
   };
 
   // ---------- corda ----------

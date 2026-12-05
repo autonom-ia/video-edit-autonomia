@@ -57,13 +57,19 @@
   var SAIDA = D.saidaTela || 0.36;
   var desenhos = [];
   // Canvas da camada por cima da mão (ctx.sombraNaMao): aparece só com a tela no ar e começa
-  // limpo a cada quadro, antes dos desenhos.
+  // limpo a cada quadro, antes dos desenhos. Ele fica fora do elemento da tela, então copia a
+  // opacidade dela: na chegada e na saída padrão, a sombra some junto com o objeto.
   var sobres = [];
+  var opacidadeDe = function (el) {
+    if (!el || typeof gsap === 'undefined' || typeof gsap.getProperty !== 'function') return 1;
+    var o = Number(gsap.getProperty(el, 'opacity'));
+    return isFinite(o) ? Math.max(0, Math.min(1, o)) : 1;
+  };
   var desenharEm = function (t) {
     sobres.forEach(function (s) {
       var noAr = t >= s.de - 1e-6 && t <= s.ate + 1e-6;
       s.el.style.visibility = noAr ? 'visible' : 'hidden';
-      if (noAr) { var g = s.el.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.el.width, s.el.height); }
+      if (noAr) { s.el.style.opacity = String(opacidadeDe(s.tela)); var g = s.el.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.el.width, s.el.height); }
     });
     desenhos.forEach(function (d) { if (t >= d.de - 1e-6 && t <= d.ate + 1e-6) d.fn(t); });
   };
@@ -167,14 +173,15 @@
       // #telas-sobre-mao); sem ela, por cima da própria tela
       var canvasSobre = function () {
         if (sobre) return sobre;
-        var pai = document.getElementById('telas-sobre-mao') || document.querySelector(t.sel);
+        var camadaSobre = document.getElementById('telas-sobre-mao');
+        var pai = camadaSobre || document.querySelector(t.sel);
         if (!pai || typeof document.createElement !== 'function') return null;
         var c = document.createElement('canvas');
         c.width = 1080; c.height = 1920; c.className = 'sobre-a-mao'; c.id = 'sobre-' + t.id;
         c.style.position = 'absolute'; c.style.left = '0px'; c.style.top = '0px'; c.style.width = '1080px'; c.style.height = '1920px'; c.style.pointerEvents = 'none';
         pai.appendChild(c);
         sobre = c;
-        sobres.push({ el: c, de: noAr.de, ate: noAr.ate });
+        sobres.push({ el: c, de: noAr.de, ate: noAr.ate, tela: camadaSobre ? document.querySelector(t.sel) : null });
         return c;
       };
       livres[t.id](tl, {
@@ -198,6 +205,8 @@
           return {
             em: function (tempo) { var e = p.em(tempo); return junta(e, { pose: poseNaTela(e.pose, naTela), esquerda: poseNaTela(e.esquerda, naTela), direita: poseNaTela(e.direita, naTela) }); },
             desenhar: function (g, tempo, folha, op2) { return p.desenhar(g, tempo, folha, baseDe(naTela), op2); },
+            // true quando faltou mão medida no trecho e o papel usou a mão de reserva (preso.js)
+            completou: p.completou,
           };
         },
         // Corda que passa entre os dedos, com a ponta pendurada do outro lado (preso.js).
