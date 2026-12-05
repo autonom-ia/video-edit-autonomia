@@ -46,6 +46,25 @@ export function pedidoQueVale({ pedido, motor }) {
   return pedido && pedido !== motor ? '' : pedido;
 }
 
+// O motivo do aviso RECORTE_MAC_INDISPONIVEL ('' quando não cabe): o projeto quer o Mac e ele não
+// está neste computador. Vale com ou sem cena para fazer: com tudo pronto, a rodada respondia ok sem
+// aviso, e quem lia achava que tinha trocado para o recorte do Mac. (Swift que não compila avisa à
+// parte, com motivo nao_compilou.)
+export function macIndisponivel({ escolha, motivo }) {
+  return escolha === 'mac' && (motivo === 'sistema' || motivo === 'sem_ferramentas') ? motivo : '';
+}
+
+// O motor que fica guardado no manifesto ('' = nenhum, o de sempre). Pedir o Mac num computador sem
+// ele (motivo sistema ou sem_ferramentas) não grava nada: o manifesto não diz um motor que não pode
+// ser usado ali. Já guardado (o projeto escolheu o Mac num Mac), abrir a pasta num computador sem ele
+// não apaga a escolha. Mac com as ferramentas cujo Swift não compilou continua guardado: o estúdio
+// tenta compilar de novo sozinho mais tarde (RECORTE_MAC_INDISPONIVEL, nao_compilou). --motor padrao apaga.
+export function motorParaGuardar({ escolha, motivo, guardado }) {
+  if (escolha !== 'mac') return '';
+  if (guardado === 'mac') return 'mac';
+  return macIndisponivel({ escolha, motivo }) ? '' : 'mac';
+}
+
 // Ferramentas da Apple: "xcode-select -p" responde a pasta sem abrir a janela de instalação (o
 // "swiftc" solto, num Mac sem elas, abre). Fora do Mac, nem pergunta.
 export async function temFerramentasDaApple(plataforma = process.platform) {
@@ -243,7 +262,8 @@ export function argumentosDeGravacao(destino, quadros, crf) {
 }
 
 // Liga programas em fila (a saída de um na entrada do próximo) e espera todos. A última etapa pode
-// guardar a saída (guardar: true). Devolve { ok, etapas: [{ nome, codigo, erro }], saida: Buffer }.
+// guardar a saída (guardar: true). Devolve { ok, etapas: [{ nome, codigo, erro }], saida: Buffer,
+// tempoEsgotado }.
 export function encadear(etapas, { timeoutMs = 2 * 60 * 60 * 1000 } = {}) {
   return new Promise((resolve) => {
     const env = ambienteFilhos();
@@ -253,12 +273,17 @@ export function encadear(etapas, { timeoutMs = 2 * 60 * 60 * 1000 } = {}) {
     const pedacos = [];
     let abertos = etapas.length;
     let encerrado = false;
-    const relogio = setTimeout(() => filhos.forEach((f) => f && f.kill('SIGKILL')), timeoutMs);
+    // tempo esgotado: mata as etapas e diz que foi o tempo (o código -1 sozinho escondia a causa)
+    let tempoEsgotado = false;
+    const relogio = setTimeout(() => {
+      tempoEsgotado = true;
+      filhos.forEach((f) => f && f.kill('SIGKILL'));
+    }, timeoutMs);
     const fechar = () => {
       if (encerrado) return;
       encerrado = true;
       clearTimeout(relogio);
-      resolve({ ok: resultado.every((r) => r.codigo === 0), etapas: resultado, saida: Buffer.concat(pedacos) });
+      resolve({ ok: resultado.every((r) => r.codigo === 0), etapas: resultado, saida: Buffer.concat(pedacos), tempoEsgotado, timeoutMs });
     };
     etapas.forEach((e, k) => {
       let filho;
@@ -327,5 +352,6 @@ export function encadear(etapas, { timeoutMs = 2 * 60 * 60 * 1000 } = {}) {
 export function erroDaFila(r) {
   const falharam = r.etapas.filter((e) => e.codigo !== 0).sort((a, b) => Number(a.derrubada) - Number(b.derrubada) || a.ordem - b.ordem);
   const etapa = falharam[0] || r.etapas[r.etapas.length - 1];
-  return `${etapa.nome}: ${ultimasLinhas(etapa.erro, 6) || `saiu com ${etapa.codigo}`}`;
+  const tempo = r.tempoEsgotado ? `tempo esgotado (${Math.round(r.timeoutMs / 60000)} min); ` : '';
+  return `${tempo}${etapa.nome}: ${ultimasLinhas(etapa.erro, 6) || `saiu com ${etapa.codigo}`}`;
 }

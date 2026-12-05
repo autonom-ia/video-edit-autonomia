@@ -22,7 +22,7 @@ import { falha, aviso } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
 import { escreverJson, lerJson } from '../lib/json.mjs';
 import { RECORTE, RECORTE_MAC, MASTER } from '../lib/regras.mjs';
-import { MOTORES, motorDoProjeto, escolherMotor, pedidoQueVale, pastaDasFerramentas, prepararPrograma, versaoDoPrograma, lerTrechosDoTronco, troncoDaCena, troncoForaDasCenas, relatoDoTronco, jeitoMudou, passoDaPlaca, placaServe, reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila } from '../lib/recorte-mac.mjs';
+import { MOTORES, motorDoProjeto, escolherMotor, pedidoQueVale, macIndisponivel, motorParaGuardar, pastaDasFerramentas, prepararPrograma, versaoDoPrograma, lerTrechosDoTronco, troncoDaCena, troncoForaDasCenas, relatoDoTronco, jeitoMudou, passoDaPlaca, placaServe, reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila } from '../lib/recorte-mac.mjs';
 import { cenaForaDoTake, cenasSoParaMedir, trechosDoRecorte, conferirRecortes, assinaturaDoTake, arquivosDoTrecho, lerManifesto, MANIFESTO, AMOSTRA_ALFA, filtroDaTira, tiraDoTrecho, pessoaNoAlfa, pessoaComTrilha, PASSO_DA_TRILHA, PESSOA_PADRAO } from '../lib/recorte.mjs';
 
 // A pessoa a cada PASSO_DA_TRILHA quadros (0,5 s), para efeitos que acompanham a cabeça.
@@ -301,10 +301,6 @@ export default async function recortar({ opcoes }) {
   // Efeito sem recorte também mira no rosto: mede a pessoa num quadro só, na mesma carga do modelo.
   const medidas = anotados.take === assinatura ? anotados.pessoas || {} : {};
   const medir = cenasSoParaMedir(dados.cenas, trechos).filter((t) => opcoes.tudo || !medidas[t.id] || Math.abs(medidas[t.id].inicio - t.inicio) > 1e-3);
-  const antigo = lerManifesto(pasta);
-  // a escolha do motor é do projeto, não do take: sobrevive a um take regravado
-  const guardar = escolha === 'mac' ? { motor: 'mac' } : {};
-  let manifesto = { take: assinatura, ...guardar, trechos: antigo.take === assinatura ? { ...antigo.trechos } : {}, pessoas: antigo.take === assinatura ? { ...(antigo.pessoas || {}) } : {} };
   let programa = null;
   if (motor === 'mac' && (fazer.length || medir.length)) {
     // pedir --motor mac tenta compilar de novo, mesmo com uma falha guardada
@@ -317,7 +313,15 @@ export default async function recortar({ opcoes }) {
       fazer = aFazer(motor);
     }
   }
-  if (motor !== 'mac' && (fazer.length || medir.length) && (motivo === 'sem_ferramentas' || motivo === 'sistema')) avisos.push(aviso('RECORTE_MAC_INDISPONIVEL', { motivo }));
+  // o projeto quer o Mac e ele não está aqui: avisa sempre, até com tudo pronto
+  const indisponivel = macIndisponivel({ escolha, motivo });
+  if (indisponivel) avisos.push(aviso('RECORTE_MAC_INDISPONIVEL', { motivo: indisponivel }));
+  const antigo = lerManifesto(pasta);
+  // a escolha do motor é do projeto, não do take: sobrevive a um take regravado. Pedir o Mac num
+  // computador sem ele não grava 'mac'
+  const guardado = motorParaGuardar({ escolha, motivo, guardado: anotados.motor });
+  const guardar = guardado ? { motor: guardado } : {};
+  let manifesto = { take: assinatura, ...guardar, trechos: antigo.take === assinatura ? { ...antigo.trechos } : {}, pessoas: antigo.take === assinatura ? { ...(antigo.pessoas || {}) } : {} };
   if (motor !== 'mac' && tronco.length) avisos.push(aviso('RECORTE_TRONCO_SEM_MAC', { tronco: String(opcoes.tronco) }));
   // trecho do --tronco que não cai em nenhuma cena recortada não conserta nada: avisa, com os tempos
   const troncoFora = motor === 'mac' ? troncoForaDasCenas(tronco, trechos) : [];
@@ -340,7 +344,7 @@ export default async function recortar({ opcoes }) {
     // nada a refazer, mas a escolha do motor mudou: fica guardada para a próxima rodada
     if ((anotados.motor || '') !== (guardar.motor || '') && fs.existsSync(path.join(pasta, MANIFESTO))) escreverJson(path.join(pasta, MANIFESTO), { ...anotados, motor: guardar.motor });
   }
-  if (!fazer.length && !medir.length) return { ok: true, resumo: 'Os recortes já estavam prontos.', avisos, arquivos: { recorte: projeto.rel(RECORTE.pasta) }, dados: { recortados: [], prontos: trechos.map((t) => t.id), tiras: await tiras() } };
+  if (!fazer.length && !medir.length) return { ok: true, resumo: 'Os recortes já estavam prontos.', avisos, arquivos: { recorte: projeto.rel(RECORTE.pasta) }, dados: { recortados: [], prontos: trechos.map((t) => t.id), motor, tiras: await tiras() } };
 
   const inicio = Date.now();
   const temp = path.join(pasta, 'temp');

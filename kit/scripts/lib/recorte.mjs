@@ -196,8 +196,11 @@ export function filtroDaTira(pessoa, quadros, { largura: L, altura: A } = MASTER
   // o verde vem por baixo de cada quadro; o trim fecha nos n quadros (com overlay=shortest=1 o último
   // quadro se perdia e a tira saía com um buraco no fim)
   const fundo = (w, h, nome) => `color=c=${TIRA.cor}:s=${w}x${h}:r=${MASTER.fps},format=rgba[${nome}]`;
+  // tempo exato de 30 fps depois do trim (settb + setpts=N): o WebM guarda o tempo em milissegundos
+  // (0, 33, 67…) e o fundo a 30 fps cai em 66,67 ms; sem isso o overlay repetia um quadro e perdia o
+  // seguinte, e a piscada de um quadro sumia da tira
   const filtro = [
-    `[0:v]trim=start_frame=${inicio}:end_frame=${inicio + n},setpts=PTS-STARTPTS,format=rgba,split=2[a][b]`,
+    `[0:v]trim=start_frame=${inicio}:end_frame=${inicio + n},settb=1/${MASTER.fps},setpts=N,format=rgba,split=2[a][b]`,
     `[a]crop=${c.w}:${c.h}:${c.x}:${c.y},scale=${larguraCabeca}:${alto(c, larguraCabeca)}:flags=lanczos[a2]`,
     `[b]crop=${t.w}:${t.h}:${t.x}:${t.y},scale=${larguraTronco}:${alto(t, larguraTronco)}[b2]`,
     fundo(larguraCabeca, alto(c, larguraCabeca), 'fa'),
@@ -206,7 +209,7 @@ export function filtroDaTira(pessoa, quadros, { largura: L, altura: A } = MASTER
     `[fb][b2]overlay,trim=end_frame=${n},tile=${n}x1:padding=${sep}:color=white,pad=${largura}:ih:0:0:white[tb]`,
     '[ta][tb]vstack',
   ].join(';');
-  return { inicio, quadros: n, filtro, cabeca: c, tronco: t, escala: larguraCabeca / c.w, largura };
+  return { inicio, quadros: n, filtro, cabeca: c, tronco: t, escala: larguraCabeca / c.w, largura, alturaCabeca: alto(c, larguraCabeca), alturaTronco: alto(t, larguraTronco) };
 }
 
 export function tiraDoTrecho(pastaRecorte, id) {
