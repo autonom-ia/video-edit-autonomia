@@ -56,11 +56,16 @@
     if (t.entradaPropria) tl.set(t.sel, { opacity: 1 }, t.entrada);
     else tl.fromTo(t.sel, { opacity: 0, y: 26, scale: 0.94, filter: 'blur(8px)' }, { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.6, ease: P }, t.entrada);
     if (t.tipo === 'midia' && existe(t.sel + ' .midia-conteudo')) {
-      // a mídia nunca fica parada: aproximação lenta durante todo o tempo no ar
-      tl.fromTo(t.sel + ' .midia-conteudo', { scale: 1 }, { scale: 1.06, duration: Math.max(0.5, t.sai - t.entrada), ease: 'none' }, t.entrada);
+      // a mídia nunca fica parada: aproximação lenta durante todo o tempo no ar. Mídia longa vem em
+      // partes de até 8 s, e o movimento vai e volta a cada parte (com uma parte só, aproxima e pronto).
+      var varias = t.partes.length > 1;
+      t.partes.forEach(function (p, k) {
+        var ida = k % 2 === 0;
+        tl.fromTo(t.sel + ' .midia-conteudo', { scale: ida ? 1 : 1.06 }, { scale: ida ? 1.06 : 1, duration: Math.max(0.5, p.ate - p.de), ease: varias ? 'sine.inOut' : 'none' }, p.de);
+      });
     }
     if (t.tipo === 'livre' && typeof livres[t.id] === 'function') {
-      livres[t.id](tl, { sel: t.sel, el: document.querySelector(t.sel), entrada: t.entrada, entra: t.entra, sai: t.sai, duracao: t.sai - t.entrada });
+      livres[t.id](tl, { sel: t.sel, el: document.querySelector(t.sel), entrada: t.entrada, entra: t.entra, sai: t.sai, duracao: t.sai - t.entrada, partes: t.partes });
     }
     t.itens.forEach(function (it) {
       tl.set(it.sel, { opacity: 0 }, 0);

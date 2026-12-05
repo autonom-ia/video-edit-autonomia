@@ -11,6 +11,10 @@ import { COR_DO_QUADRO, filtroDoQuadro, resumoDoVideo, quadrosDaImagem, sondar }
 import { noQuadroDaLinha, montarTelas, montarEfeitos, montarComposicao, SAIDA_DA_TELA_S } from '../scripts/lib/composicao.mjs';
 import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
 import { RITMO } from '../scripts/lib/regras.mjs';
+import { partesDaTela, validarCenas } from '../scripts/lib/cenas.mjs';
+import { momentos } from '../scripts/comandos/quadros.mjs';
+
+const MENSAGENS = JSON.parse(fs.readFileSync(new URL('../mensagens.json', import.meta.url), 'utf8'));
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(AQUI, '..', 'scripts');
@@ -229,4 +233,61 @@ test('vídeo com o som mais comprido que a imagem: o resumo conta os quadros da 
   } finally {
     fs.rmSync(pasta, { recursive: true, force: true });
   }
+});
+
+// ---------- tela livre longa dividida pelo motor ----------
+
+test('partes da tela: até 8 s cada, iguais, sem buraco entre elas', () => {
+  assert.deepEqual(partesDaTela(2, 10), [{ entra: 2, sai: 10 }], 'até 8 s fica inteira');
+  assert.deepEqual(partesDaTela(0, 9.867), [{ entra: 0, sai: 4.934 }, { entra: 4.934, sai: 9.867 }]);
+  for (const [entra, sai] of [[0, 50.7], [3.2, 19.5], [1, 25.01]]) {
+    const partes = partesDaTela(entra, sai);
+    assert.equal(partes.length, Math.ceil((sai - entra) / 8));
+    assert.equal(partes[0].entra, entra);
+    assert.equal(partes[partes.length - 1].sai, sai);
+    partes.forEach((p, k) => {
+      assert.ok(p.sai - p.entra <= 8 + 1e-6, `${entra}-${sai}: parte ${k + 1} tem ${p.sai - p.entra} s`);
+      if (k) assert.equal(p.entra, partes[k - 1].sai);
+    });
+  }
+});
+
+test('tela livre e mídia de mais de 8 s não reprovam: o motor divide e avisa; tela do molde continua com 4 s', () => {
+  const longa = cenasDeTeste([{ id: 't01', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'Gravação real da tela' }, entra: 0.5, sai: 13.9 }]);
+  const r = validarCenas(longa);
+  assert.deepEqual(r.problemas, []);
+  const aviso = r.avisos.find((a) => a.codigo === 'TELA_DIVIDIDA');
+  assert.deepEqual(aviso.dados, { tela: 't01', segundos: 13.4, partes: 2 });
+  const card = cenasDeTeste([{ id: 't01', tipo: 'card', campos: { texto: 'Pronto' }, entra: 3, sai: 7.5 }]);
+  assert.ok(validarCenas(card).problemas.some((p) => p.problema.includes('o máximo é 4 s')));
+  assert.ok(MENSAGENS.TELA_DIVIDIDA && MENSAGENS.TELA_DIVIDIDA.acao.includes('ctx.partes'));
+});
+
+test('montar: tela longa vai em partes de quadro inteiro, da entrada à saída', () => {
+  const dados = cenasDeTeste([
+    { id: 't01', tipo: 'livre', campos: { arquivo: 'telas-livres/t01.html', descricao: 'x', entrada: 'propria' }, entra: 0.2, sai: 14.1 },
+    { id: 't02', tipo: 'card', campos: { texto: 'Pronto' }, entra: 3, sai: 5 },
+  ]);
+  const r = montarTelas(dados, null, { livres: { t01: '<div></div>' }, duracao: 14.2 });
+  const [longa, curta] = r.info;
+  assert.equal(longa.partes.length, 2);
+  assert.equal(longa.partes[0].de, longa.entrada);
+  assert.equal(longa.partes[1].ate, longa.sai);
+  assert.equal(longa.partes[0].ate, longa.partes[1].de);
+  assert.equal(quadroQueDispara(longa.partes[1].de), Math.round(7.15 * 30), 'a segunda parte começa num quadro inteiro');
+  assert.deepEqual(curta.partes, [{ de: curta.entrada, ate: curta.sai }]);
+});
+
+test('a folha de quadros fotografa o começo de cada parte da tela longa', () => {
+  const dados = cenasDeTeste([{ id: 't01', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'x' }, entra: 0.5, sai: 13.9 }]);
+  const rotulos = momentos(dados, 14.2, 'cenas,transicoes').map((m) => m.rotulo);
+  assert.ok(rotulos.includes('t01 entra') && rotulos.includes('t01 parte 2'));
+});
+
+test('o molde passa as partes para a tela livre e mexe a mídia em cada parte', () => {
+  const animacao = fs.readFileSync(path.join(AQUI, '..', 'molde', 'reel', 'animacao.js'), 'utf8');
+  assert.ok(animacao.includes('partes: t.partes'));
+  assert.ok(animacao.includes('t.partes.forEach'));
+  const telas = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'telas.mjs'), 'utf8');
+  assert.ok(telas.includes('partes:${partes}'), 'a foto da tela livre também recebe as partes');
 });

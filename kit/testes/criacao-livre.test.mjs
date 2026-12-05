@@ -142,7 +142,7 @@ test('caminho do arquivo não sai da pasta do projeto', () => {
   assert.equal(tipoDeMidia('a.txt'), null);
 });
 
-test('cenas com tela livre e mídia: aprovam com arquivo certo e até 8 s no ar', () => {
+test('cenas com tela livre e mídia: aprovam com arquivo certo', () => {
   const pasta = projetoTemporario({ 'telas-livres/t02.html': FRAGMENTO_BOM, 'midia/gravacao.mp4': 'x' });
   const telas = [
     { id: 't02', tipo: 'livre', campos: { arquivo: 'telas-livres/t02.html', descricao: 'O Codex recebe a frase' }, entra: 5.2, sai: 9.8 },
@@ -152,12 +152,11 @@ test('cenas com tela livre e mídia: aprovam com arquivo certo e até 8 s no ar'
   assert.deepEqual(problemas, []);
 });
 
-test('cenas com tela livre: arquivo faltando, sem descrição ou mais de 8 s reprova', () => {
+test('cenas com tela livre: arquivo faltando, sem descrição ou entrada desconhecida reprova', () => {
   const pasta = projetoTemporario({ 'telas-livres/t02.html': FRAGMENTO_BOM });
   const casos = [
     { id: 't02', tipo: 'livre', campos: { arquivo: 'telas-livres/nao-existe.html', descricao: 'x' }, entra: 5, sai: 8 },
     { id: 't02', tipo: 'livre', campos: { arquivo: 'telas-livres/t02.html' }, entra: 5, sai: 8 },
-    { id: 't02', tipo: 'livre', campos: { arquivo: 'telas-livres/t02.html', descricao: 'x' }, entra: 0.5, sai: 9.5 },
     { id: 't02', tipo: 'livre', campos: { arquivo: 'telas-livres/t02.html', descricao: 'x', entrada: 'louca' }, entra: 5, sai: 8 },
     { id: 't02', tipo: 'midia', campos: { arquivo: 'telas-livres/t02.html', descricao: 'x' }, entra: 5, sai: 8 },
   ];

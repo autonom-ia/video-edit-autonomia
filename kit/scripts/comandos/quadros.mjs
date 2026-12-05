@@ -10,6 +10,7 @@ import { ffmpeg, ffmpegOk, sondar, resumoDoVideo, filtroDoQuadro } from '../lib/
 import { fotografar } from '../lib/hyperframes.mjs';
 import { fotografarHtml, folhaDeQuadros } from '../lib/chrome.mjs';
 import { arred } from '../lib/texto.mjs';
+import { partesDaTela } from '../lib/cenas.mjs';
 import { progresso } from '../lib/executar.mjs';
 
 const r2 = (n) => arred(n, 2);
@@ -27,7 +28,13 @@ export function momentos(cenas, duracao, tipo) {
     if (faixa !== null && c.faixa !== faixa) lista.push({ t: r2(c.inicio + 0.3), rotulo: `${c.id} troca` });
     faixa = c.faixa;
   }
-  for (const t of cenas.telas || []) lista.push({ t: r2(t.entra + 0.3), rotulo: `${t.id} entra` });
+  for (const t of cenas.telas || []) {
+    lista.push({ t: r2(t.entra + 0.3), rotulo: `${t.id} entra` });
+    // tela longa, dividida em partes: um quadro no começo de cada parte (Issue #51)
+    if (typeof t.entra === 'number' && t.sai > t.entra) {
+      partesDaTela(t.entra, t.sai).slice(1).forEach((p, k) => lista.push({ t: r2(p.entra + 0.3), rotulo: `${t.id} parte ${k + 2}` }));
+    }
+  }
   // efeito de cena: a chegada e a saída, além do meio da cena
   for (const c of cenas.cenas || []) {
     if (!c.efeito) continue;

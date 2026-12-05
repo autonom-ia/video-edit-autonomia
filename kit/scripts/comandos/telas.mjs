@@ -7,7 +7,7 @@ import { RAIZ } from '../lib/caminhos.mjs';
 import { abrirProjeto, exigirArquivo, lerBriefing, lerMarca, mudarEtapa } from '../lib/projeto.mjs';
 import { lerJson } from '../lib/json.mjs';
 import { reprovado } from '../lib/saida.mjs';
-import { validarCenas, faixaNoInstante, tamanhoPorFaixa } from '../lib/cenas.mjs';
+import { validarCenas, faixaNoInstante, tamanhoPorFaixa, partesDaTela } from '../lib/cenas.mjs';
 import { htmlDaTela, htmlDaMidia } from '../lib/telas.mjs';
 import { paginaDeAmostra, fotografarPagina, conferirEstouro } from '../lib/amostra.mjs';
 import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia } from '../lib/telas-livres.mjs';
@@ -37,7 +37,8 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
   const scripts = ['gsap', ...pluginsCitados(fragmento)].map((nome) => `<script src="${urlDe(path.join(gsap, `${nome}.min.js`))}"></script>`);
   const duracao = Math.max(0.5, tela.sai - tela.entra);
   const instante = Math.max(0.3, Math.min(duracao * 0.7, duracao - 0.4));
-  const rodar = `<script>(function(){var f=(window.__telaLivre||{})[${JSON.stringify(tela.id)}];if(typeof f!=='function'||typeof gsap==='undefined')return;var tl=gsap.timeline({paused:true});var sel=${JSON.stringify(`#tela-${tela.id}`)};f(tl,{sel:sel,el:document.querySelector(sel),entrada:0,entra:0,sai:${duracao},duracao:${duracao}});tl.seek(${instante});})();</script>`;
+  const partes = JSON.stringify(partesDaTela(0, duracao).map((p) => ({ de: p.entra, ate: p.sai })));
+  const rodar = `<script>(function(){var f=(window.__telaLivre||{})[${JSON.stringify(tela.id)}];if(typeof f!=='function'||typeof gsap==='undefined')return;var tl=gsap.timeline({paused:true});var sel=${JSON.stringify(`#tela-${tela.id}`)};f(tl,{sel:sel,el:document.querySelector(sel),entrada:0,entra:0,sai:${duracao},duracao:${duracao},partes:${partes}});tl.seek(${instante});})();</script>`;
   return { tela: `${scripts.join('')}${htmlDaTela(tela, { fragmento: html })}${rodar}` };
 }
 

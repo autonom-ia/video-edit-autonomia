@@ -21,7 +21,8 @@ export const RITMO = Object.freeze({
   paradoMaxS: 2.0,
   telaMaxS: 4.0,
   // Tela livre e mídia (gravação de tela, imagem): o movimento é do próprio conteúdo, então
-  // podem ficar mais tempo. Quem confere se nada fica parado é a folha de quadros e o QA.
+  // podem ficar mais tempo. Passando disto, o motor divide o tempo em partes de até 8 s
+  // (partesDaTela, Issue #51). Quem confere se nada fica parado é a folha de quadros e o QA.
   telaLivreMaxS: 8.0,
   faixaCheiaMaxS: 3.5,
   cardLarguraPct: 90,

@@ -4,7 +4,7 @@
 import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MASTER } from './regras.mjs';
 import { gruposDeLegenda, tempoDosGrupos, legendaY, corDaLegenda } from './legenda.mjs';
 import { htmlDaTela, htmlDaMidia, itensDaTela } from './telas.mjs';
-import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho } from './cenas.mjs';
+import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho, partesDaTela } from './cenas.mjs';
 import { fichaDoEfeito } from './efeitos.mjs';
 import { pessoaDaCena } from './recorte.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
@@ -194,7 +194,10 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
       barra = { sel: `#${tela.id}-barra`, de: Math.round((tela.campos.atual / total) * 100), para: Math.round(((tela.campos.atual + 1) / total) * 100), t: r3(entrada + 0.3) };
     }
     const entradaPropria = tela.tipo === 'livre' && (tela.campos || {}).entrada === 'propria';
-    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada, entra: r3(tela.entra), sai: r3(tela.sai), some, itens, barra, faixa, entradaPropria });
+    // Partes de até 8 s (tela livre ou mídia longa, Issue #51), da entrada à saída, em quadro inteiro.
+    const pedacos = partesDaTela(tela.entra, tela.sai);
+    const partes = pedacos.map((p, n) => ({ de: n === 0 ? entrada : noQuadroDaLinha(p.entra), ate: n === pedacos.length - 1 ? r3(tela.sai) : noQuadroDaLinha(p.sai) }));
+    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada, entra: r3(tela.entra), sai: r3(tela.sai), some, partes, itens, barra, faixa, entradaPropria });
   });
   return { html: htmls.join('\n'), htmlMidias: htmlsMidia.join('\n'), info };
 }

@@ -40,7 +40,7 @@ Um Reel falado bem editado é um bolo de 5 camadas, uma em cima da outra. O alun
 - Uma tela nova a cada 2 a 4 s, entrando na palavra que a nomeia (o kit adianta uns 4 quadros).
 - **A tela mostra acontecendo o que a fala diz.** Fala "abro o Codex": aparece o Codex abrindo. Fala "aprova as caixinhas": aparece a caixinha. Na ordem de força: a gravação de tela do aluno (`midia`), a tela redesenhada a partir da referência real (`livre`), a tela do molde.
 - Uma direção de arte só no vídeo inteiro: as cores e as letras da marca nos cartões e nos textos. A tela de um app real tem a cara do app.
-- Tela do molde fica no ar até 4 s; tela livre e mídia, até 8 s, desde que nada fique parado mais de 2 s.
+- Tela do molde fica no ar até 4 s. Tela livre e mídia podem ficar mais: passando de 8 s, o estúdio divide o tempo em partes de até 8 s (`TELA_DIVIDIDA`), e nada fica parado mais de 2 s em nenhuma delas.
 - Aqui no estúdio: **sem selo de "simulação"** e sem etiqueta de "fictício". O conteúdo dentro da tela é inventado por nós: nome comum, nada de cliente real, número só com prova.
 - **App que o aluno usa de verdade e cita na fala aparece como é**, a partir da referência pesquisada: nome, logo, cores e desenho. Declare em `apps_reais`. App que ele não usa não entra só para enfeitar.
 - Aqui no estúdio: número na tela só com prova, redondo, com a origem anotada no campo `origem`, que nunca aparece.
@@ -110,8 +110,8 @@ Palavras contadas por espaço:
 | `notificacao` | `app`, `texto` | `app` é "Mensagens", "E-mail" ou "Agenda" · até 35 |
 | `cta` | `palavra`, `frase` | 1 palavra · até 8 |
 | `checklist` | `titulo` (opcional), `itens` | título até 6 · de 2 a 20 itens de até 4 · contador grande que sobe a cada item marcado; acima de 8 itens, duas colunas. Bom no fim de uma série, para recapitular |
-| `livre` | `arquivo`, `descricao`, `entrada` (opcional) | `arquivo` = `telas-livres/<id>.html` no projeto · `descricao` em uma frase · `entrada` = `padrao` ou `propria` · até 8 s no ar. Veja `guias/tela-livre.md` |
-| `midia` | `arquivo`, `descricao`, `encaixe` (opcional) | `arquivo` = `midia/<nome>` preparado pelo `./estudio midia` · `encaixe` = `cobrir` ou `conter` · até 8 s no ar |
+| `livre` | `arquivo`, `descricao`, `entrada` (opcional) | `arquivo` = `telas-livres/<id>.html` no projeto · `descricao` em uma frase · `entrada` = `padrao` ou `propria` · mais de 8 s no ar vira partes de até 8 s (`ctx.partes`). Veja `guias/tela-livre.md` |
+| `midia` | `arquivo`, `descricao`, `encaixe` (opcional) | `arquivo` = `midia/<nome>` preparado pelo `./estudio midia` · `encaixe` = `cobrir` ou `conter` · mais de 8 s no ar vira partes de até 8 s, com a aproximação indo e voltando |
 
 Nunca use a chave `etiqueta`. Ela existia para escrever "simulação" na tela e foi proibida.
 

@@ -391,6 +391,10 @@
     "texto": "Uma tela do plano passa do fim do vídeo.",
     "acao": "Veja dados.problemas. Ajuste \"sai\" da tela para antes do fim do vídeo e monte de novo."
   },
+  "TELA_DIVIDIDA": {
+    "texto": "Uma tela fica mais de 8 segundos no ar. O estúdio dividiu o tempo dela em partes.",
+    "acao": "Veja dados.tela, dados.segundos e dados.partes. Confira na folha de quadros (./estudio quadros) que cada parte mostra algo mudando, sem nada parado mais de 2 s. Na tela livre, use ctx.partes para trocar o que ela mostra a cada parte."
+  },
   "TELA_ESTOUROU": {
     "texto": "Um texto ficou grande demais para a tela. Vou encurtar.",
     "acao": "Abra a imagem de cada tela em dados.problemas, encurte o texto ou aumente a faixa, e rode ./estudio telas de novo."
