@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import {
   FONTE_SWIFT, MOTORES, escolherMotor, lerTrechosDoTronco, troncoNaCena, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe,
   reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila, versaoDoPrograma, caminhoDoPrograma,
-  temFerramentasDaApple,
+  temFerramentasDaApple, pastaDasFerramentas, tentarDeNovo,
 } from '../scripts/lib/recorte-mac.mjs';
 import { RECORTE_MAC, MASTER } from '../scripts/lib/regras.mjs';
 import { pessoaNoAlfa, AMOSTRA_ALFA, filtroDaTira, tiraDoTrecho, TIRA } from '../scripts/lib/recorte.mjs';
@@ -29,6 +29,23 @@ test('motor: Mac com as ferramentas usa o recorte do Mac; o resto fica no de sem
 test('fora do Mac nem pergunta pelas ferramentas da Apple', async () => {
   assert.equal(await temFerramentasDaApple('win32'), false);
   assert.equal(await temFerramentasDaApple('linux'), false);
+  assert.equal(await pastaDasFerramentas('win32'), '');
+});
+
+test('compilação que falhou: espera antes de tentar de novo, menos quando algo mudou', () => {
+  const hora = 3600 * 1000;
+  const anotada = { erro: 'x', quando: 1000 * hora, ferramentas: '/Library/Developer/CommandLineTools' };
+  // logo depois da falha, com as mesmas ferramentas: não tenta (não perde tempo a cada rodada)
+  assert.equal(tentarDeNovo({ anotada, agora: anotada.quando + hora, ferramentas: anotada.ferramentas, forcar: false }), false);
+  // --motor mac pede de novo na hora
+  assert.equal(tentarDeNovo({ anotada, agora: anotada.quando + hora, ferramentas: anotada.ferramentas, forcar: true }), true);
+  // instalou ou trocou o Xcode
+  assert.equal(tentarDeNovo({ anotada, agora: anotada.quando + hora, ferramentas: '/Applications/Xcode.app/Contents/Developer', forcar: false }), true);
+  // passou o tempo de espera (licença aceita, bloqueio liberado)
+  assert.equal(tentarDeNovo({ anotada, agora: anotada.quando + RECORTE_MAC.novaTentativaHoras * hora, ferramentas: anotada.ferramentas, forcar: false }), true);
+  // falha sem hora (guardada por uma versão antiga) ou nenhuma falha: tenta
+  assert.equal(tentarDeNovo({ anotada: { erro: 'x' }, agora: 0, ferramentas: '', forcar: false }), true);
+  assert.equal(tentarDeNovo({ anotada: null, agora: 0, ferramentas: '', forcar: false }), true);
 });
 
 test('trechos do tronco: segundos do take, com o começo antes do fim', () => {
@@ -55,12 +72,16 @@ test('tronco na cena: vira quadros da própria cena e só o que cai dentro dela'
   assert.equal(troncoNaCena([], cena), '');
 });
 
-test('rodar de novo sem --tronco mantém o conserto; com --tronco, vale o novo', () => {
+test('rodar de novo sem --tronco mantém o conserto; com --tronco, vale o novo só onde ele cai', () => {
   const cena = { inicio: 10, fim: 12 };
   const anotado = { inicio: 10, fim: 12, motor: 'mac', versao: 'v1', tronco: '15-30' };
   assert.equal(troncoDaCena(null, cena, anotado), '15-30');
+  // "--tronco" vazio tira o conserto de todas as cenas
   assert.equal(troncoDaCena([], cena, anotado), '');
   assert.equal(troncoDaCena([{ de: 11, ate: 11.5 }], cena, anotado), '30-45');
+  // --tronco de outra cena não apaga o conserto desta
+  assert.equal(troncoDaCena([{ de: 20, ate: 21 }], cena, anotado), '15-30');
+  assert.equal(troncoDaCena([{ de: 20, ate: 21 }], cena, undefined), '');
   // a cena mudou de tempo: o conserto antigo não vale mais
   assert.equal(troncoDaCena(null, { inicio: 10.5, fim: 12 }, anotado), '');
   assert.equal(troncoDaCena(null, cena, undefined), '');
@@ -186,7 +207,16 @@ test('tira de perto: 6 quadros do meio da cena, cabeça e tronco dentro do quadr
   assert.ok(t.cabeca.x < 400 && t.cabeca.x + t.cabeca.w > 730);
   assert.ok(t.tronco.y >= t.cabeca.y + t.cabeca.h - 2);
   assert.ok(t.filtro.includes('trim=start_frame=117:end_frame=123'));
+  // a cabeça sai ampliada (fio de cabelo não some na redução), em 2 linhas de 3 quadros
+  assert.ok(t.escala >= TIRA.ampliacao - 0.01, `escala ${t.escala}`);
+  assert.ok(t.filtro.includes(`tile=${TIRA.colunas}x2`));
+  // o tronco pega a largura toda do take (as mãos não ficam cortadas na borda), 6 quadros numa linha
+  assert.equal(t.tronco.x, 0);
+  assert.equal(t.tronco.w, MASTER.largura);
   assert.ok(t.filtro.includes(`tile=${TIRA.quadros}x1`));
+  // cabeça grande, perto da câmera: nunca reduz (no máximo a largura do take por quadro)
+  const perto = filtroDaTira({ topo: 300, esquerda: 200, direita: 880 }, 240);
+  assert.ok(perto.escala >= 1, `escala ${perto.escala}`);
   // cena curta: só os quadros que existem; pessoa colada na borda continua dentro do quadro
   const curta = filtroDaTira({ topo: 1880, esquerda: 0, direita: 1080 }, 3);
   assert.equal(curta.quadros, 3);

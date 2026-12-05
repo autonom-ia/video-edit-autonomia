@@ -21,7 +21,7 @@ import { falha, aviso } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
 import { escreverJson, lerJson } from '../lib/json.mjs';
 import { RECORTE, RECORTE_MAC, MASTER } from '../lib/regras.mjs';
-import { MOTORES, escolherMotor, temFerramentasDaApple, prepararPrograma, versaoDoPrograma, lerTrechosDoTronco, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe, reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila } from '../lib/recorte-mac.mjs';
+import { MOTORES, escolherMotor, pastaDasFerramentas, prepararPrograma, versaoDoPrograma, lerTrechosDoTronco, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe, reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila } from '../lib/recorte-mac.mjs';
 import { cenaForaDoTake, cenasSoParaMedir, trechosDoRecorte, conferirRecortes, assinaturaDoTake, arquivosDoTrecho, lerManifesto, MANIFESTO, AMOSTRA_ALFA, filtroDaTira, tiraDoTrecho, pessoaNoAlfa, pessoaComTrilha, PASSO_DA_TRILHA, PESSOA_PADRAO } from '../lib/recorte.mjs';
 
 // A pessoa a cada PASSO_DA_TRILHA quadros (0,5 s), para efeitos que acompanham a cabeça.
@@ -265,14 +265,15 @@ export default async function recortar({ opcoes }) {
   const { faltando } = conferirRecortes(projeto.pasta, dados.cenas, assinatura);
   const anotados = lerManifesto(pasta);
   // Qual recorte: o do Mac quando dá; senão o de sempre. A compilação só acontece se houver o que fazer.
-  let { motor, motivo } = escolherMotor({ plataforma: process.platform, pedido, temFerramentas: process.platform === 'darwin' && pedido !== 'padrao' && (await temFerramentasDaApple()) });
+  const ferramentas = process.platform === 'darwin' && pedido !== 'padrao' ? await pastaDasFerramentas() : '';
+  let { motor, motivo } = escolherMotor({ plataforma: process.platform, pedido, temFerramentas: Boolean(ferramentas) });
   const versao = motor === 'mac' ? versaoDoPrograma() : '';
   const daRodada = anotados.take === assinatura ? anotados.trechos || {} : {};
   // o conserto do tronco de cada cena: o pedido agora ou, sem --tronco, o que ela já tinha
   const troncos = Object.fromEntries(trechos.map((t) => [t.id, troncoDaCena(opcoes.tronco === undefined ? null : tronco, t, daRodada[t.id])]));
-  const prontoNo = (t, m) => Boolean(daRodada[t.id]) && Math.abs(daRodada[t.id].inicio - t.inicio) < 1e-3 && Math.abs(daRodada[t.id].fim - t.fim) < 1e-3 && fs.existsSync(arquivosDoTrecho(pasta, t.id).video)
-    && !jeitoMudou({ anotado: daRodada[t.id], motor: m, pedido, versao, tronco: troncos[t.id] });
-  const aFazer = (m) => trechos.filter((t) => opcoes.tudo || faltando.includes(t.id) || !prontoNo(t, m));
+  const prontoNo = (t, m, p) => Boolean(daRodada[t.id]) && Math.abs(daRodada[t.id].inicio - t.inicio) < 1e-3 && Math.abs(daRodada[t.id].fim - t.fim) < 1e-3 && fs.existsSync(arquivosDoTrecho(pasta, t.id).video)
+    && !jeitoMudou({ anotado: daRodada[t.id], motor: m, pedido: p, versao, tronco: troncos[t.id] });
+  const aFazer = (m, p = pedido) => trechos.filter((t) => opcoes.tudo || faltando.includes(t.id) || !prontoNo(t, m, p));
   let fazer = aFazer(motor);
   // Efeito sem recorte também mira no rosto: mede a pessoa num quadro só, na mesma carga do modelo.
   const medidas = anotados.take === assinatura ? anotados.pessoas || {} : {};
@@ -281,12 +282,14 @@ export default async function recortar({ opcoes }) {
   let manifesto = { take: assinatura, trechos: antigo.take === assinatura ? { ...antigo.trechos } : {}, pessoas: antigo.take === assinatura ? { ...(antigo.pessoas || {}) } : {} };
   let programa = null;
   if (motor === 'mac' && (fazer.length || medir.length)) {
-    programa = await prepararPrograma(versao);
+    // pedir --motor mac tenta compilar de novo, mesmo com uma falha guardada
+    programa = await prepararPrograma(versao, { forcar: pedido === 'mac', ferramentas });
     if (programa.erro) {
       avisos.push(aviso('RECORTE_MAC_INDISPONIVEL', { motivo: 'nao_compilou', detalhe: programa.erro }));
       motor = 'padrao';
-      // o que ficou velho só por causa do motor do Mac continua valendo no de sempre
-      fazer = aFazer(motor);
+      // o que ficou velho só por causa do motor do Mac continua valendo no de sempre, e o recorte do Mac
+      // já feito também: o pedido de Mac não vira pedido de refazer no de sempre
+      fazer = aFazer(motor, '');
     }
   }
   if (motor !== 'mac' && (fazer.length || medir.length)) {

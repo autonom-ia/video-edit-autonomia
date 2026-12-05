@@ -162,10 +162,13 @@ export function conferirRecortes(pastaProjeto, cenas, assinatura) {
 }
 
 // Tira para conferir o recorte de perto (régua do revisor): 6 quadros seguidos do meio da cena,
-// sobre um verde forte, em duas linhas. Em cima, a cabeça quase no tamanho do take (orelha e
-// cabelo); embaixo, o tronco (barra e lados da camiseta, vão do braço). Piscar e halo da parede
-// antiga aparecem de um quadro para o outro.
-export const TIRA = Object.freeze({ quadros: 6, largura: 450, cor: '0x00B140' });
+// sobre um verde forte. Em cima, a cabeça AMPLIADA (TIRA.ampliacao vezes o take, em 2 linhas de 3
+// quadros), para fio de cabelo e orelha não sumirem na redução. Embaixo, o tronco na largura toda do
+// take (barra e lados da camiseta, vão do braço, mãos), 6 quadros numa linha. Piscar e halo da
+// parede antiga aparecem de um quadro para o outro.
+// ampliacao: a cabeça sai pelo menos 1,5 vez maior que no take (até a largura do take por quadro).
+// separacao: faixa branca entre os quadros, para saber onde um termina e o outro começa.
+export const TIRA = Object.freeze({ quadros: 6, ampliacao: 1.5, colunas: 3, separacao: 6, cor: '0x00B140' });
 const par = (v) => Math.max(2, Math.floor(v / 2) * 2);
 export function filtroDaTira(pessoa, quadros, { largura: L, altura: A } = MASTER) {
   const n = Math.min(TIRA.quadros, quadros);
@@ -181,20 +184,29 @@ export function filtroDaTira(pessoa, quadros, { largura: L, altura: A } = MASTER
     return { x, y, w: par(Math.min(L, x1) - x), h: par(Math.min(A, y1) - y) };
   };
   const c = caixa(p.esquerda - cabeca * 0.35, p.topo - cabeca * 0.2, p.direita + cabeca * 0.35, p.topo + cabeca * 1.3);
-  const t = caixa(p.esquerda - cabeca, p.topo + cabeca * 1.3, p.direita + cabeca, A);
-  const alto = (b) => par((b.h * TIRA.largura) / b.w);
-  const fundo = (b, nome) => `color=c=${TIRA.cor}:s=${TIRA.largura}x${alto(b)}:r=${MASTER.fps},format=rgba[${nome}]`;
+  const t = caixa(0, p.topo + cabeca * 1.3, L, A);
+  const sep = TIRA.separacao;
+  const colunas = Math.min(TIRA.colunas, n);
+  const linhas = Math.ceil(n / colunas);
+  // cada quadro da cabeça: ampliado, sem passar da largura do take (a caixa nunca é maior que ele)
+  const larguraCabeca = par(Math.min(L, c.w * TIRA.ampliacao));
+  const largura = colunas * larguraCabeca + (colunas - 1) * sep;
+  const larguraTronco = par((largura - (n - 1) * sep) / n);
+  const alto = (b, w) => par((b.h * w) / b.w);
+  // o verde vem por baixo de cada quadro; o trim fecha nos n quadros (com overlay=shortest=1 o último
+  // quadro se perdia e a tira saía com um buraco no fim)
+  const fundo = (w, h, nome) => `color=c=${TIRA.cor}:s=${w}x${h}:r=${MASTER.fps},format=rgba[${nome}]`;
   const filtro = [
     `[0:v]trim=start_frame=${inicio}:end_frame=${inicio + n},setpts=PTS-STARTPTS,format=rgba,split=2[a][b]`,
-    `[a]crop=${c.w}:${c.h}:${c.x}:${c.y},scale=${TIRA.largura}:${alto(c)}[a2]`,
-    `[b]crop=${t.w}:${t.h}:${t.x}:${t.y},scale=${TIRA.largura}:${alto(t)}[b2]`,
-    fundo(c, 'fa'),
-    fundo(t, 'fb'),
-    `[fa][a2]overlay=shortest=1,tile=${n}x1,pad=iw:ih+8:0:0:white[ta]`,
-    `[fb][b2]overlay=shortest=1,tile=${n}x1[tb]`,
+    `[a]crop=${c.w}:${c.h}:${c.x}:${c.y},scale=${larguraCabeca}:${alto(c, larguraCabeca)}:flags=lanczos[a2]`,
+    `[b]crop=${t.w}:${t.h}:${t.x}:${t.y},scale=${larguraTronco}:${alto(t, larguraTronco)}[b2]`,
+    fundo(larguraCabeca, alto(c, larguraCabeca), 'fa'),
+    fundo(larguraTronco, alto(t, larguraTronco), 'fb'),
+    `[fa][a2]overlay,trim=end_frame=${n},tile=${colunas}x${linhas}:padding=${sep}:color=white,pad=${largura}:ih+${sep}:0:0:white[ta]`,
+    `[fb][b2]overlay,trim=end_frame=${n},tile=${n}x1:padding=${sep}:color=white,pad=${largura}:ih:0:0:white[tb]`,
     '[ta][tb]vstack',
   ].join(';');
-  return { inicio, quadros: n, filtro, cabeca: c, tronco: t };
+  return { inicio, quadros: n, filtro, cabeca: c, tronco: t, escala: larguraCabeca / c.w, largura };
 }
 
 export function tiraDoTrecho(pastaRecorte, id) {

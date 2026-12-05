@@ -30,10 +30,16 @@ export function escolherMotor({ plataforma, pedido, temFerramentas }) {
 // Ferramentas da Apple: "xcode-select -p" responde a pasta sem abrir a janela de instalação (o
 // "swiftc" solto, num Mac sem elas, abre). Fora do Mac, nem pergunta.
 export async function temFerramentasDaApple(plataforma = process.platform) {
-  if (plataforma !== 'darwin') return false;
+  return Boolean(await pastaDasFerramentas(plataforma));
+}
+
+// A pasta que o "xcode-select -p" responde ('' sem as ferramentas ou fora do Mac). Quando ela muda
+// (instalou o Xcode, trocou de versão), uma compilação que tinha falhado merece outra tentativa.
+export async function pastaDasFerramentas(plataforma = process.platform) {
+  if (plataforma !== 'darwin') return '';
   const r = await rodar('xcode-select', ['-p'], { timeoutMs: 15000 });
   const pasta = String(r.saida || '').trim();
-  return r.codigo === 0 && Boolean(pasta) && fs.existsSync(pasta);
+  return r.codigo === 0 && pasta && fs.existsSync(pasta) ? pasta : '';
 }
 
 // Versão do programa: muda quando o arquivo Swift muda, e o cache velho deixa de valer.
@@ -45,20 +51,37 @@ export function caminhoDoPrograma(versao, ferramentas = FERR) {
   return path.join(ferramentas, 'cache', 'recorte-mac', versao, 'recorte-firme');
 }
 
+// Uma compilação que falhou fica guardada (erro.json, com a hora e a pasta das ferramentas), para o
+// próximo recortar não perder tempo tentando de novo a cada rodada. Mas não para sempre: tenta de
+// novo quando o aluno pede o Mac (--motor mac), quando a pasta das ferramentas mudou (instalou ou
+// trocou o Xcode) ou depois de RECORTE_MAC.novaTentativaHoras (licença aceita, sandbox liberado).
+export function tentarDeNovo({ anotada, agora, ferramentas, forcar }) {
+  if (forcar || !anotada) return true;
+  if (!Number.isFinite(anotada.quando) || agora - anotada.quando >= RECORTE_MAC.novaTentativaHoras * 3600 * 1000) return true;
+  return (anotada.ferramentas || '') !== (ferramentas || '');
+}
+
 // Compila na primeira vez e guarda. Devolve { programa } ou { erro } (quem chama volta ao padrão).
-// A falha também fica guardada, por versão: o próximo recortar não perde minutos tentando de novo.
-export async function prepararPrograma(versao = versaoDoPrograma()) {
+// forcar: tenta compilar mesmo com uma falha guardada (o aluno pediu --motor mac).
+export async function prepararPrograma(versao = versaoDoPrograma(), { forcar = false, ferramentas = '' } = {}) {
   const programa = caminhoDoPrograma(versao);
-  const falhou = path.join(path.dirname(programa), 'erro.txt');
+  const falhou = path.join(path.dirname(programa), 'erro.json');
   if (fs.existsSync(programa)) return { programa, versao };
-  if (fs.existsSync(falhou)) return { erro: fs.readFileSync(falhou, 'utf8') };
+  let anotada = null;
+  try {
+    anotada = JSON.parse(fs.readFileSync(falhou, 'utf8'));
+  } catch {
+    anotada = null;
+  }
+  if (anotada && !tentarDeNovo({ anotada, agora: Date.now(), ferramentas, forcar })) return { erro: String(anotada.erro || 'o Swift não compilou') };
+  fs.rmSync(falhou, { force: true });
   fs.mkdirSync(path.dirname(programa), { recursive: true });
   const parcial = `${programa}.parcial`;
   const r = await rodar('swiftc', ['-Ounchecked', FONTE_SWIFT, '-o', parcial], { timeoutMs: 10 * 60 * 1000 });
   if (r.codigo !== 0 || !fs.existsSync(parcial)) {
     fs.rmSync(parcial, { force: true });
     const erro = ultimasLinhas(`${r.saida}\n${r.erro}`, 6) || 'o Swift não compilou';
-    if (!r.tempoEsgotado) fs.writeFileSync(falhou, erro);
+    if (!r.tempoEsgotado) fs.writeFileSync(falhou, JSON.stringify({ erro, quando: Date.now(), ferramentas }));
     return { erro };
   }
   fs.renameSync(parcial, programa);
@@ -95,11 +118,16 @@ export function troncoNaCena(trechos, cena, fps = MASTER.fps) {
   return partes.join(',');
 }
 
-// O conserto do tronco que vale para a cena nesta rodada: o pedido agora (--tronco) ou, sem ele, o que
-// a cena já tinha, se ela não mudou de tempo. Rodar o recortar de novo sem opções não desfaz o conserto.
-// trechos: o --tronco lido, ou null quando a rodada não trouxe --tronco.
+// O conserto do tronco que vale para a cena nesta rodada. trechos: o --tronco lido, ou null quando a
+// rodada não trouxe --tronco.
+// - sem --tronco: o que a cena já tinha, se ela não mudou de tempo (rodar de novo não desfaz nada);
+// - com trechos: vale só nas cenas em que algum trecho cai; as outras mantêm o que tinham, então
+//   consertar a cena B não apaga o conserto da cena A;
+// - "--tronco" vazio (lista vazia): tira o conserto de todas as cenas.
 export function troncoDaCena(trechos, cena, anotado) {
-  if (trechos) return troncoNaCena(trechos, cena);
+  if (trechos && trechos.length === 0) return '';
+  const novo = trechos ? troncoNaCena(trechos, cena) : '';
+  if (novo) return novo;
   const mesmoTempo = anotado && Math.abs(anotado.inicio - cena.inicio) < 1e-3 && Math.abs(anotado.fim - cena.fim) < 1e-3;
   return mesmoTempo ? anotado.tronco || '' : '';
 }
