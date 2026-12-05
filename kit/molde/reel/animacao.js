@@ -286,6 +286,9 @@
         naTela: naTela,
         // mãos ("maos": true no cenas.json): quadros crus no take, e a mão na tela no tempo t
         maos: t.maos || [],
+        // instante medido de um gesto do roteiro ("gestos" no cenas.json, ./estudio gestos), no
+        // tempo do vídeo; null se o id não existe (o montar reprova antes disso)
+        gesto: function (id) { var g = D.gestos || {}; return typeof g[id] === 'number' ? g[id] : null; },
         maoEm: function (tempo, qual, segurar) { return maoNaTela(daMao(qual), tempo, segurar, naTela); },
         // o elemento acompanha a mão: centro na palma (ou no ponto pedido), com giro e escala opcionais
         // Sem a mão no quadro, o elemento fica onde a mão foi vista por último (ou onde ela vai

@@ -159,6 +159,22 @@
     "texto": "O começo do vídeo ficou longo demais.",
     "acao": "Encurte o primeiro bloco para no máximo 3 segundos de fala."
   },
+  "GESTOS_FALTANDO": {
+    "texto": "Falta o instante de um gesto que dispara efeito (ou ele está velho).",
+    "acao": "Veja dados.gestos. Rode ./estudio gestos --projeto <P>, confira as tiras de quadros e monte de novo. Nunca estime o instante."
+  },
+  "GESTO_INSTANTE_INVALIDO": {
+    "texto": "Um instante de gesto veio errado.",
+    "acao": "Veja dados.valores e dados.detalhe. Use id=segundos, com ponto (estalo=15.7), separados por vírgula, dentro do trecho do gesto no cenas.json; o id precisa estar na lista gestos."
+  },
+  "GESTO_NAO_MEDIDO": {
+    "texto": "Não consegui medir com segurança o momento de um gesto. Vou achar o quadro certo olhando o vídeo.",
+    "acao": "Veja dados.gestos: motivo (mao_pouco_vista, mao_borrada, gesto_nao_achado ou dois_gestos), candidatos e a tira de quadros do trecho. Olhe a tira (e ./estudio quadros, se precisar), ache o quadro do gesto e rode ./estudio gestos --projeto <P> --instante <id>=<segundos>. Com dois_gestos, ou mão errada, você também pode estreitar o trecho (de, ate) ou dizer a mão e a direção no cenas.json. Nunca chute nem pergunte segundos ao aluno."
+  },
+  "GESTO_SEM_CONFERIR": {
+    "texto": "Ainda não conferi a tira de quadros de um gesto.",
+    "acao": "Veja dados.gestos. Abra cada tira (gestos/<id>.jpg; o quadro contornado é o do gesto) e veja se o gesto acontece ali. Certo: ./estudio gestos --projeto <P> --conferido <id> (ou todos). Errado: --instante <id>=<segundos> com o quadro certo."
+  },
   "GATE_SEM_RESPOSTA": {
     "texto": "Essa decisão é sua. Preciso da sua resposta antes de seguir.",
     "acao": "Mostre a pergunta do gate (dados.gate) ao aluno e espere. Depois rode estado --gate de novo com --resposta e as palavras dele, sem resumir. Nunca invente a resposta nem trate um pedido geral (\"faz o vídeo completo\") como aprovação."

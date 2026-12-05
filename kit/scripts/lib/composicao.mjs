@@ -320,7 +320,8 @@ export function planejarSons({ dados, eventosFaixa, telasInfo, zoomEv, cta, dura
     const golpeDaFala = c.virada || c.zoom === 'punch' ? tempoDoGolpe(c) : null;
     for (const s of c.sons || []) {
       const noGolpe = golpeDaFala !== null && Math.abs(s.em - golpeDaFala) <= CHEGADA_FOLGA_S;
-      explicitos.push({ efeito: s.efeito, golpe: noGolpe ? s.em : alinharNaChegada(s.em, telasInfo), volume: s.volume ?? 0.8, motivo: `cena ${c.id}` });
+      // som preso a um gesto (./estudio gestos) bate no quadro medido, sem ir para a chegada da tela
+      explicitos.push({ efeito: s.efeito, golpe: s.noGesto || noGolpe ? s.em : alinharNaChegada(s.em, telasInfo), volume: s.volume ?? 0.8, motivo: s.noGesto ? `cena ${c.id}, gesto` : `cena ${c.id}` });
     }
   }
   const auto = [];
@@ -406,7 +407,7 @@ export function jsonParaScript(objeto) {
 }
 
 // Junta tudo: dados para o animacao.js, pedaços de HTML e os arquivos sons.json e legendas.json.
-export function montarComposicao({ dados, transcricao, marca, duracao, livres = {}, midias = {}, recortes = {}, maos = {}, medidas = [], legendaRostoY, zoomOrigem = null }) {
+export function montarComposicao({ dados, transcricao, marca, duracao, livres = {}, midias = {}, recortes = {}, maos = {}, gestos = {}, medidas = [], legendaRostoY, zoomOrigem = null }) {
   const eventosFaixa = eventosDeFaixa(dados.cenas, marca, legendaRostoY ?? dados.legenda_rosto_y);
   const zoomEv = eventosDeZoom(dados.cenas, eventosFaixa);
   const legendas = montarLegendas(transcricao.palavras || [], dados.cenas);
@@ -430,6 +431,8 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
     serie: serie.dados,
     ease: FAIXA.ease,
     maosBuraco: MAOS.buracoS,
+    // instante medido de cada gesto do roteiro (./estudio gestos), no tempo do take: ctx.gesto('id')
+    gestos,
     saidaTela: TELA_LIVRE.saidaS,
   };
   return { dadosReel, legendas, gancho, telas, cta, sons, efeitos, serie };
