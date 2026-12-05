@@ -9,7 +9,7 @@ import { catalogo, problemasDaFicha, arquivosDoEfeito, PASTA_EFEITOS } from '../
 import vm from 'node:vm';
 import os from 'node:os';
 import { pessoaNoAlfa, AMOSTRA_ALFA, PESSOA_PADRAO, trechosDoRecorte, noQuadro, lerManifesto, MANIFESTO } from '../scripts/lib/recorte.mjs';
-import { montarEfeitos, montarSerie, planejarSons, eventosDeFaixa } from '../scripts/lib/composicao.mjs';
+import { montarEfeitos, montarSerie, planejarSons, eventosDeFaixa, noQuadroDaLinha } from '../scripts/lib/composicao.mjs';
 import { fichaDoEfeito } from '../scripts/lib/efeitos.mjs';
 import { preencher } from '../scripts/lib/texto.mjs';
 import { htmlDaTela } from '../scripts/lib/telas.mjs';
@@ -339,10 +339,10 @@ test('cena com efeito entra em corte seco de faixa (o efeito é dono do #cam)', 
   d.cenas[1].faixa = 50;
   d.cenas[2].efeito = revista();
   const ev = eventosDeFaixa(d.cenas, null, undefined);
-  const entrada = ev.find((e) => e.t === 6);
+  const entrada = ev.find((e) => e.t === noQuadroDaLinha(6));
   assert.equal(entrada.d, 0);
   const semEfeito = eventosDeFaixa(longo().cenas.map((c, i) => (i === 1 ? { ...c, faixa: 50 } : c)), null, undefined);
-  assert.ok(semEfeito.find((e) => e.t === 6).d > 0);
+  assert.ok(semEfeito.find((e) => e.t === noQuadroDaLinha(6)).d > 0);
 });
 
 test('preencher troca o molde numa passagem só: texto do aluno com {{CHAVE}} fica como texto', () => {

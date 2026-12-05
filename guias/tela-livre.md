@@ -94,7 +94,7 @@ Na tabela:
 - 3D de CSS (`perspective`, `rotationX`, `rotationY`), SVG, gradientes, máscaras, filtros;
 - imagens e vídeos da pasta `midia` do projeto, pelo endereço `assets/midia/<nome>`.
 
-**A função de animação** recebe a linha do tempo do vídeo (`tl`) e `ctx` com `sel` (o seletor da tela), `el`, `entrada` (quando a tela começa a entrar), `entra`, `sai` e `duracao`. Ponha cada movimento em `tl`, no tempo absoluto (`ctx.entrada + 0.4`).
+**A função de animação** recebe a linha do tempo do vídeo (`tl`) e `ctx` com `sel` (o seletor da tela), `el`, `entrada` (quando a tela começa a entrar), `entra`, `sai` e `duracao`. Ponha cada movimento em `tl`, no tempo absoluto (`ctx.entrada + 0.4`). O estúdio põe a `entrada` e o sumiço da tela sempre num quadro inteiro (30 por segundo), no mesmo quadro do recorte da pessoa e das camadas do efeito: troca seca de cenário no `ctx.entrada` acontece junto com o vídeo, sem um quadro do cenário antigo.
 
 **`entrada`:**
 - `padrao`: o estúdio faz a chegada (de 94%, com leve desfoque) e a saída. Você anima o que acontece dentro.

@@ -96,7 +96,8 @@
     }
     if (t.tipo === 'numero') tl.fromTo(t.sel + ' .num-grande', { scale: 1.14 }, { scale: 1, duration: 0.5, ease: 'expo.out' }, t.entra);
     if (!t.entradaPropria) tl.to(t.sel, { opacity: 0, y: -24, scale: 0.97, filter: 'blur(6px)', duration: 0.35, ease: 'power2.in' }, t.sai);
-    tl.set(t.sel, { visibility: 'hidden' }, t.sai + 0.36);
+    // some no primeiro quadro inteiro depois da saída (calculado pelo estúdio)
+    tl.set(t.sel, { visibility: 'hidden' }, t.some);
   });
 
   // efeitos de cena (kit/efeitos): cada um registra window.__efeito['<nome>'] = function (tl, c) {...}

@@ -8,6 +8,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { binario } from '../scripts/lib/caminhos.mjs';
 import { COR_DO_QUADRO, filtroDoQuadro } from '../scripts/lib/ffmpeg.mjs';
+import { noQuadroDaLinha, montarTelas, montarEfeitos, SAIDA_DA_TELA_S } from '../scripts/lib/composicao.mjs';
+import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
+import { RITMO } from '../scripts/lib/regras.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(AQUI, '..', 'scripts');
@@ -90,4 +93,78 @@ test('quadro de vídeo sai com a cor certa em PNG e em JPG, com ou sem a cor mar
   } finally {
     fs.rmSync(pasta, { recursive: true, force: true });
   }
+});
+
+// ---------- começo de tela e de recorte em quadro inteiro ----------
+
+// O HyperFrames fotografa o quadro n no segundo n/30; a linha do tempo dispara o que começa até ali.
+// Quadro em que um evento marcado para t aparece pela primeira vez:
+const quadroQueDispara = (t) => Math.max(0, Math.ceil(t * 30 - 1e-9));
+
+test('quadro inteiro: o tempo cai no quadro mais perto e dispara nele, nunca no seguinte', () => {
+  // o arredondamento antigo (milésimo de cima) disparava um quadro depois: 9,867 é o quadro 297
+  assert.equal(quadroQueDispara(Math.round((296 / 30) * 1000) / 1000), 297);
+  for (let k = 0; k <= 1800; k += 1) {
+    for (const desvio of [-0.016, -0.0004, 0, 0.0004, 0.016]) {
+      const t = k / 30 + desvio;
+      if (t < 0) continue;
+      assert.equal(quadroQueDispara(noQuadroDaLinha(t)), k, `t=${t}`);
+    }
+    // com "depois", vai para o primeiro quadro a partir do tempo
+    assert.equal(quadroQueDispara(noQuadroDaLinha(k / 30 + 0.001, { depois: true })), k + 1);
+    assert.equal(quadroQueDispara(noQuadroDaLinha(k / 30, { depois: true })), k);
+  }
+  assert.equal(noQuadroDaLinha(0), 0);
+  assert.equal(noQuadroDaLinha(-0.2), 0);
+});
+
+function cenasDeTeste(telas, cenas = null) {
+  return {
+    versao: 1,
+    titulo_gancho: { texto: 'Gancho do vídeo' },
+    cenas: cenas || [
+      { id: 'c01', fala: 'Gancho do vídeo.', inicio: 0, fim: 2.6, faixa: 0, tela: null },
+      { id: 'c02', fala: 'Segunda parte da fala.', inicio: 2.6, fim: 9.87, faixa: 0, tela: null },
+      { id: 'c03', fala: 'Terceira parte da fala.', inicio: 9.87, fim: 14.2, faixa: 0, tela: null },
+    ],
+    telas,
+  };
+}
+
+test('tela aparece e some em quadro inteiro, e só some depois da saída', () => {
+  const dados = cenasDeTeste([
+    { id: 't01', tipo: 'card', campos: { texto: 'Pronto' }, entra: 3.0111, sai: 5.4321 },
+    { id: 't02', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'x' }, entra: 9.87, sai: 13.333 },
+  ]);
+  const r = montarTelas(dados, null, { midias: { t02: { src: 'assets/midia/g.mp4', tipo: 'video' } }, duracao: 14.2 });
+  for (const t of r.info) {
+    const entrada = quadroQueDispara(t.entrada);
+    assert.equal(entrada, Math.round((t.entra - RITMO.antecipacaoCardS) * 30), `${t.id} aparece no quadro mais perto`);
+    assert.ok(Math.abs(t.entrada - entrada / 30) < 0.001);
+    assert.ok(t.some >= t.sai + SAIDA_DA_TELA_S - 0.001, `${t.id} some depois da saída de ${SAIDA_DA_TELA_S} s`);
+    assert.equal(quadroQueDispara(t.some), Math.ceil((t.sai + SAIDA_DA_TELA_S) * 30 - 1e-6));
+  }
+  // o vídeo da mídia começa no mesmo quadro da tela
+  const midia = r.info.find((t) => t.id === 't02');
+  assert.ok(r.htmlMidias.includes(`data-start="${midia.entrada}"`));
+});
+
+test('efeito e recorte da pessoa começam e acabam no mesmo quadro do recorte tirado do take', () => {
+  const dados = cenasDeTeste([]);
+  dados.cenas[2].efeito = { nome: 'revista', porque: 'anuncia o resultado como manchete de capa' };
+  const ef = montarEfeitos(dados, { recortes: { c03: { pessoa: { topo: 700, esquerda: 300, direita: 800 } } } });
+  const info = ef.info[0];
+  const [trecho] = trechosDoRecorte(dados.cenas);
+  assert.equal(quadroQueDispara(info.inicio), Math.round(trecho.inicio * 30), 'camadas no quadro do recorte');
+  assert.equal(quadroQueDispara(info.fim), Math.round(trecho.fim * 30));
+  const inicio = Number(ef.htmlRecortes.split('data-start="')[1].split('"')[0]);
+  const dur = Number(ef.htmlRecortes.split('data-duration="')[1].split('"')[0]);
+  assert.equal(inicio, info.inicio, 'o vídeo do recorte começa junto com as camadas');
+  assert.equal(quadroQueDispara(inicio + dur), Math.round(trecho.fim * 30), 'e acaba no quadro do fim da cena');
+});
+
+test('o molde esconde a tela no quadro calculado pelo estúdio', () => {
+  const animacao = fs.readFileSync(path.join(AQUI, '..', 'molde', 'reel', 'animacao.js'), 'utf8');
+  assert.ok(animacao.includes("{ visibility: 'hidden' }, t.some)"));
+  assert.equal(animacao.includes('t.sai + 0.36'), false);
 });

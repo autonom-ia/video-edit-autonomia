@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { textoVisivel, textosDeScript, textosDeContentCss } from '../scripts/lib/texto-visivel.mjs';
 import { conferirFragmento, seletoresVazados, caminhoNoProjeto, pluginsCitados, tipoDeMidia } from '../scripts/lib/telas-livres.mjs';
 import { validarCenas } from '../scripts/lib/cenas.mjs';
-import { montarTelas, planejarSons } from '../scripts/lib/composicao.mjs';
+import { montarTelas, planejarSons, noQuadroDaLinha } from '../scripts/lib/composicao.mjs';
 import { checarTextos, liberadosPelosApps, listasProibidas } from '../scripts/comandos/checar-marca.mjs';
 import { filtroDaMidia } from '../scripts/comandos/midia.mjs';
 import { marcadoresDoMolde, conferirDuracoes } from '../scripts/comandos/montar.mjs';
@@ -219,7 +219,8 @@ test('composição: tela livre entra inteira; mídia vira vídeo fora de #telas'
   assert.equal(r.html.includes('<video'), false);
   assert.ok(r.htmlMidias.includes('src="assets/midia/g.mp4"'));
   assert.ok(r.htmlMidias.includes('muted') && r.htmlMidias.includes('class="clip midia-arquivo"'));
-  assert.ok(r.htmlMidias.includes('data-start="0.367"'));
+  // 0,5 s menos 4 quadros = quadro 11 (0,3667 s), meio milésimo antes dele
+  assert.ok(r.htmlMidias.includes('data-start="0.3662"'));
   assert.ok(r.htmlMidias.includes('height: 1920px'), 'faixa 0: mídia de tela cheia');
   const livre = r.info.find((t) => t.id === 't02');
   assert.equal(livre.entradaPropria, true);
@@ -231,8 +232,11 @@ test('composição: tela livre entra inteira; mídia vira vídeo fora de #telas'
 test('composição: vídeo da mídia nunca passa do fim do vídeo', () => {
   const telas = [{ id: 't03', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'x' }, entra: 7, sai: 10 }];
   const r = montarTelas(cenasCom(telas), null, { midias: { t03: { src: 'assets/midia/g.mp4', tipo: 'video' } }, duracao: 10 });
-  const inicio = 7 - 4 / 30;
-  assert.ok(r.htmlMidias.includes(`data-duration="${Math.round((10 - inicio) * 1000) / 1000}"`));
+  // começa no quadro 206 e vai até o último quadro do vídeo (299), sem passar do quadro 300
+  const inicio = noQuadroDaLinha(7 - 4 / 30);
+  assert.equal(inicio, 6.8662);
+  assert.ok(r.htmlMidias.includes('data-start="6.8662" data-duration="3.1333"'));
+  assert.ok(inicio + 3.1333 < 10 && inicio + 3.1333 > 299 / 30);
 });
 
 test('molde do Reel: plugins e mídias têm lugar, e a mídia fica fora de #telas', () => {

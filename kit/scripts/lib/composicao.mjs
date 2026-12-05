@@ -1,7 +1,7 @@
 // Monta os dados da composição do Reel (5 camadas): take, legenda palavra a palavra,
 // rosto cheio ou dividido sem moldura, faixa clara 0/35/50/100, telas, zoom e som em cada movimento.
 // Portado do molde que levou o primeiro vídeo à nota 8,7, sem nada específico de marca.
-import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM } from './regras.mjs';
+import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MASTER } from './regras.mjs';
 import { gruposDeLegenda, tempoDosGrupos, legendaY, corDaLegenda } from './legenda.mjs';
 import { htmlDaTela, htmlDaMidia, itensDaTela } from './telas.mjs';
 import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho } from './cenas.mjs';
@@ -10,6 +10,21 @@ import { pessoaDaCena } from './recorte.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
 
 const r3 = (n) => arred(n, 3);
+
+// Instante de um quadro inteiro na linha do tempo (Issue #51). O HyperFrames fotografa o quadro n no
+// segundo n/30, e a linha do tempo só dispara o que começa até ali. Tempo arredondado para o milésimo
+// de cima (9,867 para o quadro 296, que cai em 9,8667) disparava um quadro depois: a tela ou o recorte
+// chegava atrasado, e um quadro mostrava o cenário antigo. Aqui o tempo vai para o quadro mais perto
+// (ou, com depois, para o primeiro quadro a partir dele) e fica meio milésimo antes do quadro, a salvo
+// do arredondamento.
+const FOLGA_DO_QUADRO_S = 0.0005;
+export function noQuadroDaLinha(t, { depois = false } = {}) {
+  const k = depois ? Math.ceil(t * MASTER.fps - 1e-6) : Math.round(t * MASTER.fps);
+  return k <= 0 ? 0 : arred(k / MASTER.fps - FOLGA_DO_QUADRO_S, 4);
+}
+
+// A tela sai em 0,35 s (animacao.js) e some no primeiro quadro depois disso.
+export const SAIDA_DA_TELA_S = 0.35;
 
 export function posicaoDaCamera(faixa) {
   const h = FAIXA.alturaPx[faixa];
@@ -26,7 +41,7 @@ export function eventosDeFaixa(cenas, marca, rostoY) {
       atual = c.faixa;
     } else if (c.faixa !== atual) {
       // cena com efeito entra em corte seco: o efeito é dono do #cam e a costura não pode brigar com ele
-      eventos.push({ t: r3(c.inicio), faixa: c.faixa, d: c.efeito ? 0 : FAIXA.transicaoS[c.faixa] });
+      eventos.push({ t: noQuadroDaLinha(c.inicio), faixa: c.faixa, d: c.efeito ? 0 : FAIXA.transicaoS[c.faixa] });
       atual = c.faixa;
     }
   }
@@ -157,10 +172,13 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
   (dados.telas || []).forEach((tela, k) => {
     const faixa = faixaNoInstante(dados.cenas, tela.entra + 0.2);
     const tamanho = tamanhoPorFaixa(faixa);
-    const entrada = Math.max(0, tela.entra - RITMO.antecipacaoCardS);
+    // A tela aparece e some sempre num quadro inteiro (Issue #51).
+    const entrada = noQuadroDaLinha(Math.max(0, tela.entra - RITMO.antecipacaoCardS));
+    const some = noQuadroDaLinha(tela.sai + SAIDA_DA_TELA_S, { depois: true });
     if (tela.tipo === 'midia') {
       const m = midias[tela.id] || { src: '', tipo: 'imagem' };
-      const video = m.tipo === 'video' ? { inicio: r3(entrada), duracao: r3(Math.min(tela.sai - entrada + MIDIA_SOBRA_S, duracao - entrada)), trilha: TRILHA_MIDIA + k } : null;
+      const fimDoVideo = noQuadroDaLinha(Math.min(tela.sai + MIDIA_SOBRA_S, duracao));
+      const video = m.tipo === 'video' ? { inicio: entrada, duracao: arred(fimDoVideo - entrada, 4), trilha: TRILHA_MIDIA + k } : null;
       htmlsMidia.push(htmlDaMidia(tela, { alturaPx: faixa === 0 ? 1920 : FAIXA.alturaPx[faixa], src: m.src, video }));
     } else {
       htmls.push(htmlDaTela(tela, { tamanho, solta: faixa === 0, marca, fragmento: livres[tela.id] || '' }));
@@ -176,7 +194,7 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
       barra = { sel: `#${tela.id}-barra`, de: Math.round((tela.campos.atual / total) * 100), para: Math.round(((tela.campos.atual + 1) / total) * 100), t: r3(entrada + 0.3) };
     }
     const entradaPropria = tela.tipo === 'livre' && (tela.campos || {}).entrada === 'propria';
-    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada: r3(entrada), entra: r3(tela.entra), sai: r3(tela.sai), itens, barra, faixa, entradaPropria });
+    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada, entra: r3(tela.entra), sai: r3(tela.sai), some, itens, barra, faixa, entradaPropria });
   });
   return { html: htmls.join('\n'), htmlMidias: htmlsMidia.join('\n'), info };
 }
@@ -222,16 +240,18 @@ export function montarEfeitos(dados, { recortes = {}, marca = null, medidas = []
     atras.push(`<div id="ef-${id}-atras" class="${classe} ef-atras" data-layout-ignore></div>`);
     frente.push(`<div id="ef-${id}-frente" class="${classe} ef-frente" data-layout-ignore></div>`);
     const temRecorte = ficha.recorte && recortes[c.id];
+    // O efeito, as camadas e o recorte da pessoa começam e acabam no mesmo quadro inteiro (Issue #51):
+    // é o quadro em que o recorte foi tirado do take (recorte.mjs, noQuadro).
+    const inicio = noQuadroDaLinha(c.inicio);
+    const fim = noQuadroDaLinha(c.fim);
     if (temRecorte) {
-      const inicio = r3(Math.round(c.inicio * 30) / 30);
-      const dur = r3(Math.round(c.fim * 30) / 30 - inicio);
-      videos.push(`<video id="rec-${id}" class="clip recorte" src="assets/recorte/${id}.webm" data-start="${inicio}" data-duration="${dur}" data-track-index="${TRILHA_RECORTE + info.length}" muted playsinline></video>`);
+      videos.push(`<video id="rec-${id}" class="clip recorte" src="assets/recorte/${id}.webm" data-start="${inicio}" data-duration="${arred(fim - inicio, 4)}" data-track-index="${TRILHA_RECORTE + info.length}" muted playsinline></video>`);
     }
     info.push({
       id: c.id,
       nome: ficha.nome,
-      inicio: r3(c.inicio),
-      fim: r3(c.fim),
+      inicio,
+      fim,
       golpe: r3(tempoDoGolpe(c)),
       recorte: temRecorte ? `#rec-${c.id}` : null,
       foto: temRecorte ? `assets/recorte/${c.id}.png` : null,
