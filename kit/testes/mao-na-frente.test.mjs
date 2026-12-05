@@ -8,7 +8,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { desenharMaos, encostarNaImagem, mascarasDoTrecho, maoComForca, ladosDaMao, iou, preencherVaos, contaDasMaos } from '../scripts/lib/mao-na-frente.mjs';
-import { conferirMaos, marcaDoVideoDaMao, trechosDasMaos } from '../scripts/lib/maos.mjs';
+import { conferirMaos, marcaDoVideoDaMao, trechosDasMaos, juntarMaoAoRecorte } from '../scripts/lib/maos.mjs';
+import { ffmpegBin } from '../scripts/lib/ffmpeg.mjs';
+import { spawnSync } from 'node:child_process';
 import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
 import { montarTelas } from '../scripts/lib/composicao.mjs';
 import { validarCenas } from '../scripts/lib/cenas.mjs';
@@ -214,18 +216,69 @@ test('vídeo da mão velho (outra mão, outro recorte, outra forma) ou sem arqui
   assert.deepEqual(conferirMaos(g(null), 'A', [livre('t01', { maos: true }, 1, 4)]).faltando, []);
 });
 
+// O ffmpeg com VP9 do estúdio (o instalador põe). Sem ele, o teste do vídeo da mão é pulado.
+const temFfmpeg = (() => {
+  const r = spawnSync(ffmpegBin(), ['-hide_banner', '-encoders'], { encoding: 'utf8' });
+  return r.status === 0 && String(r.stdout).includes('libvpx-vp9');
+})();
+
+test('vídeo da mão: cada quadro do recorte leva a máscara do mesmo quadro (sem atraso)', { skip: !temFfmpeg && 'sem o ffmpeg com VP9' }, async () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-46-video-'));
+  try {
+    const n = 12;
+    const W = 64;
+    const H = 64;
+    // um recorte .webm com a pessoa inteira opaca, gravado como o recortar grava: o tempo em
+    // milissegundos (0, 0,033, 0,067...)
+    const recorte = path.join(pasta, 'r.webm');
+    const r1 = spawnSync(ffmpegBin(), ['-hide_banner', '-y', '-f', 'lavfi', '-i', `color=c=white:s=${W}x${H}:r=30`, '-frames:v', String(n), '-vf', 'format=yuva420p', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-crf', '18', '-b:v', '0', recorte], { encoding: 'utf8' });
+    assert.equal(r1.status, 0, r1.stderr);
+    // a máscara crua: o quadro i inteiro com o valor 20 x i
+    const bruto = path.join(pasta, 'm.raw');
+    const M = 16;
+    fs.writeFileSync(bruto, Buffer.concat(Array.from({ length: n }, (_, i) => Buffer.alloc(M * M, 20 * i))));
+    const destino = path.join(pasta, 'mao.webm');
+    await juntarMaoAoRecorte({ video: recorte, bruto, n, destino, mascara: { largura: M, altura: M }, saida: { largura: W, altura: H } });
+    const alfa = spawnSync(ffmpegBin(), ['-hide_banner', '-c:v', 'libvpx-vp9', '-i', destino, '-vf', 'alphaextract', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 26 });
+    assert.equal(alfa.status, 0, String(alfa.stderr));
+    assert.equal(alfa.stdout.length, n * W * H, 'um quadro de saída por quadro do recorte');
+    const lidos = Array.from({ length: n }, (_, i) => alfa.stdout[i * W * H + (H / 2) * W + W / 2]);
+    lidos.forEach((v, i) => assert.ok(Math.abs(v - 20 * i) <= 6, `quadro ${i}: alfa ${v}, esperado ${20 * i} (lidos ${lidos.join(',')})`));
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
 test('composição: a tela fica atrás da pessoa e por cima vai só a mão (o vídeo -mao)', () => {
   const dados = cenasCom([livre('t01', { mao_na_frente: 'esquerda' }, 1, 4)]);
   const r = montarTelas(dados, null, { recortes: { t01: { inicio: 0.867, fim: 4.367 } }, maos: { t01: [] } });
-  assert.ok(r.htmlAtras.includes('id="tela-t01"'), 'na camada de trás');
-  assert.ok(r.htmlRecortes.includes(`src="assets/recorte/t01${MAO_NA_FRENTE.sufixo}.webm"`), r.htmlRecortes);
-  assert.ok(r.htmlRecortes.includes('data-start="0.867"') && r.htmlRecortes.includes('data-duration="3.5"'), 'os mesmos quadros do recorte');
+  assert.ok(r.htmlMao.includes('id="tela-t01"'), 'na camada do objeto atrás da mão');
+  assert.equal(r.htmlAtras.includes('id="tela-t01"'), false);
+  assert.equal(r.htmlRecortes, '', 'a pessoa inteira não vai por cima');
+  assert.ok(r.htmlRecortesMao.includes(`src="assets/recorte/t01${MAO_NA_FRENTE.sufixo}.webm"`), r.htmlRecortesMao);
+  assert.ok(r.htmlRecortesMao.includes('data-start="0.867"') && r.htmlRecortesMao.includes('data-duration="3.5"'), 'os mesmos quadros do recorte');
   const info = r.info.find((x) => x.id === 't01');
   assert.equal(info.maoNaFrente, 'esquerda');
   assert.equal(info.recorte, '#rec-t01');
   // tela atrás comum continua com a pessoa inteira por cima
   const comum = montarTelas(cenasCom([livre('t01', { camada: 'atras' }, 1, 4)]), null, { recortes: { t01: { inicio: 0.867, fim: 4.367 } } });
   assert.ok(comum.htmlRecortes.includes('src="assets/recorte/t01.webm"'));
+  assert.equal(comum.htmlMao, '');
+  assert.equal(comum.htmlRecortesMao, '');
+});
+
+test('composição: cenário atrás e objeto atrás da mão no mesmo trecho (take, cenário, pessoa, objeto, mão)', () => {
+  // o caso do Reel: a oficina atrás da pessoa inteira e a conta atrás dos dedos
+  const telas = [livre('m1', { mao_na_frente: 'ambas' }, 1, 3), livre('a1', { camada: 'atras' }, 0.5, 4)];
+  const r = montarTelas(cenasCom(telas), null, { recortes: { a1: { inicio: 0.367, fim: 4.367 }, m1: { inicio: 0.867, fim: 3.367 } }, maos: { m1: [] } });
+  assert.ok(r.htmlAtras.includes('id="tela-a1"') && !r.htmlAtras.includes('id="tela-m1"'));
+  assert.ok(r.htmlRecortes.includes('src="assets/recorte/a1.webm"') && !r.htmlRecortes.includes('m1'));
+  assert.ok(r.htmlMao.includes('id="tela-m1"') && !r.htmlMao.includes('id="tela-a1"'));
+  assert.ok(r.htmlRecortesMao.includes(`src="assets/recorte/m1${MAO_NA_FRENTE.sufixo}.webm"`) && !r.htmlRecortesMao.includes('a1'));
+  // e o molde põe as quatro camadas nessa ordem, dentro do zoom
+  const molde = fs.readFileSync(path.join(RAIZ, 'kit', 'molde', 'reel', 'index.tpl.html'), 'utf8');
+  const ordem = ['id="take"', '{{TELAS_ATRAS}}', '{{RECORTES}}', '{{TELAS_MAO}}', '{{RECORTES_MAO}}', '<div id="ef-frentes">'].map((x) => molde.indexOf(x));
+  assert.ok(ordem.every((v, i) => v >= 0 && (i === 0 || v > ordem[i - 1])), JSON.stringify(ordem));
 });
 
 test('o molde carrega a conta das mãos antes do animacao.js, e o ctx diz qual mão está na frente', () => {
@@ -235,6 +288,22 @@ test('o molde carrega a conta das mãos antes do animacao.js, e o ctx diz qual m
   assert.ok(animacao.includes('maoNaFrente: t.maoNaFrente || null'));
   const montar = fs.readFileSync(path.join(RAIZ, 'kit', 'scripts', 'comandos', 'montar.mjs'), 'utf8');
   assert.ok(montar.includes("'maos.js'"), 'o montar copia o maos.js');
+});
+
+test('o id "<tela>-mao" fica reservado para o vídeo da mão', () => {
+  const telas = [livre('t01', { mao_na_frente: 'ambas' }, 1, 4), livre(`t01${MAO_NA_FRENTE.sufixo}`, { camada: 'atras' }, 5, 6)];
+  const problemas = validarCenas(cenasCom(telas)).problemas.map((p) => p.problema).join(' | ');
+  assert.ok(problemas.includes(`"t01${MAO_NA_FRENTE.sufixo}"`), problemas);
+  const semMao = validarCenas(cenasCom([livre('t01', { camada: 'atras' }, 1, 4), livre(`t01${MAO_NA_FRENTE.sufixo}`, { camada: 'atras' }, 5, 6)])).problemas.map((p) => p.problema).join(' | ');
+  assert.equal(semMao.includes('vídeo da mão'), false, semMao);
+});
+
+test('foto da tela livre: o ctx diz qual mão fica na frente, como no vídeo', async () => {
+  const { paginaDaTelaLivre } = await import('../scripts/comandos/telas.mjs');
+  const projeto = { arq: (...p) => path.join(os.tmpdir(), ...p) };
+  const html = '<div id="tela-t01"></div><script>window.__telaLivre = window.__telaLivre || {}; window.__telaLivre["t01"] = function (tl, ctx) {};</script>';
+  assert.ok(paginaDaTelaLivre(livre('t01', { mao_na_frente: 'direita' }), html, projeto).tela.includes('maoNaFrente: "direita"'));
+  assert.ok(paginaDaTelaLivre(livre('t01', { camada: 'atras' }), html, projeto).tela.includes('maoNaFrente: null'));
 });
 
 // ---------- no take de verdade ----------

@@ -255,7 +255,10 @@ export const MAOS = Object.freeze({ arquivo: 'maos.json', buracoS: 0.2, presenca
 // contra a máscara por cor da pele que aquele Reel usou (kit/testes/mao-na-frente.test.mjs).
 // guiado: o filtro que encosta a borda da máscara na borda da imagem (sem regra de cor).
 // someS: depois do buraco das mãos, a mão perdida some nesse tempo, em vez de sumir de uma vez.
+// versao: sobe a cada mudança no desenho da máscara ou no filtro do ffmpeg; o vídeo da mão gravado
+// com outra versão fica velho e o ./estudio maos refaz (2: máscara no quadro certo, sem atraso).
 export const MAO_NA_FRENTE = Object.freeze({
+  versao: 2,
   lados: Object.freeze(['ambas', 'maior', 'esquerda', 'direita']),
   largura: 540,
   altura: 960,

@@ -43,7 +43,9 @@ export function presencaDaMao(quadros) {
 const igual = (a, b) => Math.abs(a - b) < 1e-3;
 
 // A forma da máscara entra na marca do vídeo da mão: mudou a conta, o vídeo velho é refeito.
-const FORMA_DA_MASCARA = JSON.stringify({ forma: MAO_NA_FRENTE.forma, guiado: MAO_NA_FRENTE.guiado, someS: MAO_NA_FRENTE.someS, buracoS: MAOS.buracoS });
+// A versão (MAO_NA_FRENTE.versao) sobe a cada mudança no desenho da máscara (mao-na-frente.mjs,
+// maos.js) ou no filtro do ffmpeg (filtroDaMao) que os números da forma não mostram.
+const FORMA_DA_MASCARA = JSON.stringify({ versao: MAO_NA_FRENTE.versao, forma: MAO_NA_FRENTE.forma, guiado: MAO_NA_FRENTE.guiado, someS: MAO_NA_FRENTE.someS, buracoS: MAOS.buracoS });
 
 // O que fica anotado no maos.json sobre o vídeo da mão de uma tela: a mão, o recorte de onde ele
 // saiu (a assinatura do arquivo) e a forma da máscara.
@@ -128,16 +130,7 @@ export async function gravarVideoDaMao({ recorte, quadros, lado, destino, temp }
     } finally {
       fs.closeSync(fdImagem);
     }
-    // o alfa do recorte vezes a máscara (ampliada para 1080 x 1920, com a borda suave)
-    const filtro = [
-      '[0:v]format=yuva420p,split[cor][s]',
-      '[s]alphaextract[alfa]',
-      `[1:v]scale=${MASTER.largura}:${MASTER.altura}:flags=bicubic,format=gray[mao]`,
-      '[alfa][mao]blend=all_mode=multiply[junto]',
-      '[cor][junto]alphamerge,format=yuva420p',
-    ].join(';');
-    await ffmpegOk(['-y', '-c:v', 'libvpx-vp9', '-i', recorte.video, '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${largura}x${altura}`, '-r', String(MASTER.fps), '-i', bruto,
-      '-filter_complex', filtro, '-frames:v', String(n), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-deadline', 'realtime', '-cpu-used', '8', '-row-mt', '1', '-crf', String(RECORTE.crf), '-b:v', '0', '-an', parcial]);
+    await juntarMaoAoRecorte({ video: recorte.video, bruto, n, destino: parcial });
     const saiu = await contarQuadros(parcial);
     if (saiu !== n) falha('RECORTE_DESALINHADO', { detalhe: `vídeo da mão da tela ${recorte.id}: ${saiu} quadros, esperado ${n}` });
     fs.renameSync(parcial, destino);
@@ -147,6 +140,29 @@ export async function gravarVideoDaMao({ recorte, quadros, lado, destino, temp }
     fs.rmSync(parcial, { force: true });
   }
   return { quadros: n };
+}
+
+// O alfa do recorte vezes a máscara crua (um quadro de mascara.largura x mascara.altura em tons de
+// cinza por quadro do recorte), ampliada para o tamanho do vídeo, com a borda suave.
+// As duas entradas são numeradas quadro a quadro (setpts=N): o recorte .webm guarda o tempo em
+// milissegundos (0, 0,033, 0,067...) e a máscara crua viria em 1/30 exato (0, 0,0333...). Sem isso,
+// o blend pegava a máscara do quadro anterior em 1 de cada 3 quadros e a borda do dedo pulava.
+export function filtroDaMao({ largura = MASTER.largura, altura = MASTER.altura, fps = MASTER.fps } = {}) {
+  const numerar = `settb=1/${fps},setpts=N`;
+  return [
+    `[0:v]${numerar},format=yuva420p,split[cor][s]`,
+    '[s]alphaextract[alfa]',
+    `[1:v]${numerar},scale=${largura}:${altura}:flags=bicubic,format=gray[mao]`,
+    '[alfa][mao]blend=all_mode=multiply[junto]',
+    '[cor][junto]alphamerge,format=yuva420p',
+  ].join(';');
+}
+
+// Grava destino (.webm com transparência): o vídeo do recorte com o alfa vezes a máscara crua.
+// mascara e saida têm largura e altura (o padrão é a máscara da mão e o vídeo de 1080 x 1920).
+export async function juntarMaoAoRecorte({ video, bruto, n, destino, mascara = MAO_NA_FRENTE, saida = MASTER, fps = MASTER.fps }) {
+  await ffmpegOk(['-y', '-c:v', 'libvpx-vp9', '-i', video, '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${mascara.largura}x${mascara.altura}`, '-r', String(fps), '-i', bruto,
+    '-filter_complex', filtroDaMao({ largura: saida.largura, altura: saida.altura, fps }), '-frames:v', String(n), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-deadline', 'realtime', '-cpu-used', '8', '-row-mt', '1', '-crf', String(RECORTE.crf), '-b:v', '0', '-an', destino]);
 }
 
 export function lerMaos(pastaProjeto) {
