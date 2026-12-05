@@ -16,6 +16,7 @@ import { marcadoresDoMolde } from '../scripts/comandos/montar.mjs';
 import { TELA_LIVRE } from '../scripts/lib/regras.mjs';
 import { daRaiz } from '../scripts/lib/caminhos.mjs';
 import { lerContagem } from '../scripts/lib/ffmpeg.mjs';
+import { reguaDoPacote } from '../scripts/lib/pacote.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const KIT = path.join(AQUI, '..');
@@ -359,4 +360,19 @@ test('maoEm: a mesma mão achada duas vezes no quadro conta uma vez (a direita n
   const { ctx } = animacaoComTela(telaComMaos(quadros));
   assert.ok(ctx.maoEm(25 / 30, 'direita'), 'a direita segue a mão');
   assert.equal(ctx.maoEm(25 / 30, 'esquerda'), null, 'não aparece uma segunda mão');
+});
+
+// ---------- guias ----------
+
+test('guias: quem monta sabe dos passos novos e o avaliador olha a mão e o recorte', () => {
+  const ler = (rel) => fs.readFileSync(daRaiz(rel), 'utf8').split('\r\n').join('\n');
+  for (const rel of ['AGENTS.md', 'guias/regras-de-producao.md', '.claude/skills/fazer-video/SKILL.md', 'guias/tela-livre.md']) {
+    const texto = ler(rel);
+    for (const trecho of ['"camada": "atras"', '"maos": true', './estudio recortar', './estudio maos']) {
+      assert.ok(texto.includes(trecho), `${rel} não cita ${trecho}`);
+    }
+  }
+  const video = reguaDoPacote(ler('guias/regua-do-revisor.md'), 'video');
+  assert.ok(video.includes('fica na mão dela'), 'a régua de vídeo não fala do objeto na mão');
+  assert.ok(video.includes('borda de recorte'), 'a régua de vídeo não fala da borda do recorte');
 });
