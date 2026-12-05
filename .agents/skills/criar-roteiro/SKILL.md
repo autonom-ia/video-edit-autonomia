@@ -94,7 +94,7 @@ O gancho escolhido vira o fio do roteiro e volta no fecho.
 2. Diga o P-05 e, logo depois, o F-00 no sentido do computador para o celular.
 3. Rode `./estudio estado --projeto P --etapa gravacao`.
 
-## Regras de escrita (resumo; o completo está nas 56 regras)
+## Regras de escrita (resumo; o completo está nas 58 regras)
 
 - Vender com verdade: cada frase faz querer o que vem depois, e nada é inventado.
 - Abrir pelo problema de quem assiste. Nunca "oi", nome, anos de profissão ou "neste vídeo".

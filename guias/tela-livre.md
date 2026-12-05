@@ -313,6 +313,8 @@ A primeira lista vem dos 12 princípios de animação da Disney (livro *The Illu
 - **Ação secundária:** um detalhe pequeno reforça a ação principal (o check pisca quando a linha é riscada).
 - **Tempo:** coisa pequena de interface (botão, ícone, check) em 0,2 a 0,35 s; cartão e tela inteira em 0,5 a 0,7 s. Mais de 1 s só em revelação de propósito.
 - **Exagero com sentido:** só no momento-chave (a palavra de ênfase, o erro na tela), uma vez por cena. Exagero é de movimento (velocidade, recuo, amassado), não de tamanho: o zoom continua no máximo 1,1x com cartão na tela (regra 34).
+- **Rosto só do mesmo instante:** enquanto a voz fala, nenhuma tela, efeito ou comparação mostra o rosto do aluno de outro momento (replay, "antes e depois", tela dividida com outro trecho). A boca na tela tem que ser a da palavra que se ouve. Para repetir um gesto, mostre só as mãos, com o rosto ao vivo na outra metade. A prévia confere isso sozinha (`BOCA_FORA_DA_VOZ`).
+- **Zoom seco e foco só no corte:** pulo de tamanho de um quadro para o outro, ou troca do ponto que fica parado no zoom, só num corte seco do take, onde a imagem já pula, e nunca nos primeiros 6 s. No meio da fala, aproxime com movimento (soco ou zoom lento). O `montar` confere o zoom do kit (`ZOOM_SECO_FORA_DO_CORTE`), que tem um foco só no vídeo inteiro; a tela livre e o efeito seguem a mesma regra, e a troca de foco deles se confere olhando os quadros (o `montar` não vê).
 - **Volume:** uma rotação leve (`rotationY` de 8 a 15 graus) dá profundidade a cartão e aparelho.
 - **Quanto mais repete, menos anima:** o terceiro cartão do mesmo tipo entra mais simples que o primeiro. O que aparece o tempo todo (legenda, série) não pula.
 

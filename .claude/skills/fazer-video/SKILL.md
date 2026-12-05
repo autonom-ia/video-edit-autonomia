@@ -46,13 +46,15 @@ Rode `./estudio receber --projeto P`. Ele olha a pasta 2-videos-brutos e também
    - sem respiro maior que 0,4 s dentro do trecho, a não ser a pausa de propósito (suspense, ou tempo para ler a prova na tela). Ela fica no meio do trecho: nas pontas o `cortar` apara o silêncio;
    - sem muleta ("é...", "tipo", "né" soltos, palavra repetida por gaguejo), sem falso começo, sem silêncio no fim;
    - começo e fim de trecho no silêncio entre dois pedaços de `fala`, nunca cortando sílaba. A folga exata de silêncio nas pontas o `cortar` acerta sozinho;
-   - caminho B: pode reordenar para o melhor gancho ficar no começo (marque `motivo`).
+   - caminho B: pode reordenar para o melhor gancho ficar no começo (marque `motivo`);
+   - pausa de respiração no meio de uma ideia, entre dois trechos seguidos do bruto: ponha `"emenda": "acelerada"` no trecho de depois. A pausa corre em vez de ser cortada e a cabeça não pula. Mudança de tomada, de assunto ou trecho reordenado fica em corte seco (sem o campo). O `cortar` decide se pode (regra 57).
 3. F-03 só se um trecho mudar o sentido, ferir a verdade (afirmação sem prova, `palavras_proibidas`, `cuidados_do_nicho`) ou se não houver nenhuma tomada usável do gancho. Escolha de tomada comum nunca vira pergunta.
 4. `./estudio cortar --projeto P`. Ele acerta as bordas pelo mapa da fala: estica o fim que caiu perto do fim de uma fala, apara o silêncio sobrando nas pontas e grava o que mudou em `corte/trechos-ajustados.json` (o seu `trechos.json` fica como está).
    - `TRECHOS_INVALIDOS`: uma borda corta uma palavra no meio. Mude para a pausa mais perto e rode de novo.
    - `RESPIRO_LONGO`: divida o trecho em dois, pulando a pausa, e rode de novo. Se a pausa é de propósito (suspense, ou tempo para ler a prova na tela), deixe.
    - `CORTE_JUSTO`: a borda ficou colada na fala. Abra a folha de quadros ou ouça esse instante; palavra cortada, mude a borda.
    - `SEM_MAPA_DE_FALA`: a transcrição é antiga. Rode o item 1 de novo e depois o `cortar`.
+   - `PAUSA_NAO_ACELERADA`: a emenda pedida acelerada ficou seca, com o motivo (fala ou boca mexendo na pausa, começo do vídeo, pausa curta ou longa demais). Não é erro: siga. `BOCA_NAO_MEDIDA`: a medida da boca quebrou e as pausas ficaram secas; siga a `acao`. O plano do corte (de onde veio cada instante do take, em quadros inteiros) fica em `corte/trechos-ajustados.json`, e a conferência da boca lê dali.
    - O `cortar` também limpa o ruído de fundo da voz (ventilador, ar-condicionado, rua) e guarda a voz limpa para os próximos cortes. `VOZ_SEM_LIMPEZA`: o vídeo sai com o filtro simples; siga a `acao`.
    - O `cortar` também mede onde fica o rosto (`rosto.json`). Dali saem a altura da legenda (`dados.rosto.legenda_rosto_y_sugerida`), o centro do zoom e, em vídeo deitado, o recorte 9:16 em cima do rosto. `ROSTO_NAO_MEDIDO`: siga a `acao`. Projeto cortado antes disso: `./estudio rosto --projeto P`.
 5. `./estudio transcrever --projeto P --fonte take`.
@@ -92,7 +94,7 @@ No caminho B, faça isto antes do F-04 (passo 5.3), para o aluno aprovar o plano
    - Tem efeito com recorte ou tela livre com `"camada": "atras"` ou `"mao_na_frente"`? `./estudio recortar --projeto P`. Antes, avise: "Agora vou recortar você do fundo nas cenas com efeito. Leva alguns minutos." Na primeira vez ele baixa um modelo (~170 MB). Depois, abra para você (não para o aluno) cada `recorte/<cena>-tira.jpg` e confira orelha, cabelo e camiseta quadro a quadro. No Mac há a opção `--motor mac` (recorte do próprio macOS, sem baixar nada, borda nítida sem halo, mas orelha e cabelo ainda piscam mais); use só se o halo do recorte de sempre incomodar, e compare as duas tiras. A escolha fica guardada no projeto até `--motor padrao`. Camiseta com buraco que aparece e some por alguns quadros, no recorte do Mac: rode de novo com `--tronco <de>-<até>` (segundos do take) só nesse trecho (camiseta parada, não trecho com gesto; vale só nas cenas em que ele cai; as outras mantêm o conserto que tinham); rodar de novo sem ele mantém o conserto. Se vier `RECORTE_TRONCO_SEM_MAC`, `RECORTE_TRONCO_FORA` ou `RECORTE_TRONCO_SEM_CONSERTO`, o conserto não foi feito: não diga que consertou.
    - Tem tela livre com `"maos": true` ou `"mao_na_frente"`? `./estudio maos --projeto P` (cerca de 1 minuto para cada 5 s de tela), sempre depois do `recortar`: com `"mao_na_frente"`, ele grava também o vídeo só da mão, que sai do recorte. `MAO_POUCO_VISTA`: olhe os quadros daquele trecho e ajuste o tempo da tela para quando a mão aparece.
    - Tem efeito ou som que dispara num gesto (lista `gestos` no `cenas.json`)? `./estudio gestos --projeto P`. Abra cada tira `gestos/<id>.jpg` (o quadro contornado é o do gesto) e, se o gesto acontece ali, `./estudio gestos --projeto P --conferido todos` (sem isso a prévia e o render reprovam; com `--instante`, olhe a tira nova antes de conferir). `GESTO_NAO_MEDIDO`: olhe a tira do trecho, ache o quadro e rode `--instante <id>=<segundos>`. Nunca estime o instante nem pergunte segundos ao aluno. Veja `guias/tela-livre.md`.
-2. `./estudio montar --projeto P`.
+2. `./estudio montar --projeto P`. `ZOOM_SECO_FORA_DO_CORTE`: troque a `abertura` da cena por `punch` ou `lento`, ou faça a cena começar no corte seco indicado, e rode de novo.
 3. `./estudio quadros --projeto P --fonte comp --momentos cenas,transicoes`.
 4. Olhe a folha de quadros e os quadros um por um, procurando:
    - sobras esmaecidas da tela anterior;
@@ -105,12 +107,15 @@ No caminho B, faça isto antes do F-04 (passo 5.3), para o aluno aprovar o plano
    - gravação de tela: dado pessoal à mostra, parte importante cortada pelo `encaixe`;
    - o mesmo preço, nome ou data diferente em duas telas ou na fala, e preço que não deixa claro se é por mês ou total (regra 41);
    - tela que muda de dono sem dizer de quem é (`guias/tela-livre.md`);
-   - efeito de cena: o texto que devia ficar atrás da cabeça está atrás, o rosto ficou livre, a saída é limpa antes da próxima cena. A folha já traz a chegada, o meio e a saída de cada efeito.
+   - efeito de cena: o texto que devia ficar atrás da cabeça está atrás, o rosto ficou livre, a saída é limpa antes da próxima cena. A folha já traz a chegada, o meio e a saída de cada efeito;
+   - rosto de outro momento enquanto a voz fala (replay, "antes e depois", tela dividida com outro trecho): troque por mãos, tela ou o rosto ao vivo (regra 58);
+   - tela livre ou efeito que troca o ponto de foco do zoom (o ponto que fica parado) no meio da fala ou nos primeiros 6 s: só em corte seco (regra 34; o `montar` não confere isso).
 5. Achou: corrija em `cenas.json` (tempo, faixa, tela, zoom) e repita de 1 a 4. No máximo 3 vezes. Se sobrar defeito, ele vai para o avaliador.
 
 ### 8. GATE 2: a prévia
 Antes da prévia, corrija em silêncio tudo o que já se sabe que mexe na imagem (defeitos do passo 7). Assim a prévia é mostrada uma vez.
 1. `./estudio previa --projeto P`. Ele roda a checagem de marca antes. `MARCA_REPROVADA`: leia `projetos/P/checagem-marca.json`, corrija a causa (cor ou termo proibido) e rode de novo. `POUCO_ESPACO_RENDER`: rode `./estudio espaco` e siga a skill `consertar`.
+   - **Boca contra voz.** Depois de montar e antes de abrir, a prévia confere, quadro a quadro, se a boca na tela é a da palavra que se ouve (leva um minuto a mais na primeira vez). `BOCA_FORA_DA_VOZ`: o vídeo não abre. Leia `dados.trechos`, olhe esses segundos nos quadros e corrija pela causa, como a ação do código manda (pausa acelerada ou boca mexendo na pausa vira seca; replay de verdade sai da tela), e rode a prévia de novo. Mão ou objeto na frente da boca não é replay: não tire o efeito por isso. Falso alarme visto nos quadros: `--boca-conferida "<o que viu, citando o segundo em que cada trecho começa>"`; sem citar todos, reprova de novo. O aluno nunca vê uma prévia com a boca fora da voz. `SINCRONIA_NAO_CONFERIDA`: a medida não rodou; olhe a boca ampliada nos quadros com fala antes do F-05. Para conferir outro arquivo do projeto: `./estudio sincronia --projeto P --arquivo final.mp4`.
 2. Diga o F-05.
 3. "Quero mudar uma coisa": aplique, volte ao passo 7 e mostre a nova prévia.
 4. "Aprovar": `./estudio estado --projeto P --etapa trilha --gate previa=aprovado --resposta "<palavras do aluno>"`. A partir daqui, **a imagem está congelada**. Se a imagem precisar mudar depois (avaliador, QA), junte todas as mudanças e mostre **uma única** nova prévia (F-05, com "É a última prévia"). Nunca reabra a prévia mais de uma vez depois da aprovação.

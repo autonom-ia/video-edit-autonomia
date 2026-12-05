@@ -122,6 +122,8 @@ export default async function pacoteRevisor({ opcoes }) {
       avisos.push(aviso('PACOTE_INCOMPLETO', { falta: 'recorte/manifesto.json (rode ./estudio recortar)' }));
     }
     for (const t of prontos) copiarSeExiste(tiraDoTrecho(pastaRecorte, t.id), path.join(pasta, `tira-recorte-${t.id}.jpg`), null, 'tira do recorte');
+    // A conferência da boca contra a voz (feita na prévia): o avaliador olha o que a medida não pega.
+    copiarSeExiste(projeto.arq('sincronia', 'relatorio.json'), path.join(pasta, 'boca-contra-voz.json'), avisos, 'sincronia/relatorio.json (rode ./estudio sincronia)');
   }
   if (tipo !== 'premissa') {
     const estado = lerEstado(projeto);

@@ -1,6 +1,6 @@
 # Regras de produção
 
-São 56 regras. Elas saíram de um Reel real que precisou de 9 versões para chegar a 8,7 de 10 no revisor independente. Cada regra aqui é um erro que já aconteceu e custou uma rodada. Seguindo todas, o vídeo chega perto dessa nota em 1 ou 2 rodadas.
+São 58 regras. Elas saíram de um Reel real que precisou de 9 versões para chegar a 8,7 de 10 no revisor independente. Cada regra aqui é um erro que já aconteceu e custou uma rodada. Seguindo todas, o vídeo chega perto dessa nota em 1 ou 2 rodadas.
 
 Como usar:
 - Leia as seções que a skill da etapa indica. Para montar um vídeo, leia tudo.
@@ -155,8 +155,8 @@ A cada 2 s muda algo: tela, zoom, texto ou som. O kit avisa na validação e rep
 Porquê: os dois pontos onde as pessoas iam embora eram 6 s só de rosto e um cartão parado 7 s.
 
 **34. Zoom com função.**
-Abertura de 1,26x para 1,1x em 0,8 s. Punch-in até 1,16x em 0,14 s, assentando em 1,1x em 1,0 s, na palavra de ênfase. Zoom lento até 1,1x em fala longa. Nunca passar de 1,1x com cartão na tela. O zoom cresce do centro do rosto medido no take (`rosto.json`), para o rosto crescer no lugar e não descer para fora da tela.
-Porquê: zoom marca a ênfase e evita rosto parado. Acima de 1,1x o cartão sai da tela.
+Abertura de 1,26x para 1,1x em 0,8 s. Punch-in até 1,16x em 0,14 s, assentando em 1,1x em 1,0 s, na palavra de ênfase. Zoom lento até 1,1x em fala longa. Nunca passar de 1,1x com cartão na tela. O zoom cresce do centro do rosto medido no take (`rosto.json`), para o rosto crescer no lugar e não descer para fora da tela. Zoom seco (o pulo de tamanho de um quadro para o outro, como a abertura fora da primeira cena) só em corte seco do take, e nunca nos primeiros 6 s: o `montar` reprova (`ZOOM_SECO_FORA_DO_CORTE`). O foco do zoom do kit é um só no vídeo inteiro. Troca do ponto de foco só existe em tela livre ou efeito: segue a mesma regra (só em corte seco, fora dos primeiros 6 s), mas o `montar` não confere; olhe nos quadros.
+Porquê: zoom marca a ênfase e evita rosto parado. Acima de 1,1x o cartão sai da tela. O pulo no meio da fala, e no começo do vídeo, soa como corte artificial (Reel de 04/12/2026, reprovado por isso nos primeiros 6 s).
 
 **35. Cartões chegam suaves e um pouco antes da palavra.**
 Entrada de 0,5 a 0,7 s, saindo de 94% do tamanho com leve desfoque, uns 4 quadros antes da palavra que o nomeia.
@@ -255,3 +255,13 @@ Porquê: o quadro 0 é do título. Dois efeitos seguidos ou com tela por cima ca
 **56. Rosto pequeno só quando o aluno pede.**
 Cartão inclinado, celular, conversa em vídeo e portal encolhem o rosto e geram o aviso `ROSTO_PEQUENO`. Use só se o aluno pediu esse efeito; senão, escolha um efeito com o rosto grande. Efeito que troca ou recorta o fundo, e tela livre com `"camada": "atras"` (cenário atrás da pessoa), pedem `./estudio recortar` antes do `montar` (leva alguns minutos; avise o aluno). Tela livre com `"maos": true` pede `./estudio maos` (veja `guias/tela-livre.md`). Tela livre com `"mao_na_frente"` (objeto atrás dos dedos) pede os dois, nesta ordem: `./estudio recortar` e depois `./estudio maos`.
 Porquê: o rosto é o que vende (regra da camada 3). Recortar só as cenas com efeito economiza o tempo do aluno.
+
+## 11. Boca e ritmo das pausas
+
+**57. Pausa acelerada só com a boca parada.**
+Entre dois trechos seguidos do bruto, a pausa pode correr em vez de ser cortada: `"emenda": "acelerada"` no trecho de depois, em `trechos.json`. A imagem anda em quadros inteiros (a pausa fica com uns 40% do tempo) e a voz encosta na frase seguinte, sem o salto de cabeça do corte seco. Use em pausa de respiração no meio de uma ideia; mudança de tomada ou de assunto continua em corte seco. O `cortar` mede a boca na pausa e só acelera se ela estiver parada, sem fala, fora dos primeiros 6 s e com a pausa entre 0,1 e 1,5 s. Senão a emenda fica seca, com o aviso `PAUSA_NAO_ACELERADA` e o motivo (`BOCA_NAO_MEDIDA` quando a medida quebrou). Cada pedaço do take sai com quadros inteiros, então o corte seco cai no segundo exato que o plano diz (`corte/trechos-ajustados.json`).
+Porquê: no Reel de 04/12/2026, a pausa acelerada com a boca mexendo deixou a boca fora da voz no segundo 10, e a pausa acelerada no começo fez o gancho soar como corte artificial. Os revisores de arte e ritmo não tinham visto.
+
+**58. Boca contra voz em todo quadro com rosto.**
+Em todo quadro com o rosto e a voz, a boca na tela é a da palavra que se ouve, com no máximo um quadro de diferença. Nada de replay, comparação ou tela dividida com o rosto de outro momento enquanto a voz diz outra coisa: para repetir um gesto, mostre só as mãos. A `previa` confere sozinha, antes de abrir o vídeo: acha pela boca de que quadro do take cada quadro veio e compara com o instante da voz, pelo plano do corte. Ela também mede a boca no take dentro de cada pausa acelerada: se a boca muda de um quadro para o outro tanto quanto falando, é fala sem voz. Trecho com mais de um quadro de diferença, com o rosto de outro momento ou com a boca mexendo na pausa acelerada reprova (`BOCA_FORA_DA_VOZ`) e o vídeo não abre. Mão ou objeto na frente da boca não é replay: conta como boca coberta e não reprova. O relatório fica em `sincronia/relatorio.json`. Falso alarme só se libera olhando os quadros e citando cada trecho acusado em `--boca-conferida`.
+Porquê: o arquivo estava alinhado; quem tirou a boca da voz foi a montagem (replay, pausa acelerada com a boca mexendo). Quem pediu o vídeo viu no celular, em velocidade normal, o que os revisores de arte e ritmo não viram.

@@ -157,6 +157,60 @@ export const CORTE_FALA = Object.freeze({
   palavraPerdidaMaxS: 0.8,
 });
 
+// Ritmo das pausas (trechos.json, "emenda": "acelerada"; Issue #50). Entre dois trechos seguidos do
+// bruto, a pausa pode sair acelerada em vez de cortada seca: a imagem corre e a voz encosta na frase
+// seguinte, sem salto de cabeça. Medido no Reel "Franquia em 5 segundos" (05/12/2026): pausas de 0,2 a
+// 1 s saíram com uns 40% do tempo (0,45 s viraram 0,20; 0,96 viraram 0,53), sempre em quadros inteiros.
+// O que foi reprovado naquele Reel e virou regra: nada acelerado com a boca mexendo; nada acelerado nem zoom
+// seco nos primeiros 6 s ("o corte dos primeiros 6 segundos ainda não está natural", 04/12).
+// bocaParadaMax: na pausa, a boca pode mudar de um quadro para o outro até essa fração do quanto ela
+// muda falando, nos trechos dos lados (régua medida no próprio vídeo, não um número fixo de pixels).
+// No take do Reel (05/12), a pausa longa de boca fechada deu 0,31 da fala; a pausa de boca aberta,
+// sorrindo, 1,8; das 32 pausas medidas, 6 ficaram até 0,5.
+export const PAUSA = Object.freeze({
+  fator: 0.4,
+  minimaS: 0.1,
+  maximaS: 1.5,
+  inicioProtegidoS: 6,
+  bocaParadaMax: 0.5,
+  reguaDeFalaS: 1.5,
+  vozEmendaS: 0.012,
+});
+
+// Boca contra voz (./estudio sincronia, que a prévia roda sozinha; Issue #50). Medido em 05/12/2026 no
+// take do Reel "Franquia em 5 segundos" (52 s), refeito com zoom de 1,12 e outra compressão (o jeito da
+// prévia), comparando 9 quadros seguidos: a boca do mesmo instante perde para a mais parecida do take
+// inteiro por 0,00 na mediana, 0,09 em 99% dos quadros e 0,24 no pior quadro solto. Com 1,5 s de rosto
+// de 5,5 s depois (replay), a diferença fica entre 0,15 e 0,45 e o "mais parecido" aponta sempre o
+// mesmo lugar (164 a 165 quadros adiante). Por isso "outro momento" é diferença acima de 0,15 por pelo
+// menos 0,2 s, vindo de um lugar só. A imagem acha o instante com uns 2 quadros de erro; a diferença
+// exata em quadros vem do plano do corte (de onde veio a imagem e de onde veio a voz).
+export const SINCRONIA = Object.freeze({
+  toleranciaQuadros: 1.5, // "mais de um quadro de diferença" = 2 ou mais
+  minimoQuadros: 3, // menos que 0,1 s seguidos é ruído da medida
+  emendaQuadros: 2, // dois pedaços ruins separados por até 2 quadros viram um trecho só
+  outroMomentoMargem: 0.15,
+  outroMomentoMinimoQuadros: 6,
+  outroMomentoFirmeza: 0.6, // replay vem de um lugar só: 60% dos quadros com o mesmo deslocamento
+  vozRmsMinimo: 0.012, // sem o mapa da fala, "tem voz" é som acima disto (o mesmo do boca.py)
+  // Boca coberta não é replay (medido em 05/12/2026 em dois takes do mesmo Reel, prévia com zoom de
+  // 1,12): com uma caixa lisa ou um pedaço de camiseta na frente da boca por 2 s, o contraste da boca
+  // ficou entre 0 e 75% do do take (a caixa nem sempre cobre a boca toda) e o "mais parecido" do take
+  // inteiro, entre 0,11 e 0,72. Nos quadros limpos, o contraste fica acima de 90% do take em 99% dos
+  // quadros e a semelhança mediana com o mesmo instante é 0,92 a 0,93; no replay, o mais parecido ficou
+  // entre 0,85 e 0,96. Então: contraste abaixo de 60% do take é boca coberta; e só é replay se o mais
+  // parecido chega a 0,1 da semelhança mediana do próprio vídeo (as duas regras juntas: no take do
+  // Reel, a caixa só deixou de virar replay com a segunda).
+  texturaCobertaMax: 0.6,
+  outroMomentoSimFolga: 0.1,
+  // Pausa acelerada com a boca mexendo (medida no take). No take de teste de 05/12/2026, com 15 pausas
+  // aceleradas de propósito, a boca mudou de um quadro para o outro, na pausa, de 1,24 a 3,3 vezes o
+  // quanto muda falando nas 8 pausas em que ela mexia no bruto (o cortar teria recusado), e 0,66 a 0,8
+  // vezes nas 2 em que ficava parada. Acima de 1 (mexe tanto quanto falando, sem voz) é defeito. Pausa
+  // de um quadro só (um passo) não é medida: um passo solto é ruído e o olho não vê a boca em 33 ms.
+  pausaBocaMexendo: 1.0,
+});
+
 // Limpeza da voz (DPDFNet 48 kHz, kit/py/limpar_voz.py). O limite deixa uns 24 dB de ruído a menos
 // em vez de zerar o fundo: silêncio absoluto soa como vácuo. Medido em 13/11/2026 com dois takes
 // reais e ruído de ventilador: voz acima do fundo de 11-12 dB no original, 14-15 dB com o filtro

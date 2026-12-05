@@ -17,6 +17,7 @@ Um Reel falado bem editado é um bolo de 5 camadas, uma em cima da outra. O alun
 - É a base. O corte é feito pelo kit (`./estudio cortar`) a partir do `trechos.json` que você escreve: melhor tomada de cada bloco, sem respiro maior que 0,4 s (a não ser a pausa de propósito), sem muleta e sem silêncio no fim.
 - O som do bruto sai num WAV no relógio do arquivo (`bruto/som.wav`): transcrição, mapa da fala e limpeza da voz usam esse mesmo tempo, o do corte. A voz passa pela limpeza de ruído (DPDFNet) antes de cortar.
 - O `cortar` usa dois medidores. O **mapa da fala** (`fala` na transcrição do bruto) acerta as bordas de cada trecho e aponta respiro longo. A **medida do rosto** (`rosto.json`) diz onde fica o rosto no take: dela saem a altura da legenda, o centro do zoom e, em vídeo deitado, onde recortar o 9:16.
+- Entre dois trechos seguidos do bruto, a emenda pode ser **acelerada** (`"emenda": "acelerada"` no trecho de depois, em `trechos.json`): em vez de cortar a pausa, a imagem corre e a voz encosta na frase seguinte, sem o salto de cabeça do corte seco. O `cortar` mede a boca na pausa e só acelera se ela estiver parada, sem fala, fora dos primeiros 6 s e com a pausa entre 0,1 e 1,5 s; senão deixa seca e avisa (`PAUSA_NAO_ACELERADA`). Regra 57 de `guias/regras-de-producao.md`.
 - A cor não é mexida, a não ser o ajuste automático de vídeo HDR do iPhone para cor normal.
 - Aqui no estúdio: se a gravação estiver ruim de luz ou de som, isso é dito ao aluno como pedido de regravar o trecho (texto F-03), não escondido com filtro.
 
@@ -82,7 +83,7 @@ Você escreve `projetos/<P>/cenas.json` e, ao lado, `cenas.md` (a mesma coisa em
 | `inicio`, `fim` | Segundos no take. A primeira cena começa em `0`. Cada cena começa onde a anterior terminou (buraco de no máximo 0,05 s). Antes de gravar, são estimativas; o `./estudio alinhar` acerta depois. |
 | `rosto` | `cheio`, `dividido` ou `nenhum`. |
 | `faixa` | `0`, `35`, `50` ou `100`. `100` só com tela e por até 3,5 s. |
-| `zoom` | `abertura` (só na primeira cena), `punch` (na ênfase), `lento` (fala longa) ou `nenhum`. |
+| `zoom` | `abertura` (só na primeira cena), `punch` (na ênfase), `lento` (fala longa) ou `nenhum`. A abertura salta para 1,26x de um quadro para o outro (zoom seco): fora da primeira cena, só numa cena que começa num corte seco do take e depois dos 6 s, senão o `montar` reprova (`ZOOM_SECO_FORA_DO_CORTE`). |
 | `tela` | O `id` de uma tela da lista `telas`, ou `null`. |
 | `enfase` | No máximo 1: `[{"palavra", "inicio"}]`. A palavra tem que estar na `fala`. O `inicio` é preenchido pelo `alinhar`. |
 | `sons` | `[{"efeito", "em", "volume"}]`. `efeito` é um dos 14 nomes abaixo. `em` é o segundo em que o som bate. `volume` 1,4 nas viradas, 0,6 a 1,0 nos demais. Som da chegada de uma tela: ponha no `entra` dela (até 1 quadro depois); o estúdio leva para o quadro em que ela aparece (4 quadros antes). Som mais longe do `entra` fica onde você pôs. Whoosh, swish e zip demoram a crescer: o estúdio começa antes para o pico cair no `em`. |
