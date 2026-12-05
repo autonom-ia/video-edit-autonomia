@@ -118,6 +118,7 @@ test('nenhuma expressão regular no código do kit', () => {
     ...arquivos(path.join(KIT, 'testes'), ['.mjs']),
     path.join(KIT, 'molde', 'reel', 'animacao.js'),
     path.join(KIT, 'molde', 'reel', 'maos.js'),
+    path.join(KIT, 'molde', 'reel', 'preso.js'),
   ].filter((a) => a !== ESTE);
   const achados = [];
   for (const arquivo of lista) {
