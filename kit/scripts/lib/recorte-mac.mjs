@@ -6,7 +6,7 @@
 // É opção, não o padrão: vale quando o aluno pede --motor mac, e a escolha fica guardada no
 // manifesto do projeto até ele pedir --motor padrao. Motivo: a borda sai nítida e sem halo, mas
 // orelha e cabelo ainda piscam mais que no recorte de sempre (medido no PR #54). Para virar o
-// padrão, falta firmar no tempo a faixa semitransparente da borda.
+// padrão, falta firmar no tempo a faixa semitransparente da borda (issue #55).
 // Sem pedir, sem Mac ou sem as ferramentas da Apple, o recorte é o de sempre (HyperFrames).
 // Aqui fica o que decide e o que conta; quem roda os programas é o comando recortar.
 import fs from 'node:fs';
