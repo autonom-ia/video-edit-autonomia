@@ -7,7 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { validarCenas } from '../scripts/lib/cenas.mjs';
-import { montarTelas, montarEfeitos } from '../scripts/lib/composicao.mjs';
+import { montarTelas, montarEfeitos, noQuadroDaLinha } from '../scripts/lib/composicao.mjs';
 import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
 import { intervaloNoAr, camadaDaTela, pedeMaos, citaThree, conferirFragmento } from '../scripts/lib/telas-livres.mjs';
 import { trechosDasMaos, quadrosPorTrecho, presencaDaMao, conferirMaos } from '../scripts/lib/maos.mjs';
@@ -470,12 +470,77 @@ test('composição: o vídeo do recorte usa o trecho que o recortar cortou, não
   const dados = { ...cenasCom(telas), cenas: [{ id: 'c01', fala: 'x', inicio: 0, fim: 52.6, faixa: 0, tela: null }] };
   const [trecho] = trechosDoRecorte([], [], telas, 52.5);
   const r = montarTelas(dados, null, { livres: { m9: fragmento('m9') }, duracao: 52.6, recortes: { m9: { pessoa: {}, inicio: trecho.inicio, fim: trecho.fim } } });
-  const dur = Math.round((trecho.fim - trecho.inicio) * 1000) / 1000;
-  assert.ok(r.htmlRecortes.includes(`data-duration="${dur}"`), r.htmlRecortes);
-  // cena com efeito: o mesmo
+  // começa no quadro do manifesto; o arquivo acaba em 52,5 s, e o vídeo fica parado no último quadro
+  // até o fim da composição (52,6 s), porque a tela continua no ar
+  const inicio = Math.round(trecho.inicio * 1000) / 1000;
+  assert.ok(r.htmlRecortes.includes(`data-start="${inicio}"`), r.htmlRecortes);
+  assert.ok(r.htmlRecortes.includes(`data-duration="${Math.round((52.6 - trecho.inicio) * 1000) / 1000}"`), r.htmlRecortes);
+  // cena com efeito: começa no manifesto e vai até o fim da cena (52,6 s)
   const cenas = [{ id: 'c09', fala: 'x', inicio: 51, fim: 52.6, faixa: 0, tela: null, efeito: { nome: 'revista', porque: 'x' } }];
-  const ef = montarEfeitos({ cenas }, { recortes: { c09: { pessoa: {}, inicio: 51, fim: 52.5 } } });
-  assert.ok(ef.htmlRecortes.includes('data-duration="1.5"'), ef.htmlRecortes);
+  const ef = montarEfeitos({ cenas }, { recortes: { c09: { pessoa: {}, inicio: 51, fim: 52.5 } }, duracao: 52.6 });
+  // no quadro inteiro da linha do tempo (Issue #51)
+  const de = noQuadroDaLinha(51);
+  const ate = noQuadroDaLinha(52.6);
+  assert.ok(ef.htmlRecortes.includes(`data-start="${de}"`) && ef.htmlRecortes.includes(`data-duration="${Math.round((ate - de) * 10000) / 10000}"`), ef.htmlRecortes);
+});
+
+// Início e duração do vídeo de um recorte na composição (lidos pelos atributos, sem regex).
+function clipeDoRecorte(html, id) {
+  const tag = html.split('<video').find((t) => t.includes(`id="rec-${id}"`));
+  assert.ok(tag, `sem o vídeo rec-${id} em ${html}`);
+  const atributo = (nome) => Number(tag.split(`${nome}="`)[1].split('"')[0]);
+  const inicio = atributo('data-start');
+  return { inicio, fim: inicio + atributo('data-duration') };
+}
+
+// Quadros (no relógio de 30 fps) de de até antes de ate.
+const quadrosEntre = (de, ate) => {
+  const lista = [];
+  for (let k = Math.ceil(de * 30 - 1e-6); k / 30 < ate - 1e-6; k += 1) lista.push(k / 30);
+  return lista;
+};
+
+test('composição: tela atrás no ar até o fim do som não deixa a pessoa sumir nos últimos quadros', () => {
+  // Franquia: imagem até 52,5 s, som até 52,6 s; o recortar corta até o último quadro da imagem
+  const telas = [livre('zf', { camada: 'atras' }, 51, 52.6)];
+  const dados = { ...cenasCom(telas), cenas: [{ id: 'c01', fala: 'x', inicio: 0, fim: 52.6, faixa: 0, tela: null }] };
+  const [trecho] = trechosDoRecorte([], [], telas, 52.5);
+  assert.equal(trecho.fim, 52.5);
+  const r = montarTelas(dados, null, { livres: { zf: fragmento('zf') }, duracao: 52.6, recortes: { zf: { pessoa: {}, inicio: trecho.inicio, fim: trecho.fim } } });
+  const clipe = clipeDoRecorte(r.htmlRecortes, 'zf');
+  assert.ok(Math.abs(clipe.inicio - trecho.inicio) < 1e-3, 'o vídeo começa no quadro que o recortar cortou');
+  // todo quadro da composição em que o cenário está na tela tem a pessoa por cima
+  const noAr = intervaloNoAr(telas[0]);
+  for (const t of quadrosEntre(noAr.inicio, Math.min(noAr.fim, 52.6))) {
+    assert.ok(t >= clipe.inicio - 1e-3 && t < clipe.fim - 1e-6, `em ${t.toFixed(3)} s o cenário está no ar e o recorte já acabou (vai até ${clipe.fim})`);
+  }
+  assert.ok(clipe.fim <= 52.6 + 1e-6, 'o recorte não passa do fim da composição');
+});
+
+test('composição: tela atrás que sai antes do fim do take continua com o recorte do mesmo tamanho', () => {
+  const telas = [livre('zm', { camada: 'atras' }, 40, 45)];
+  const dados = { ...cenasCom(telas), cenas: [{ id: 'c01', fala: 'x', inicio: 0, fim: 52.6, faixa: 0, tela: null }] };
+  const [trecho] = trechosDoRecorte([], [], telas, 52.5);
+  const r = montarTelas(dados, null, { livres: { zm: fragmento('zm') }, duracao: 52.6, recortes: { zm: { pessoa: {}, inicio: trecho.inicio, fim: trecho.fim } } });
+  const clipe = clipeDoRecorte(r.htmlRecortes, 'zm');
+  assert.ok(Math.abs(clipe.inicio - trecho.inicio) < 1e-3);
+  assert.ok(Math.abs(clipe.fim - trecho.fim) < 1e-3, `o recorte vai até ${clipe.fim}, o trecho até ${trecho.fim}`);
+});
+
+test('composição: cena com efeito e recorte até o fim do som não perde a pessoa nos últimos quadros', () => {
+  const cenas = [{ id: 'c09', fala: 'x', inicio: 51, fim: 52.6, faixa: 0, tela: null, efeito: { nome: 'revista', porque: 'x' } }];
+  const [trecho] = trechosDoRecorte(cenas, [], [], 52.5);
+  assert.equal(trecho.fim, 52.5);
+  const ef = montarEfeitos({ cenas }, { recortes: { c09: { pessoa: {}, inicio: trecho.inicio, fim: trecho.fim } }, duracao: 52.6 });
+  const clipe = clipeDoRecorte(ef.htmlRecortes, 'c09');
+  for (const t of quadrosEntre(51, 52.6)) assert.ok(t < clipe.fim - 1e-6, `em ${t.toFixed(3)} s o efeito está no ar e o recorte já acabou (vai até ${clipe.fim})`);
+  assert.ok(clipe.fim <= 52.6 + 1e-6);
+  // cena com efeito que acaba antes do fim da imagem: o recorte continua do tamanho da cena
+  const antes = [{ ...cenas[0], inicio: 40, fim: 42 }];
+  const [t2] = trechosDoRecorte(antes, [], [], 52.5);
+  const ef2 = montarEfeitos({ cenas: antes }, { recortes: { c09: { pessoa: {}, inicio: t2.inicio, fim: t2.fim } }, duracao: 52.6 });
+  const c2 = clipeDoRecorte(ef2.htmlRecortes, 'c09');
+  assert.ok(Math.abs(c2.fim - 42) < 1e-3, `vai até ${c2.fim}`);
 });
 
 test('maoEm: uma mão sozinha primeiro, depois só a outra; esquerda e direita ficam com a dona certa', () => {

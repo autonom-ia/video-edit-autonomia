@@ -213,6 +213,14 @@ export function livreTemTexto(html) {
   );
 }
 
+// O vídeo do recorte fica na composição enquanto o que depende dele está na tela (a tela atrás até
+// sumir, a cena com efeito até o fim), sem passar do fim da composição. O arquivo pode acabar antes:
+// no take de celular o som passa da imagem, e o recorte para no último quadro dela. Aí o vídeo fica
+// parado no último quadro, como o take; antes ele sumia e o cenário cobria a pessoa no fim do Reel.
+function fimDoClipe(trecho, fimNaTela, duracao) {
+  return Math.max(trecho.fim, Math.min(fimNaTela, duracao));
+}
+
 // livres: { id: HTML da tela livre }. midias: { id: { src, tipo: 'video' | 'imagem' } }.
 // recortes: { id: {...} } dos recortes prontos (cenas e telas atrás da pessoa).
 // Camadas, de baixo para cima: htmlAtras (cenário), htmlRecortes (a pessoa inteira), htmlMao (o
@@ -249,7 +257,9 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
     if (camadaDaTela(tela) === 'atras' && recortes[tela.id]) {
       // o trecho que o recortar cortou (o manifesto): o vídeo do recorte tem exatamente esses quadros
       const no = intervaloNoAr(tela);
-      const { inicio, fim } = trechoDoRecorte(recortes[tela.id], { inicio: no.inicio, fim: Math.min(no.fim, ultimoQuadro(duracao)) });
+      const trecho = trechoDoRecorte(recortes[tela.id], { inicio: no.inicio, fim: Math.min(no.fim, ultimoQuadro(duracao)) });
+      const inicio = trecho.inicio;
+      const fim = fimDoClipe(trecho, no.fim, duracao);
       recorte = `#rec-${tela.id}`;
       // com "mao_na_frente", vai por cima só a mão (o recorte vezes a máscara dela, ./estudio maos):
       // o objeto cobre o corpo e passa por trás dos dedos. Os quadros são os mesmos do recorte.
@@ -338,7 +348,8 @@ function resolverCampos(efeito, ficha) {
 
 // Efeitos de cena: três camadas vazias por efeito (fundo atrás do rosto inteiro, atrás da pessoa
 // e na frente do rosto) e o vídeo do recorte. recortes: { idDaCena: true } das cenas com recorte pronto.
-export function montarEfeitos(dados, { recortes = {}, marca = null, medidas = [] } = {}) {
+// duracao: a da composição (o fim do som); o recorte da cena fica até o fim dela, sem passar disso.
+export function montarEfeitos(dados, { recortes = {}, marca = null, medidas = [], duracao = Infinity } = {}) {
   const fundo = [];
   const atras = [];
   const frente = [];
@@ -359,10 +370,12 @@ export function montarEfeitos(dados, { recortes = {}, marca = null, medidas = []
     const inicio = noQuadroDaLinha(c.inicio);
     const fim = noQuadroDaLinha(c.fim);
     if (temRecorte) {
-      // o trecho que o recortar cortou (o manifesto, Issue #37), no quadro inteiro (Issue #51)
-      const trecho = trechoDoRecorte(recortes[c.id], { inicio: Math.round(c.inicio * 30) / 30, fim: Math.round(c.fim * 30) / 30 });
+      // o trecho que o recortar cortou (o manifesto, Issue #37), no quadro inteiro (Issue #51); o vídeo
+      // fica até o fim da cena mesmo que o arquivo acabe antes (para no último quadro, Issue #37)
+      const fimDaCena = Math.round(c.fim * 30) / 30;
+      const trecho = trechoDoRecorte(recortes[c.id], { inicio: Math.round(c.inicio * 30) / 30, fim: fimDaCena });
       const deRec = noQuadroDaLinha(trecho.inicio);
-      const ateRec = noQuadroDaLinha(trecho.fim);
+      const ateRec = noQuadroDaLinha(fimDoClipe(trecho, fimDaCena, duracao));
       videos.push(`<video id="rec-${id}" class="clip recorte" src="assets/recorte/${id}.webm" data-start="${deRec}" data-duration="${arred(ateRec - deRec, 4)}" data-track-index="${TRILHA_RECORTE + info.length}" muted playsinline></video>`);
     }
     info.push({
@@ -530,7 +543,7 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
   const gancho = montarGancho(dados);
   const telas = montarTelas(dados, marca, { livres, midias, duracao, recortes, maos });
   const cta = montarCta(dados, telas.info);
-  const efeitos = montarEfeitos(dados, { recortes, marca, medidas });
+  const efeitos = montarEfeitos(dados, { recortes, marca, medidas, duracao });
   const serie = montarSerie(dados, duracao);
   const sons = planejarSons({ dados, eventosFaixa, telasInfo: telas.info, zoomEv, cta: cta.dados, duracao, efeitosInfo: efeitos.info, serie: serie.dados });
   const temGancho = Boolean(dados.titulo_gancho && String(dados.titulo_gancho.texto || '').trim());
