@@ -225,6 +225,74 @@ test('papel no take de verdade: inteiro até o puxão, rasga de cima para baixo,
   assert.equal(conta.em(7.6).solto, true);
 });
 
+// Um canvas de mentira que faz as contas da transformação: cada drawImage do canvas 'acum' grava a
+// matriz da hora, a faixa da imagem de origem e quantos recortes estavam valendo.
+function canvasComMatriz() {
+  const desenhos = [];
+  const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  let conta = 0;
+  const doc = { createElement: () => novo() };
+  const novo = () => {
+    const id = conta++;
+    const c = { width: 1080, height: 1920, ownerDocument: doc };
+    let m = [1, 0, 0, 1, 0, 0], recortes = 0;
+    const pilha = [];
+    const g = {
+      canvas: c,
+      save: () => pilha.push([m, recortes]),
+      restore: () => { [m, recortes] = pilha.pop(); },
+      setTransform: (...a) => { m = a; },
+      transform: (...a) => { m = mul(m, a); },
+      translate: (x, y) => { m = mul(m, [1, 0, 0, 1, x, y]); },
+      rotate: (r) => { m = mul(m, [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]); },
+      clip: () => { recortes++; },
+      drawImage: (img, ...a) => { if (id === 1 && a.length === 8) desenhos.push({ m, sy: a[1], sh: a[3], recortes }); },
+    };
+    c.getContext = () => new Proxy(g, { get: (alvo, nome) => (nome in alvo ? alvo[nome] : () => undefined), set: (alvo, nome, v) => { alvo[nome] = v; return true; } });
+    return c;
+  };
+  return { g: novo().getContext('2d'), desenhos };
+}
+
+test('papel rasgando com a mão rápida: as tiras da emenda se encontram nos dois cantos (sem degrau nem lasca)', () => {
+  const f = fixture();
+  const W = 520, H = 600;
+  const conta = P.papel({ esquerda: contasDe(f.maos, 'esquerda'), direita: contasDe(f.maos, 'direita') }, { largura: W, altura: H, rasga: 4.45, solta: 7.83 });
+  const leva = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  // o papel guarda os canvas de trabalho: o mesmo canvas de mentira em todos os quadros
+  const { g, desenhos } = canvasComMatriz();
+  for (const t of [4.47, 4.5, 4.53]) {
+    const e = conta.em(t);
+    assert.ok(e.ponta > 0 && e.ponta < H, `ainda rasgando em ${t}: ${e.ponta}`);
+    desenhos.length = 0;
+    conta.desenhar(g, t, g.canvas, { k: 1, ox: 0, oy: 0 }, { sombra: false, fiapos: false });
+    assert.ok(desenhos.length > 4, `desenhou em pedaços em ${t}: ${desenhos.length}`);
+    // cada canto (x = 0 ou x = W) de cada borda v, por onde cada pedaço diz que ele está
+    for (const metade of [desenhos.slice(0, desenhos.length / 2), desenhos.slice(desenhos.length / 2)]) {
+      const cantos = new Map();
+      const anota = (x, v, p) => { const k = `${x}|${v.toFixed(4)}`; if (!cantos.has(k)) cantos.set(k, []); cantos.get(k).push(p); };
+      for (let i = 0; i < metade.length; i++) {
+        const d = metade[i], v0 = d.sy, v1 = d.sy + d.sh - (d.sy + d.sh < H - 0.01 ? 1.6 : 0);
+        if (d.recortes === 0) {
+          for (const x of [0, W]) for (const v of [v0, v1]) anota(x, v, leva(d.m, x, v));
+        } else if (metade[i + 1] && metade[i + 1].sy === d.sy && metade[i + 1].recortes) {
+          // triângulo de cima: L0, R0 e L1
+          anota(0, v0, leva(d.m, 0, v0)); anota(W, v0, leva(d.m, W, v0)); anota(0, v1, leva(d.m, 0, v1));
+        } else {
+          // triângulo de baixo: R0, L1 e R1
+          anota(W, v0, leva(d.m, W, v0)); anota(0, v1, leva(d.m, 0, v1)); anota(W, v1, leva(d.m, W, v1));
+        }
+      }
+      let dobra = 0;
+      for (const [k, ps] of cantos) {
+        for (const p of ps) { perto(p[0], ps[0][0], 0.01, `canto ${k} em ${t}`); perto(p[1], ps[0][1], 0.01, `canto ${k} em ${t}`); }
+        if (ps.length > 1) dobra++;
+      }
+      assert.ok(dobra >= 4, `as bordas são divididas entre pedaços vizinhos: ${dobra}`);
+    }
+  }
+});
+
 test('papel: as metades se separam pelos dois lados do rasgo (a linha passa entre as mãos)', () => {
   const f = fixture();
   const conta = P.papel({ esquerda: contasDe(f.maos, 'esquerda'), direita: contasDe(f.maos, 'direita') }, { largura: 520, altura: 600, rasga: 4.45 });

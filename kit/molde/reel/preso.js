@@ -338,6 +338,64 @@
     // op2: sombra (true: a sombra do papel na roupa, atrás), fiapos (true).
     var telas = {};
     var tela = function (nome, doc) { if (!telas[nome]) { telas[nome] = doc.createElement('canvas'); telas[nome].width = 1080; telas[nome].height = 1920; } return telas[nome]; };
+    // Uma metade rasgada (mt: canvas com ela, em pixels do papel) no canvas h: de cima até a ponta
+    // do rasgo vai com a mão (pm); da ponta + EMENDA para baixo fica onde o papel estava (fixo);
+    // no meio, a faixa de emenda em tiras finas. Cada tira é um quadrilátero com os quatro cantos
+    // tirados da mesma conta da borda (a borda de baixo de uma é a de cima da seguinte), desenhado
+    // em dois triângulos (o canvas só sabe transformação afim). Cada pedaço passa 1,6 px da sua
+    // borda de baixo, e o seguinte fica por cima: não sobra fresta entre eles.
+    var EMENDA = 40, TIRAS = 10;
+    var bordasDaMetade = function (ponta) {
+      if (ponta >= H) return [0, H];
+      var b = [0];
+      if (ponta > 0.01) b.push(ponta);
+      for (var i = 1; i <= TIRAS; i++) { var v = ponta + EMENDA * i / TIRAS; if (v >= H - 0.01) break; b.push(v); }
+      b.push(H);
+      return b;
+    };
+    var desenharMetade = function (h, mt, base, pm, fixo, ponta) {
+      var peso = function (v) { return ponta >= H ? 0 : liso(ponta, ponta + EMENDA, v); };
+      var canto = function (x, v) { var w = peso(v), p = noMundo(pm, x, v), q = noMundo(fixo, x, v); return { x: mix(p.x, q.x, w), y: mix(p.y, q.y, w) }; };
+      var mais = function (p, q, f) { return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f }; };
+      var caminho = function (pts) { h.beginPath(); pts.forEach(function (p, i) { if (i) h.lineTo(p.x, p.y); else h.moveTo(p.x, p.y); }); h.closePath(); };
+      var b = bordasDaMetade(ponta);
+      for (var k = 0; k < b.length - 1; k++) {
+        var v0 = b[k], v1 = b[k + 1], dv = v1 - v0;
+        if (dv < 0.01) continue;
+        var sobra = v1 < H ? 1.6 : 0;
+        var L0 = canto(0, v0), R0 = canto(W, v0), L1 = canto(0, v1), R1 = canto(W, v1);
+        // triângulo de cima (L0, R0, L1): a afim que leva os cantos do papel para eles
+        var a1 = (R0.x - L0.x) / W, b1 = (R0.y - L0.y) / W, c1 = (L1.x - L0.x) / dv, d1 = (L1.y - L0.y) / dv;
+        var desenha = function (a, bb, c, d, e, f) {
+          h.setTransform(base.k, 0, 0, base.k, base.ox, base.oy);
+          h.transform(a, bb, c, d, e, f);
+          h.drawImage(mt, 0, v0, W, dv + sobra, 0, v0, W, dv + sobra);
+        };
+        if (peso(v0) === peso(v1)) {
+          // pedaço que não dobra (todo com a mão ou todo parado): um paralelogramo só
+          h.save(); desenha(a1, b1, c1, d1, L0.x - c1 * v0, L0.y - d1 * v0); h.restore();
+          continue;
+        }
+        // a tira, alargada 2 px para os lados (a borda do papel é a da imagem, não a do recorte) e
+        // 1,6 px para baixo
+        var lado = 2 / W, desce = sobra / dv;
+        var Le0 = mais(R0, L0, 1 + lado), Re0 = mais(L0, R0, 1 + lado), Le1 = mais(R1, L1, 1 + lado), Re1 = mais(L1, R1, 1 + lado);
+        var Leb = mais(Le0, Le1, 1 + desce), Reb = mais(Re0, Re1, 1 + desce);
+        h.save();
+        h.setTransform(base.k, 0, 0, base.k, base.ox, base.oy);
+        caminho([Le0, Re0, Reb, Leb]); h.clip();
+        desenha(a1, b1, c1, d1, L0.x - c1 * v0, L0.y - d1 * v0);
+        h.restore();
+        // triângulo de baixo (R1, L1, R0), por cima do de cima, recortado na diagonal
+        var a2 = (R1.x - L1.x) / W, b2 = (R1.y - L1.y) / W, c2 = (R1.x - R0.x) / dv, d2 = (R1.y - R0.y) / dv;
+        h.save();
+        h.setTransform(base.k, 0, 0, base.k, base.ox, base.oy);
+        caminho([R0, L1, Le1, Leb, Reb, Re1, Re0]); h.clip();
+        desenha(a2, b2, c2, d2, R1.x - a2 * W - c2 * v1, R1.y - b2 * W - d2 * v1);
+        h.restore();
+      }
+      h.setTransform(1, 0, 0, 1, 0, 0);
+    };
     var aplicar = function (h, base, pose) { h.setTransform(base.k, 0, 0, base.k, base.ox, base.oy); h.translate(pose.x, pose.y); h.rotate(pose.rad); h.translate(-pose.ax, -AY); };
     var desenhar = function (g, t, folha, base, op2) {
       op2 = op2 || {};
@@ -357,21 +415,13 @@
           p.beginPath(); var feito = false;
           linha.forEach(function (q) { if (q[1] > e.ponta) return; if (feito) p.lineTo(q[0], q[1]); else { p.moveTo(q[0], q[1]); feito = true; } });
           p.strokeStyle = 'rgba(248,245,236,.96)'; p.lineWidth = lado > 0 ? 3.4 : 1.6; p.stroke();
-          // em tiras: acima da ponta do rasgo, a tira vai com a sua mão; abaixo, o papel ainda está
-          // inteiro e fica onde estava. Uma faixa de 40 px embaixo da ponta emenda as duas sem
-          // degrau; rasgado até embaixo, tudo vai com a mão.
-          var pm = lado < 0 ? e.esquerda : e.direita, NF = 36, dv = H / NF;
-          for (var k = 0; k < NF; k++) {
-            var v0 = k * dv, v1 = v0 + dv;
-            var junto = !e.solto && e.ponta < H;
-            var w0 = junto ? liso(e.ponta, e.ponta + 40, v0) : 0, w1 = junto ? liso(e.ponta, e.ponta + 40, v1) : 0;
-            var A0 = noMundo(pm, 0, v0), A1 = noMundo(e.pose, 0, v0), B0 = noMundo(pm, 0, v1), B1 = noMundo(e.pose, 0, v1);
-            var A = { x: mix(A0.x, A1.x, w0), y: mix(A0.y, A1.y, w0) }, B = { x: mix(B0.x, B1.x, w1), y: mix(B0.y, B1.y, w1) };
-            var q = mix(pm.rad, e.pose.rad, (w0 + w1) / 2), sobra = k < NF - 1 ? 1.6 : 0;
-            a.setTransform(base.k, 0, 0, base.k, base.ox, base.oy);
-            a.transform(Math.cos(q), Math.sin(q), (B.x - A.x) / dv, (B.y - A.y) / dv, A.x, A.y);
-            a.drawImage(mt, 0, v0, W, dv + sobra, 0, 0, W, dv + sobra);
-          }
+          // Acima da ponta do rasgo, a metade vai com a sua mão; abaixo, o papel ainda está inteiro
+          // e fica onde estava. Uma faixa de 40 px embaixo da ponta emenda as duas, em tiras finas.
+          // Cada borda de tira tem os dois cantos (x = 0 e x = W) no lugar certo, e a tira de baixo
+          // começa exatamente onde a de cima terminou: o papel dobra na emenda, sem degrau nem
+          // lasca, mesmo com a mão rápida. Rasgado até embaixo (ou solto), tudo vai com a mão.
+          var pm = lado < 0 ? e.esquerda : e.direita;
+          desenharMetade(a, mt, base, pm, e.pose, !e.solto && e.ponta < H ? e.ponta : H);
         });
         a.setTransform(1, 0, 0, 1, 0, 0);
       }

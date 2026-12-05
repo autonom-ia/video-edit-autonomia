@@ -167,7 +167,10 @@
       var naTela = naTelaDe(document.querySelector(t.sel));
       var serie = {};
       var daMao = function (qual) { var q = qual || 'maior'; if (!serie[q]) serie[q] = serieDaMao(t.maos, q); return serie[q]; };
-      var contasDe = function (qual) { return PRESO.criar(daMao(qual), { buraco: D.maosBuraco }); };
+      // as contas de cada mão são uma só por tela: o balanço já feito fica guardado, mesmo que a tela
+      // chame ctx.prender, ctx.papel ou ctx.corda de novo (até dentro do ctx.desenhar)
+      var contas = {};
+      var contasDe = function (qual) { var q = qual || 'maior'; if (!contas[q]) contas[q] = PRESO.criar(daMao(q), { buraco: D.maosBuraco }); return contas[q]; };
       var sobre = null;
       // o canvas por cima da mão desta tela: na camada logo acima do vídeo da mão (no molde,
       // #telas-sobre-mao); sem ela, por cima da própria tela
