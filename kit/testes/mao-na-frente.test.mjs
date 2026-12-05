@@ -1,0 +1,270 @@
+// Issue #46: dedos na frente do objeto. A máscara da mão sai dos pontos do MediaPipe, nunca da cor
+// da pele; o vídeo da mão é o recorte da pessoa vezes essa máscara, por cima do objeto da tela.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { desenharMaos, encostarNaImagem, mascarasDoTrecho, maoComForca, ladosDaMao, iou, preencherVaos, contaDasMaos } from '../scripts/lib/mao-na-frente.mjs';
+import { conferirMaos, marcaDoVideoDaMao, trechosDasMaos } from '../scripts/lib/maos.mjs';
+import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
+import { montarTelas } from '../scripts/lib/composicao.mjs';
+import { validarCenas } from '../scripts/lib/cenas.mjs';
+import { camadaDaTela, pedeMaos, maoNaFrente } from '../scripts/lib/telas-livres.mjs';
+import { MAO_NA_FRENTE, MAOS } from '../scripts/lib/regras.mjs';
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = path.join(AQUI, '..', '..');
+
+// Uma mão aberta, de pé, com a palma em (cx, cy) e a largura da palma w (pixels do take).
+function maoAberta(cx, cy, w = 100) {
+  const p = Array.from({ length: 21 }, () => [cx, cy]);
+  p[0] = [cx, cy + 0.9 * w];
+  const dedos = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
+  const xs = [-0.75, -0.45, -0.15, 0.15, 0.45];
+  dedos.forEach((d, k) => {
+    d.forEach((i, j) => {
+      const polegar = k === 0;
+      p[i] = [cx + xs[k] * w * (polegar ? 1 + 0.25 * j : 1), cy + (polegar ? 0.4 * w - 0.25 * w * j : -0.1 * w - 0.32 * w * j)];
+    });
+  });
+  // a largura da palma é a distância entre as juntas do indicador (5) e do mindinho (17)
+  return { palma: [cx, cy], tamanho: w, angulo: 0, pontos: p };
+}
+
+const livre = (id, campos, entra = 1, sai = 4) => ({ id, tipo: 'livre', campos: { arquivo: `telas-livres/${id}.html`, descricao: 'x', entrada: 'propria', ...campos }, entra, sai });
+
+function projetoTemporario(arquivos) {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-46-'));
+  for (const [rel, conteudo] of Object.entries(arquivos)) {
+    fs.mkdirSync(path.dirname(path.join(pasta, rel)), { recursive: true });
+    fs.writeFileSync(path.join(pasta, rel), conteudo);
+  }
+  return pasta;
+}
+
+const fragmento = (id) => `<canvas></canvas><script>window.__telaLivre = window.__telaLivre || {}; window.__telaLivre['${id}'] = function (tl, ctx) {};</script>`;
+const cenasCom = (telas) => ({
+  versao: 1,
+  duracao_alvo_s: 10,
+  titulo_gancho: { texto: 'Este Reel saiu de 3 frases' },
+  cenas: [
+    { id: 'c01', fala: 'Abro o Codex e colo a frase', inicio: 0, fim: 5, faixa: 0, tela: null },
+    { id: 'c02', fala: 'E ele monta tudo sozinho', inicio: 5, fim: 10, faixa: 0, tela: null },
+  ],
+  telas,
+});
+
+// ---------- tabela de cenas ----------
+
+test('"mao_na_frente": a tela vai para trás da pessoa e pede as mãos; valor errado reprova', () => {
+  const tela = livre('t01', { mao_na_frente: 'direita' });
+  assert.equal(maoNaFrente(tela), 'direita');
+  assert.equal(camadaDaTela(tela), 'atras');
+  assert.equal(pedeMaos(tela), true);
+  assert.equal(maoNaFrente(livre('t01', { mao_na_frente: 'dedo' })), null);
+  assert.equal(maoNaFrente({ id: 'm', tipo: 'midia', campos: { mao_na_frente: 'ambas' } }), null);
+  const pasta = projetoTemporario({ 'telas-livres/t01.html': fragmento('t01'), 'telas-livres/t02.html': fragmento('t02'), 'telas-livres/t03.html': fragmento('t03') });
+  try {
+    const problemas = (telas) => validarCenas(cenasCom(telas), { pastaProjeto: pasta }).problemas.map((p) => p.problema).join(' | ');
+    assert.equal(problemas([livre('t01', { mao_na_frente: 'ambas' }), livre('t02', { mao_na_frente: 'maior', camada: 'atras', maos: true }, 6, 8)]), '');
+    const ruins = problemas([livre('t01', { mao_na_frente: 'dedos' }), livre('t02', { mao_na_frente: 'ambas', camada: 'frente' }, 5.5, 6.5), livre('t03', { mao_na_frente: 'esquerda', maos: false }, 7, 8)]);
+    assert.ok(ruins.includes('"mao_na_frente" é "ambas", "maior", "esquerda" ou "direita"'), ruins);
+    assert.ok(ruins.includes('tire "camada": "frente"'), ruins);
+    assert.ok(ruins.includes('tire "maos": false'), ruins);
+    const midia = validarCenas(cenasCom([{ id: 'm1', tipo: 'midia', campos: { arquivo: 'midia/x.png', descricao: 'x', mao_na_frente: 'ambas' }, entra: 1, sai: 2 }]), { pastaProjeto: pasta }).problemas.map((p) => p.problema).join(' | ');
+    assert.ok(midia.includes('"mao_na_frente" são só da tela livre'), midia);
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test('"mao_na_frente": o recorte e a medida das mãos cobrem a tela', () => {
+  const telas = [livre('t01', { mao_na_frente: 'ambas' }, 1, 4)];
+  assert.deepEqual(trechosDoRecorte([], [], telas).map((t) => t.id), ['t01']);
+  assert.deepEqual(trechosDasMaos(telas).map((t) => t.id), ['t01']);
+});
+
+// ---------- a forma da mão ----------
+
+test('a forma da mão: dedos, palma e punho entram; o espaço entre dedos abertos fica de fora', () => {
+  const W = 400;
+  const H = 400;
+  const mao = maoAberta(200, 230, 100);
+  const m = desenharMaos([mao], { largura: W, altura: H, escala: 1 });
+  const em = (p) => m[Math.round(p[1]) * W + Math.round(p[0])];
+  for (const i of [4, 8, 12, 16, 20, 6, 10, 14, 18]) assert.ok(em(mao.pontos[i]) > 0.99, `ponto ${i}: ${em(mao.pontos[i])}`);
+  assert.ok(em([200, 230]) > 0.99, 'meio da palma');
+  assert.ok(em([200, 230 + 1.05 * 100]) > 0.99, 'o punho, logo abaixo do pulso');
+  // entre a ponta do indicador e a do médio (dedos abertos, 30 px entre eles): fora
+  const entre = [(mao.pontos[8][0] + mao.pontos[12][0]) / 2, mao.pontos[8][1]];
+  assert.ok(em(entre) < 0.5, `entre os dedos: ${em(entre)}`);
+  assert.ok(em([20, 20]) === 0, 'longe da mão');
+  // borda suave: há valores entre 0 e 1
+  assert.ok(Array.from(m).some((v) => v > 0.05 && v < 0.95));
+});
+
+test('vão fechado pequeno (punho cerrado) é preenchido; vão aberto e vão grande ficam', () => {
+  const lc = 30;
+  const ac = 30;
+  const anel = (furo) => {
+    const m = new Float32Array(lc * ac);
+    for (let y = 2; y < 28; y += 1) for (let x = 2; x < 28; x += 1) m[y * lc + x] = 1;
+    for (let y = 15 - furo; y < 15 + furo; y += 1) for (let x = 15 - furo; x < 15 + furo; x += 1) m[y * lc + x] = 0;
+    return m;
+  };
+  const pequeno = anel(3);
+  preencherVaos(pequeno, lc, ac, 100);
+  assert.equal(pequeno[15 * lc + 15], 1, 'vão de 36 px, limite 100: preenche');
+  const grande = anel(8);
+  preencherVaos(grande, lc, ac, 100);
+  assert.equal(grande[15 * lc + 15], 0, 'vão de 256 px: fica (o anel de um "ok")');
+  const aberto = anel(3);
+  for (let x = 15; x < lc; x += 1) aberto[15 * lc + x] = 0;
+  preencherVaos(aberto, lc, ac, 100);
+  assert.equal(aberto[15 * lc + 15], 0, 'vão ligado à borda: é espaço entre dedos, fica');
+});
+
+test('rampa em volta do vão preenchido vira mão cheia (sem fio do objeto por dentro do punho)', () => {
+  const lc = 20;
+  const ac = 20;
+  const m = new Float32Array(lc * ac).fill(1);
+  for (let y = 8; y < 12; y += 1) for (let x = 8; x < 12; x += 1) m[y * lc + x] = 0;
+  for (const k of [7 * lc + 9, 12 * lc + 9, 9 * lc + 7, 9 * lc + 12]) m[k] = 0.6;
+  preencherVaos(m, lc, ac, 50, 2);
+  assert.ok(Array.from(m).every((v) => v === 1), 'tudo 1');
+});
+
+// ---------- borda que encosta na imagem ----------
+
+test('a borda encosta na imagem: tira a sobra da borda, não cresce além da forma e não usa cor', () => {
+  const W = 80;
+  const H = 80;
+  // a mão de verdade é o quadrado claro de 20 a 59; a forma desenhada vai de 17 a 62 (sobra 3 px,
+  // como a rampa da borda pegando a camiseta em volta do dedo)
+  const cinza = new Uint8Array(W * H).fill(40);
+  for (let y = 20; y < 60; y += 1) for (let x = 20; x < 60; x += 1) cinza[y * W + x] = 200;
+  const forma = () => {
+    const m = new Float32Array(W * H);
+    for (let y = 17; y < 63; y += 1) for (let x = 17; x < 63; x += 1) m[y * W + x] = 1;
+    return m;
+  };
+  const op = { raio: MAO_NA_FRENTE.guiado.raio, eps: MAO_NA_FRENTE.guiado.eps };
+  const m = encostarNaImagem(forma(), cinza, W, H, op);
+  assert.ok(m[40 * W + 40] > 0.95 && m[40 * W + 21] > 0.95, `dentro da mão: ${m[40 * W + 40]} e ${m[40 * W + 21]}`);
+  assert.ok(m[40 * W + 17] < 0.5 && m[40 * W + 18] < 0.55, `a sobra fora da mão cai pela metade ou mais: ${m[40 * W + 17]}, ${m[40 * W + 18]}`);
+  assert.equal(m[40 * W + 70], 0, 'fora da forma continua 0 (nunca cresce)');
+  // imagem lisa (sem borda nenhuma): a borda fica onde foi desenhada, só mais macia
+  const lisa = encostarNaImagem(forma(), new Uint8Array(W * H).fill(120), W, H, op);
+  assert.ok(lisa[40 * W + 40] > 0.99, 'o meio fica cheio');
+  assert.ok(lisa[40 * W + 17] > 0.4 && lisa[40 * W + 17] < 0.7, `a borda continua no lugar: ${lisa[40 * W + 17]}`);
+  assert.ok(lisa[40 * W + 21] > 0.75, `por dentro, perto da borda: ${lisa[40 * W + 21]}`);
+  // trocar claro por escuro (pele escura e roupa clara, luva...) dá o mesmo recorte: não é cor
+  const invertida = Uint8Array.from(cinza, (v) => 240 - v);
+  const m2 = encostarNaImagem(forma(), invertida, W, H, op);
+  assert.ok(Math.abs(m2[40 * W + 18] - m[40 * W + 18]) < 0.02 && m2[40 * W + 40] > 0.95, `invertida: ${m2[40 * W + 18]} contra ${m[40 * W + 18]}`);
+});
+
+// ---------- no tempo ----------
+
+test('mão perdida: segura no buraco curto, some suave depois, e "ambas" segue as duas', () => {
+  const quadros = [];
+  for (let k = 0; k <= 9; k += 1) quadros.push({ t: k / 30, maos: [maoAberta(300, 900), maoAberta(780, 900)] });
+  for (let k = 10; k <= 30; k += 1) quadros.push({ t: k / 30, maos: [maoAberta(780, 900)] });
+  const { serieDaMao } = contaDasMaos();
+  const esquerda = serieDaMao(quadros, 'esquerda');
+  assert.equal(maoComForca(esquerda, 9 / 30, MAOS.buracoS).forca, 1);
+  assert.equal(maoComForca(esquerda, 9 / 30 + 0.15, MAOS.buracoS).forca, 1, 'buraco curto: a mão segura');
+  const sumindo = maoComForca(esquerda, 9 / 30 + MAOS.buracoS + MAO_NA_FRENTE.someS / 2, MAOS.buracoS);
+  assert.ok(sumindo && Math.abs(sumindo.forca - 0.5) < 1e-6, JSON.stringify(sumindo && sumindo.forca));
+  assert.equal(maoComForca(esquerda, 1, MAOS.buracoS), null);
+  assert.deepEqual(ladosDaMao('ambas'), ['esquerda', 'direita']);
+  assert.deepEqual(ladosDaMao('qualquer'), ['maior']);
+  const W = 540;
+  const H = 960;
+  const mascaras = mascarasDoTrecho(quadros, { qual: 'ambas', inicio: 0, n: 31, buraco: MAOS.buracoS, largura: W, altura: H, escala: 0.5 });
+  const no = (m, x, y) => m[Math.round(y * 0.5) * W + Math.round(x * 0.5)];
+  assert.equal(no(mascaras.quadro(5), 300, 900), 255);
+  assert.equal(no(mascaras.quadro(5), 780, 900), 255);
+  assert.equal(no(mascaras.quadro(30), 300, 900), 0, 'a esquerda sumiu de vez');
+  assert.equal(no(mascaras.quadro(30), 780, 900), 255, 'a direita continua');
+  const soDireita = mascarasDoTrecho(quadros, { qual: 'direita', inicio: 0, n: 31, buraco: MAOS.buracoS, largura: W, altura: H, escala: 0.5 });
+  assert.equal(no(soDireita.quadro(5), 300, 900), 0, '"direita": a esquerda não entra');
+});
+
+// ---------- vídeo da mão: marca, composição ----------
+
+test('vídeo da mão velho (outra mão, outro recorte, outra forma) ou sem arquivo: falta', () => {
+  const telas = [livre('t01', { mao_na_frente: 'ambas' }, 1, 4)];
+  const [t] = trechosDasMaos(telas);
+  const g = (marca) => ({ take: 'A', trechos: { t01: { inicio: t.inicio, fim: t.fim, quadros: [], ...(marca ? { mao_na_frente: marca } : {}) } } });
+  const emDia = { t01: { recorte: 'R1', existe: true } };
+  const ok = conferirMaos(g(marcaDoVideoDaMao('ambas', 'R1')), 'A', telas, emDia);
+  assert.deepEqual([ok.faltando, ok.medir, ok.video], [[], [], []]);
+  assert.deepEqual(conferirMaos(g(null), 'A', telas, emDia).video, ['t01']);
+  assert.deepEqual(conferirMaos(g(marcaDoVideoDaMao('direita', 'R1')), 'A', telas, emDia).video, ['t01']);
+  assert.deepEqual(conferirMaos(g(marcaDoVideoDaMao('ambas', 'R0')), 'A', telas, emDia).video, ['t01']);
+  assert.deepEqual(conferirMaos(g({ ...marcaDoVideoDaMao('ambas', 'R1'), forma: '{}' }), 'A', telas, emDia).video, ['t01']);
+  assert.deepEqual(conferirMaos(g(marcaDoVideoDaMao('ambas', 'R1')), 'A', telas, { t01: { recorte: 'R1', existe: false } }).faltando, ['t01']);
+  const outroTake = conferirMaos(g(marcaDoVideoDaMao('ambas', 'R1')), 'B', telas, emDia);
+  assert.deepEqual([outroTake.medir, outroTake.video], [['t01'], []], 'take novo: mede de novo primeiro');
+  // tela que só segue a mão não precisa de vídeo
+  assert.deepEqual(conferirMaos(g(null), 'A', [livre('t01', { maos: true }, 1, 4)]).faltando, []);
+});
+
+test('composição: a tela fica atrás da pessoa e por cima vai só a mão (o vídeo -mao)', () => {
+  const dados = cenasCom([livre('t01', { mao_na_frente: 'esquerda' }, 1, 4)]);
+  const r = montarTelas(dados, null, { recortes: { t01: { inicio: 0.867, fim: 4.367 } }, maos: { t01: [] } });
+  assert.ok(r.htmlAtras.includes('id="tela-t01"'), 'na camada de trás');
+  assert.ok(r.htmlRecortes.includes(`src="assets/recorte/t01${MAO_NA_FRENTE.sufixo}.webm"`), r.htmlRecortes);
+  assert.ok(r.htmlRecortes.includes('data-start="0.867"') && r.htmlRecortes.includes('data-duration="3.5"'), 'os mesmos quadros do recorte');
+  const info = r.info.find((x) => x.id === 't01');
+  assert.equal(info.maoNaFrente, 'esquerda');
+  assert.equal(info.recorte, '#rec-t01');
+  // tela atrás comum continua com a pessoa inteira por cima
+  const comum = montarTelas(cenasCom([livre('t01', { camada: 'atras' }, 1, 4)]), null, { recortes: { t01: { inicio: 0.867, fim: 4.367 } } });
+  assert.ok(comum.htmlRecortes.includes('src="assets/recorte/t01.webm"'));
+});
+
+test('o molde carrega a conta das mãos antes do animacao.js, e o ctx diz qual mão está na frente', () => {
+  const molde = fs.readFileSync(path.join(RAIZ, 'kit', 'molde', 'reel', 'index.tpl.html'), 'utf8');
+  assert.ok(molde.indexOf('maos.js') > 0 && molde.indexOf('maos.js') < molde.indexOf('animacao.js'));
+  const animacao = fs.readFileSync(path.join(RAIZ, 'kit', 'molde', 'reel', 'animacao.js'), 'utf8');
+  assert.ok(animacao.includes('maoNaFrente: t.maoNaFrente || null'));
+  const montar = fs.readFileSync(path.join(RAIZ, 'kit', 'scripts', 'comandos', 'montar.mjs'), 'utf8');
+  assert.ok(montar.includes("'maos.js'"), 'o montar copia o maos.js');
+});
+
+// ---------- no take de verdade ----------
+
+// Fixture: kit/testes/fixtures/mao-na-frente.json.gz, do Reel "Franquia em 5 segundos" (0 a 7,8 s,
+// as duas mãos), só a região das mãos em 540 x 960: os pontos medidos pelo kit/py/maos.py, o alfa do
+// recorte da pessoa e a máscara que o Reel usou, feita por cor da pele dentro da caixa da mão
+// (gerador-reel/mascaras.py). Aquela máscara tem ajustes do próprio Reel: corta a mão direita no
+// pulso de 5,2 s a 7,7 s e perdeu a mão direita de 4,9 s a 5,0 s (fora dos quadros daqui).
+// A máscara do kit não vê a imagem nenhuma (só os pontos) e o recorte dá o contorno fino.
+function lerFixture() {
+  const dados = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(AQUI, 'fixtures', 'mao-na-frente.json.gz'))).toString('utf8'));
+  const bytes = (b64) => new Uint8Array(zlib.inflateRawSync(Buffer.from(b64, 'base64')));
+  return { ...dados, pessoa: dados.pessoa.map(bytes), referencia: dados.referencia.map(bytes) };
+}
+
+test('take de verdade: máscara pelos pontos x recorte bate com a máscara por cor do Reel, quadro a quadro', (t) => {
+  const f = lerFixture();
+  const [cx, cy, cw, ch] = f.recorte;
+  const n = Math.round(7.8 * f.fps);
+  const mascaras = mascarasDoTrecho(f.maos, { qual: 'ambas', inicio: 0, n, buraco: MAOS.buracoS, largura: f.largura, altura: f.altura, escala: f.largura / 1080 });
+  const notas = f.quadros.map((i, k) => {
+    const m = mascaras.quadro(i);
+    const nossa = new Uint8Array(cw * ch);
+    for (let y = 0; y < ch; y += 1) for (let x = 0; x < cw; x += 1) nossa[y * cw + x] = Math.round((m[(cy + y) * f.largura + cx + x] * f.pessoa[k][y * cw + x]) / 255);
+    return { quadro: i, t: Math.round((i / f.fps) * 100) / 100, iou: iou(nossa, f.referencia[k]) };
+  });
+  t.diagnostic(`IoU por quadro (máscara do kit x máscara por cor do Reel): ${notas.map((x) => `${x.t}s=${x.iou.toFixed(2)}`).join(' ')}`);
+  const media = notas.reduce((s, x) => s + x.iou, 0) / notas.length;
+  t.diagnostic(`média ${media.toFixed(3)}, menor ${Math.min(...notas.map((x) => x.iou)).toFixed(3)}`);
+  assert.ok(media >= 0.75, `média ${media}`);
+  for (const x of notas) assert.ok(x.iou >= 0.6, `quadro ${x.quadro} (${x.t} s): IoU ${x.iou}`);
+});
