@@ -3,10 +3,11 @@
 // baixa o modelo (~170 MB). Só refaz o que está faltando ou velho; --tudo refaz todos.
 // --cenas c03,c05 recorta também essas cenas, mesmo sem efeito (para testar um efeito antes de escolher).
 //
-// No Mac com as ferramentas da Apple, o recorte é outro (lib/recorte-mac.mjs, issue #49): a máscara
-// de pessoa do próprio macOS, firmada no tempo e com a borda limpa, sem baixar nada. --motor padrao
-// volta ao HyperFrames. --tronco 12.3-13,20-21.5 (segundos do take) conserta a camiseta só nesses
-// trechos, quando a máscara falhou no meio do corpo por alguns quadros.
+// --motor mac, no Mac com as ferramentas da Apple, usa outro recorte (lib/recorte-mac.mjs, issue #49):
+// a máscara de pessoa do próprio macOS, firmada no tempo e com a borda limpa, sem baixar nada. É
+// opção, não o padrão (orelha e cabelo ainda piscam mais que no de sempre); a escolha fica guardada
+// no manifesto até --motor padrao. --tronco 12.3-13,20-21.5 (segundos do take) conserta a camiseta
+// só nesses trechos, no recorte do Mac, quando a máscara falhou no meio do corpo por alguns quadros.
 //
 // Por que em duas resoluções: o modelo custa por pixel e leva ~30 s só para carregar. Então todas as
 // cenas viram um vídeo só, em 540x960, recortado de uma vez; a máscara volta ampliada para 1080x1920
@@ -21,7 +22,7 @@ import { falha, aviso } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
 import { escreverJson, lerJson } from '../lib/json.mjs';
 import { RECORTE, RECORTE_MAC, MASTER } from '../lib/regras.mjs';
-import { MOTORES, escolherMotor, pastaDasFerramentas, prepararPrograma, versaoDoPrograma, lerTrechosDoTronco, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe, reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila } from '../lib/recorte-mac.mjs';
+import { MOTORES, motorDoProjeto, escolherMotor, pedidoQueVale, pastaDasFerramentas, prepararPrograma, versaoDoPrograma, lerTrechosDoTronco, troncoDaCena, troncoForaDasCenas, relatoDoTronco, jeitoMudou, passoDaPlaca, placaServe, reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila } from '../lib/recorte-mac.mjs';
 import { cenaForaDoTake, cenasSoParaMedir, trechosDoRecorte, conferirRecortes, assinaturaDoTake, arquivosDoTrecho, lerManifesto, MANIFESTO, AMOSTRA_ALFA, filtroDaTira, tiraDoTrecho, pessoaNoAlfa, pessoaComTrilha, PASSO_DA_TRILHA, PESSOA_PADRAO } from '../lib/recorte.mjs';
 
 // A pessoa a cada PASSO_DA_TRILHA quadros (0,5 s), para efeitos que acompanham a cabeça.
@@ -72,19 +73,27 @@ async function gravarNoLugar(destino, gravar) {
 }
 
 // Depois do vídeo recortado: a foto do primeiro quadro, o fundo vazado e a pessoa medida no tempo.
-async function fecharTrecho(p, arq, temp) {
+async function fecharTrecho(p, arq, temp, avisos) {
   await gravarNoLugar(arq.foto, (saida) => ffmpegOk(['-y', '-i', p.grande, '-frames:v', '1', saida]));
   // o primeiro quadro com a pessoa vazada (transparente), um pouco alargada para não sobrar borda
   await gravarNoLugar(arq.fundo, (saida) => ffmpegOk(['-y', '-i', arq.foto, '-c:v', 'libvpx-vp9', '-i', arq.video, '-filter_complex', '[1:v]trim=end_frame=1,alphaextract,dilation,dilation,dilation,negate[a];[0:v][a]alphamerge', '-frames:v', '1', saida]));
   const pessoa = await medirTrilha(arq.video, temp, p.id);
-  await gravarTira(arq.video, p.id, pessoa, p.ate - p.de);
+  await gravarTira(arq.video, p.id, pessoa, p.ate - p.de, avisos);
   return pessoa;
 }
 
-// A tira de perto (orelha, cabelo, camiseta) que a régua do revisor confere.
-async function gravarTira(video, id, pessoa, quadros) {
+// A tira de perto (orelha, cabelo, camiseta) que a régua do revisor confere. É um extra: se o ffmpeg
+// falhar só nela, a cena continua pronta e vem um aviso (a tira velha sai antes, para nunca sobrar
+// a de outro recorte).
+async function gravarTira(video, id, pessoa, quadros, avisos) {
+  const destino = tiraDoTrecho(path.dirname(video), id);
+  fs.rmSync(destino, { force: true });
   const tira = filtroDaTira(pessoa, quadros);
-  await gravarNoLugar(tiraDoTrecho(path.dirname(video), id), (saida) => ffmpegOk(['-y', '-c:v', 'libvpx-vp9', '-i', video, '-filter_complex', tira.filtro, '-frames:v', '1', '-q:v', '3', saida]));
+  try {
+    await gravarNoLugar(destino, (saida) => ffmpegOk(['-y', '-c:v', 'libvpx-vp9', '-i', video, '-filter_complex', tira.filtro, '-frames:v', '1', '-q:v', '3', saida]));
+  } catch (erro) {
+    avisos.push(aviso('RECORTE_TIRA_FALHOU', { cena: id, detalhe: (erro && erro.dados && erro.dados.detalhe) || String(erro && erro.message) }));
+  }
 }
 
 // Fundo real do take (câmera parada): a mediana das amostras em que a pessoa não está nem perto.
@@ -123,22 +132,28 @@ async function prepararPlaca({ take, pasta, assinatura, programa, versao, duraca
 }
 
 // Recorte de uma cena no Mac: take -> programa -> WebM, sem arquivo cru no meio.
+// Com tronco, lê mais quadros em volta da cena, para o conserto valer também nas pontas dela.
+// Devolve o relato do conserto do tronco ({ pedidos, consertados }) ou null.
 async function recortarCenaNoMac({ take, p, arq, programa, placa, tronco }) {
   const quadros = p.ate - p.de;
-  const antes = Math.min(RECORTE_MAC.contexto, Math.round(p.inicio * MASTER.fps));
+  const contexto = tronco ? RECORTE_MAC.contextoTronco : RECORTE_MAC.contexto;
+  const antes = Math.min(contexto, Math.round(p.inicio * MASTER.fps));
   const argumentos = ['firme', String(MASTER.largura), String(MASTER.altura), String(antes), String(quadros)];
   if (placa) argumentos.push('--placa', placa.arquivo, String(placa.largura), String(placa.altura));
   if (tronco) argumentos.push('--tronco', tronco);
+  let relato = null;
   await gravarNoLugar(arq.video, async (saida) => {
     const r = await encadear([
-      { nome: 'ffmpeg (leitura)', comando: ffmpegBin(), argumentos: argumentosDeLeitura(take, { inicio: p.inicio, quadros, antes, depois: RECORTE_MAC.contexto }) },
+      { nome: 'ffmpeg (leitura)', comando: ffmpegBin(), argumentos: argumentosDeLeitura(take, { inicio: p.inicio, quadros, antes, depois: contexto }) },
       { nome: 'recorte do Mac', comando: programa, argumentos },
       { nome: 'ffmpeg (gravação)', comando: ffmpegBin(), argumentos: argumentosDeGravacao(saida, quadros, RECORTE.crf) },
     ]);
     if (!r.ok) falha('RECORTE_FALHOU', { detalhe: erroDaFila(r) });
     const saiu = await contarQuadros(saida);
     if (saiu !== quadros) falha('RECORTE_DESALINHADO', { detalhe: `cena ${p.id}: ${saiu} quadros, esperado ${quadros}` });
+    relato = relatoDoTronco(r.etapas[1].erro);
   });
+  return relato;
 }
 
 // Só a posição da pessoa num quadro, com a máscara do Mac (cena com efeito que não recorta).
@@ -169,9 +184,13 @@ async function recortarNoMac({ take, fazer, medir, pasta, temp, assinatura, prog
     escreverJson(path.join(pasta, MANIFESTO), manifesto);
     await cortarPedaco(take, t, p.grande, null);
     const doTronco = troncos[t.id] || '';
-    await recortarCenaNoMac({ take, p, arq, programa: programa.programa, placa: fundo, tronco: doTronco });
-    const pessoa = await fecharTrecho(p, arq, temp);
-    manifesto = { ...manifesto, trechos: { ...manifesto.trechos, [p.id]: { inicio: p.inicio, fim: p.fim, pessoa, motor: 'mac', versao: programa.versao, ...(doTronco ? { tronco: doTronco } : {}) } } };
+    const relato = await recortarCenaNoMac({ take, p, arq, programa: programa.programa, placa: fundo, tronco: doTronco });
+    // o conserto pedido que não mudou nenhum quadro (furo longo demais, nada a tapar): fica anotado
+    // (rodar de novo daria o mesmo), mas o aviso impede dizer ao aluno que consertou
+    if (doTronco && (!relato || relato.consertados === 0)) avisos.push(aviso('RECORTE_TRONCO_SEM_CONSERTO', { cena: p.id, tronco: doTronco, quadros: relato ? relato.pedidos : null }));
+    const pessoa = await fecharTrecho(p, arq, temp, avisos);
+    const conserto = doTronco ? { tronco: doTronco, troncoConsertados: relato ? relato.consertados : 0 } : {};
+    manifesto = { ...manifesto, trechos: { ...manifesto.trechos, [p.id]: { inicio: p.inicio, fim: p.fim, pessoa, motor: 'mac', versao: programa.versao, ...conserto } } };
     escreverJson(path.join(pasta, MANIFESTO), manifesto);
   }
   for (const m of medir) {
@@ -184,7 +203,7 @@ async function recortarNoMac({ take, fazer, medir, pasta, temp, assinatura, prog
 
 // O recorte de sempre (HyperFrames): todas as cenas num vídeo só, em 540x960, para o modelo
 // carregar uma vez; a máscara volta ampliada e é aplicada no take.
-async function recortarComHyperframes({ take, fazer, medir, pasta, temp, manifesto: inicial }) {
+async function recortarComHyperframes({ take, fazer, medir, pasta, temp, avisos, manifesto: inicial }) {
   let manifesto = inicial;
   progresso(`Preparando ${fazer.length} cena(s) para o recorte...`);
   const pedacos = [];
@@ -229,7 +248,7 @@ async function recortarComHyperframes({ take, fazer, medir, pasta, temp, manifes
     escreverJson(path.join(pasta, MANIFESTO), manifesto);
     const filtro = `[1:v]trim=start_frame=${p.de}:end_frame=${p.ate},setpts=PTS-STARTPTS,alphaextract,scale=${LARGURA}:${ALTURA}:flags=bicubic[a];[0:v][a]alphamerge,format=yuva420p`;
     await gravarNoLugar(arq.video, (saida) => ffmpegOk(['-y', '-i', p.grande, '-c:v', 'libvpx-vp9', '-i', mascara, '-filter_complex', filtro, '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-deadline', 'realtime', '-cpu-used', '8', '-row-mt', '1', '-crf', String(RECORTE.crf), '-b:v', '0', '-an', saida]));
-    const pessoa = await fecharTrecho(p, arq, temp);
+    const pessoa = await fecharTrecho(p, arq, temp, avisos);
     manifesto = { ...manifesto, trechos: { ...manifesto.trechos, [p.id]: { inicio: p.inicio, fim: p.fim, pessoa, motor: 'padrao' } } };
     escreverJson(path.join(pasta, MANIFESTO), manifesto);
   }
@@ -264,22 +283,28 @@ export default async function recortar({ opcoes }) {
   const assinatura = assinaturaDoTake(take);
   const { faltando } = conferirRecortes(projeto.pasta, dados.cenas, assinatura);
   const anotados = lerManifesto(pasta);
-  // Qual recorte: o do Mac quando dá; senão o de sempre. A compilação só acontece se houver o que fazer.
-  const ferramentas = process.platform === 'darwin' && pedido !== 'padrao' ? await pastaDasFerramentas() : '';
-  let { motor, motivo } = escolherMotor({ plataforma: process.platform, pedido, temFerramentas: Boolean(ferramentas) });
+  // Qual recorte: o de sempre, a não ser que o projeto tenha escolhido o do Mac (--motor mac agora ou
+  // antes) e ele dê aqui. A compilação só acontece se houver o que fazer.
+  const escolha = motorDoProjeto({ pedido, guardado: anotados.motor });
+  const ferramentas = process.platform === 'darwin' && escolha === 'mac' ? await pastaDasFerramentas() : '';
+  let { motor, motivo } = escolherMotor({ plataforma: process.platform, escolha, temFerramentas: Boolean(ferramentas) });
   const versao = motor === 'mac' ? versaoDoPrograma() : '';
   const daRodada = anotados.take === assinatura ? anotados.trechos || {} : {};
   // o conserto do tronco de cada cena: o pedido agora ou, sem --tronco, o que ela já tinha
   const troncos = Object.fromEntries(trechos.map((t) => [t.id, troncoDaCena(opcoes.tronco === undefined ? null : tronco, t, daRodada[t.id])]));
   const prontoNo = (t, m, p) => Boolean(daRodada[t.id]) && Math.abs(daRodada[t.id].inicio - t.inicio) < 1e-3 && Math.abs(daRodada[t.id].fim - t.fim) < 1e-3 && fs.existsSync(arquivosDoTrecho(pasta, t.id).video)
     && !jeitoMudou({ anotado: daRodada[t.id], motor: m, pedido: p, versao, tronco: troncos[t.id] });
-  const aFazer = (m, p = pedido) => trechos.filter((t) => opcoes.tudo || faltando.includes(t.id) || !prontoNo(t, m, p));
+  // o pedido de Mac que não deu (fora do Mac, sem as ferramentas) não vira pedido de refazer no de
+  // sempre: o recorte do Mac já feito continua valendo
+  const aFazer = (m) => trechos.filter((t) => opcoes.tudo || faltando.includes(t.id) || !prontoNo(t, m, pedidoQueVale({ pedido, motor: m })));
   let fazer = aFazer(motor);
   // Efeito sem recorte também mira no rosto: mede a pessoa num quadro só, na mesma carga do modelo.
   const medidas = anotados.take === assinatura ? anotados.pessoas || {} : {};
   const medir = cenasSoParaMedir(dados.cenas, trechos).filter((t) => opcoes.tudo || !medidas[t.id] || Math.abs(medidas[t.id].inicio - t.inicio) > 1e-3);
   const antigo = lerManifesto(pasta);
-  let manifesto = { take: assinatura, trechos: antigo.take === assinatura ? { ...antigo.trechos } : {}, pessoas: antigo.take === assinatura ? { ...(antigo.pessoas || {}) } : {} };
+  // a escolha do motor é do projeto, não do take: sobrevive a um take regravado
+  const guardar = escolha === 'mac' ? { motor: 'mac' } : {};
+  let manifesto = { take: assinatura, ...guardar, trechos: antigo.take === assinatura ? { ...antigo.trechos } : {}, pessoas: antigo.take === assinatura ? { ...(antigo.pessoas || {}) } : {} };
   let programa = null;
   if (motor === 'mac' && (fazer.length || medir.length)) {
     // pedir --motor mac tenta compilar de novo, mesmo com uma falha guardada
@@ -289,20 +314,21 @@ export default async function recortar({ opcoes }) {
       motor = 'padrao';
       // o que ficou velho só por causa do motor do Mac continua valendo no de sempre, e o recorte do Mac
       // já feito também: o pedido de Mac não vira pedido de refazer no de sempre
-      fazer = aFazer(motor, '');
+      fazer = aFazer(motor);
     }
   }
-  if (motor !== 'mac' && (fazer.length || medir.length)) {
-    if (motivo === 'sem_ferramentas' || (pedido === 'mac' && motivo === 'sistema')) avisos.push(aviso('RECORTE_MAC_INDISPONIVEL', { motivo }));
-  }
+  if (motor !== 'mac' && (fazer.length || medir.length) && (motivo === 'sem_ferramentas' || motivo === 'sistema')) avisos.push(aviso('RECORTE_MAC_INDISPONIVEL', { motivo }));
   if (motor !== 'mac' && tronco.length) avisos.push(aviso('RECORTE_TRONCO_SEM_MAC', { tronco: String(opcoes.tronco) }));
+  // trecho do --tronco que não cai em nenhuma cena recortada não conserta nada: avisa, com os tempos
+  const troncoFora = motor === 'mac' ? troncoForaDasCenas(tronco, trechos) : [];
+  if (troncoFora.length) avisos.push(aviso('RECORTE_TRONCO_FORA', { tronco: troncoFora.map((t) => `${t.de}-${t.ate}`).join(','), cenas: trechos.map((t) => `${t.id} ${t.inicio}-${t.fim}`).join(', ') }));
   // recorte pronto de antes desta versão não tem a tira de perto: faz agora, sem refazer o recorte
   const tiras = async () => {
     for (const t of trechos) {
       const arq = arquivosDoTrecho(pasta, t.id);
       if (fazer.some((f) => f.id === t.id) || fs.existsSync(tiraDoTrecho(pasta, t.id)) || !fs.existsSync(arq.video)) continue;
       const anotado = (lerManifesto(pasta).trechos || {})[t.id];
-      if (anotado) await gravarTira(arq.video, t.id, anotado.pessoa, Math.round((t.fim - t.inicio) * MASTER.fps));
+      if (anotado) await gravarTira(arq.video, t.id, anotado.pessoa, Math.round((t.fim - t.inicio) * MASTER.fps), avisos);
     }
     return trechos.filter((t) => fs.existsSync(tiraDoTrecho(pasta, t.id))).map((t) => {
       const quadros = Math.round((t.fim - t.inicio) * MASTER.fps);
@@ -310,6 +336,10 @@ export default async function recortar({ opcoes }) {
       return { cena: t.id, arquivo: projeto.rel(RECORTE.pasta, path.basename(tiraDoTrecho(pasta, t.id))), de: Math.round((t.inicio + q0 / MASTER.fps) * 1000) / 1000, ate: Math.round((t.inicio + (q0 + n - 1) / MASTER.fps) * 1000) / 1000 };
     });
   };
+  if (!fazer.length && !medir.length) {
+    // nada a refazer, mas a escolha do motor mudou: fica guardada para a próxima rodada
+    if ((anotados.motor || '') !== (guardar.motor || '') && fs.existsSync(path.join(pasta, MANIFESTO))) escreverJson(path.join(pasta, MANIFESTO), { ...anotados, motor: guardar.motor });
+  }
   if (!fazer.length && !medir.length) return { ok: true, resumo: 'Os recortes já estavam prontos.', avisos, arquivos: { recorte: projeto.rel(RECORTE.pasta) }, dados: { recortados: [], prontos: trechos.map((t) => t.id), tiras: await tiras() } };
 
   const inicio = Date.now();
@@ -318,7 +348,7 @@ export default async function recortar({ opcoes }) {
   fs.mkdirSync(temp, { recursive: true });
   try {
     if (motor === 'mac') manifesto = await recortarNoMac({ take, fazer, medir, pasta, temp, assinatura, programa, duracaoDoTake, troncos, avisos, manifesto });
-    else manifesto = await recortarComHyperframes({ take, fazer, medir, pasta, temp, manifesto });
+    else manifesto = await recortarComHyperframes({ take, fazer, medir, pasta, temp, avisos, manifesto });
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }

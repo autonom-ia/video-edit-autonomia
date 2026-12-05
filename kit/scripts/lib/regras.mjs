@@ -230,8 +230,10 @@ export const RECORTE = Object.freeze({ pasta: 'recorte', crf: 18 });
 // simulado (18 e 30 px). Acima do limite a borda só puxa a cor de dentro.
 // desconhecidoMaximo: fração do fundo nunca vista acima da qual o fundo real não ajuda.
 // contexto: quadros antes e depois de cada cena que entram na firmeza no tempo.
+// contextoTronco: quadros antes e depois quando a cena tem --tronco (igual à JANELA do Swift), para
+// o conserto valer também no primeiro e no último quadro da cena.
 // novaTentativaHoras: depois de uma compilação que falhou, quanto esperar para tentar de novo sozinho.
-export const RECORTE_MAC = Object.freeze({ amostras: 150, desvioMaximo: 4.5, desconhecidoMaximo: 0.8, contexto: 2, novaTentativaHoras: 6 });
+export const RECORTE_MAC = Object.freeze({ amostras: 150, desvioMaximo: 4.5, desconhecidoMaximo: 0.8, contexto: 2, contextoTronco: 7, novaTentativaHoras: 6 });
 
 // Mídia preparada pelo comando "midia" (gravação de tela, vídeo de apoio, imagem).
 export const MIDIA = Object.freeze({

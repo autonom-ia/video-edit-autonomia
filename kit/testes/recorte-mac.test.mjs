@@ -6,24 +6,66 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  FONTE_SWIFT, MOTORES, escolherMotor, lerTrechosDoTronco, troncoNaCena, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe,
+  FONTE_SWIFT, OPCOES_SWIFT, MOTORES, motorDoProjeto, escolherMotor, pedidoQueVale, troncoForaDasCenas, relatoDoTronco, lerTrechosDoTronco, troncoNaCena, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe,
   reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila, versaoDoPrograma, caminhoDoPrograma,
   temFerramentasDaApple, pastaDasFerramentas, tentarDeNovo,
 } from '../scripts/lib/recorte-mac.mjs';
 import { RECORTE_MAC, MASTER } from '../scripts/lib/regras.mjs';
 import { pessoaNoAlfa, AMOSTRA_ALFA, filtroDaTira, tiraDoTrecho, TIRA } from '../scripts/lib/recorte.mjs';
 
-test('motor: Mac com as ferramentas usa o recorte do Mac; o resto fica no de sempre', () => {
-  assert.deepEqual(escolherMotor({ plataforma: 'darwin', pedido: '', temFerramentas: true }), { motor: 'mac', motivo: '' });
-  assert.deepEqual(escolherMotor({ plataforma: 'darwin', pedido: 'mac', temFerramentas: true }), { motor: 'mac', motivo: '' });
-  assert.deepEqual(escolherMotor({ plataforma: 'darwin', pedido: '', temFerramentas: false }), { motor: 'padrao', motivo: 'sem_ferramentas' });
-  assert.deepEqual(escolherMotor({ plataforma: 'win32', pedido: '', temFerramentas: true }), { motor: 'padrao', motivo: 'sistema' });
+test('motor: o recorte do Mac é opção; sem pedir, é o de sempre em todo computador', () => {
+  // sem pedir, nem o Mac com as ferramentas usa o recorte do Mac (orelha e cabelo ainda piscam mais)
+  assert.deepEqual(escolherMotor({ plataforma: 'darwin', escolha: '', temFerramentas: true }), { motor: 'padrao', motivo: '' });
+  assert.deepEqual(escolherMotor({ plataforma: 'darwin', escolha: 'mac', temFerramentas: true }), { motor: 'mac', motivo: '' });
+  assert.deepEqual(escolherMotor({ plataforma: 'darwin', escolha: 'mac', temFerramentas: false }), { motor: 'padrao', motivo: 'sem_ferramentas' });
+  assert.deepEqual(escolherMotor({ plataforma: 'win32', escolha: '', temFerramentas: true }), { motor: 'padrao', motivo: '' });
   // pedir o Mac no Windows não quebra: fica no de sempre
-  assert.deepEqual(escolherMotor({ plataforma: 'win32', pedido: 'mac', temFerramentas: false }), { motor: 'padrao', motivo: 'sistema' });
-  assert.deepEqual(escolherMotor({ plataforma: 'darwin', pedido: 'padrao', temFerramentas: true }), { motor: 'padrao', motivo: 'pedido' });
+  assert.deepEqual(escolherMotor({ plataforma: 'win32', escolha: 'mac', temFerramentas: false }), { motor: 'padrao', motivo: 'sistema' });
+  assert.deepEqual(escolherMotor({ plataforma: 'darwin', escolha: 'padrao', temFerramentas: true }), { motor: 'padrao', motivo: 'pedido' });
   assert.deepEqual([...MOTORES], ['mac', 'padrao']);
+});
+
+test('motor do projeto: --motor mac fica guardado até pedir o de sempre', () => {
+  assert.equal(motorDoProjeto({ pedido: '', guardado: undefined }), '');
+  assert.equal(motorDoProjeto({ pedido: 'mac', guardado: undefined }), 'mac');
+  // rodar de novo sem --motor (ou com --tronco) continua no Mac
+  assert.equal(motorDoProjeto({ pedido: '', guardado: 'mac' }), 'mac');
+  assert.equal(motorDoProjeto({ pedido: 'padrao', guardado: 'mac' }), 'padrao');
+  assert.equal(motorDoProjeto({ pedido: '', guardado: 'qualquer' }), '');
+});
+
+test('--motor mac onde o Mac não está disponível não apaga o recorte do Mac já pronto', () => {
+  const mac = { motor: 'mac', versao: 'v1', tronco: '' };
+  // pediu o Mac e ele não deu (sem as ferramentas, fora do Mac, Swift que não compila)
+  const vale = pedidoQueVale({ pedido: 'mac', motor: 'padrao' });
+  assert.equal(vale, '');
+  assert.equal(jeitoMudou({ anotado: mac, motor: 'padrao', pedido: vale, versao: '', tronco: '' }), false);
+  // sem o conserto, o pedido refazia tudo no de sempre (o defeito da revisão)
+  assert.equal(jeitoMudou({ anotado: mac, motor: 'padrao', pedido: 'mac', versao: '', tronco: '' }), true);
+  // quando o Mac dá, o pedido vale: o de sempre feito antes é refeito no Mac
+  assert.equal(pedidoQueVale({ pedido: 'mac', motor: 'mac' }), 'mac');
+  assert.equal(jeitoMudou({ anotado: { motor: 'padrao' }, motor: 'mac', pedido: 'mac', versao: 'v1', tronco: '' }), true);
+  // --motor padrao vale sempre
+  assert.equal(pedidoQueVale({ pedido: 'padrao', motor: 'padrao' }), 'padrao');
+  assert.equal(pedidoQueVale({ pedido: '', motor: 'padrao' }), '');
+});
+
+test('tronco fora: trecho que não cai em nenhuma cena recortada é avisado', () => {
+  const cenas = [{ id: 'c01', inicio: 0, fim: 2.2 }, { id: 'c05', inicio: 10, fim: 12 }];
+  assert.deepEqual(troncoForaDasCenas([{ de: 30, ate: 31 }], cenas), [{ de: 30, ate: 31 }]);
+  assert.deepEqual(troncoForaDasCenas([{ de: 1, ate: 1.5 }, { de: 30, ate: 31 }], cenas), [{ de: 30, ate: 31 }]);
+  assert.deepEqual(troncoForaDasCenas([{ de: 11, ate: 11.5 }], cenas), []);
+  assert.deepEqual(troncoForaDasCenas([], cenas), []);
+});
+
+test('relato do tronco: a última linha JSON do erro padrão do programa', () => {
+  assert.deepEqual(relatoDoTronco('{"tronco_pedidos":7,"tronco_consertados":3}\n'), { pedidos: 7, consertados: 3 });
+  assert.deepEqual(relatoDoTronco('aviso do sistema\n{"tronco_pedidos":2,"tronco_consertados":0}\n'), { pedidos: 2, consertados: 0 });
+  assert.equal(relatoDoTronco(''), null);
+  assert.equal(relatoDoTronco('{quebrado'), null);
+  assert.equal(relatoDoTronco('{"outra":1}'), null);
 });
 
 test('fora do Mac nem pergunta pelas ferramentas da Apple', async () => {
@@ -191,6 +233,8 @@ test('o programa do Mac vem com o estúdio e o cache muda quando ele muda', () =
   for (const proibido of ['NSRegularExpression', 'Regex', 'URLSession']) assert.ok(!texto.includes(proibido), proibido);
   const v = versaoDoPrograma();
   assert.equal(v.length, 12);
+  // compila com checagem de limite (índice errado vira erro, não máscara lixo em silêncio)
+  assert.deepEqual([...OPCOES_SWIFT], ['-O']);
   assert.ok(caminhoDoPrograma(v, path.join('x', '.ferramentas')).endsWith(path.join('cache', 'recorte-mac', v, 'recorte-firme')));
 });
 
@@ -230,14 +274,17 @@ test('tira de perto: 6 quadros do meio da cena, cabeça e tronco dentro do quadr
 
 // ---------------------------------------------------------------- programa de verdade (só Mac)
 
-const temSwift = process.platform === 'darwin' && (await temFerramentasDaApple());
+// Na máquina limpa (job recorte-mac), ESTUDIO_EXIGIR_SWIFT=1: lá o teste do programa nunca é pulado,
+// então um Swift que não compila no Mac Intel ou num macOS diferente reprova.
+const exigirSwift = process.env.ESTUDIO_EXIGIR_SWIFT === '1';
+const temSwift = exigirSwift || (process.platform === 'darwin' && (await temFerramentasDaApple()));
 
 // Compila uma vez por versão do programa (fica na pasta temporária do sistema; a próxima rodada reusa).
 function compilar() {
   const programa = path.join(os.tmpdir(), 'estudio-recorte-mac-teste', versaoDoPrograma(), 'recorte-firme');
   if (fs.existsSync(programa)) return programa;
   fs.mkdirSync(path.dirname(programa), { recursive: true });
-  execFileSync('swiftc', ['-Ounchecked', FONTE_SWIFT, '-o', `${programa}.parcial`], { stdio: 'pipe' });
+  execFileSync('swiftc', [...OPCOES_SWIFT, FONTE_SWIFT, '-o', `${programa}.parcial`], { stdio: 'pipe' });
   fs.renameSync(`${programa}.parcial`, programa);
   return programa;
 }
@@ -278,10 +325,23 @@ test('programa do Mac: firme devolve exatamente os quadros da cena, com e sem qu
     // trecho de tronco inválido: falha
     assert.throws(() => execFileSync(programa, ['firme', String(l), String(a), '0', '2', '--tronco', '5-1'], { input: quadros(l, a, 4), stdio: 'pipe' }));
     // com tronco válido, mesma contagem
-    const comTronco = execFileSync(programa, ['firme', String(l), String(a), '0', '5', '--tronco', '1-3'], { input: quadros(l, a, 7) });
+    const comTronco = execFileSync(programa, ['firme', String(l), String(a), '0', '5', '--tronco', '1-3'], { input: quadros(l, a, 7), stdio: 'pipe' });
     assert.equal(comTronco.length, l * a * 4 * 5);
     // sem pessoa: tudo transparente
     for (let i = 3; i < comTronco.length; i += 4) assert.equal(comTronco[i], 0);
+    // com tronco e 7 quadros de contexto de cada lado: sai só a cena, e o relato diz quantos quadros
+    // foram pedidos e quantos o conserto mudou (sem pessoa, nenhum)
+    const ctx = spawnSync(programa, ['firme', String(l), String(a), '7', '5', '--tronco', '0-4'], { input: quadros(l, a, 19) });
+    assert.equal(ctx.status, 0, String(ctx.stderr));
+    assert.equal(ctx.stdout.length, l * a * 4 * 5);
+    assert.deepEqual(relatoDoTronco(String(ctx.stderr)), { pedidos: 5, consertados: 0 });
+    // fim do take: contexto depois mais curto que 7, ainda sai a cena inteira
+    const ctxFim = spawnSync(programa, ['firme', String(l), String(a), '7', '5', '--tronco', '0-4'], { input: quadros(l, a, 13) });
+    assert.equal(ctxFim.status, 0, String(ctxFim.stderr));
+    assert.equal(ctxFim.stdout.length, l * a * 4 * 5);
+    // sem tronco, nenhum relato
+    const semRelato = spawnSync(programa, ['firme', String(l), String(a), '2', '5'], { input: quadros(l, a, 9) });
+    assert.equal(relatoDoTronco(String(semRelato.stderr)), null);
 
     // fundo real de um fundo parado: a própria imagem, desvio zero e nada desconhecido
     const placa = path.join(pasta, 'placa.bgr');

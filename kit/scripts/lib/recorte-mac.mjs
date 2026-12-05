@@ -3,7 +3,11 @@
 // baixado. O programa é kit/mac/recorte-firme.swift, compilado na primeira vez com as ferramentas
 // de linha de comando da Apple e guardado em .ferramentas/cache/recorte-mac/<versão>/.
 //
-// Sem Mac, sem as ferramentas da Apple ou com --motor padrao, o recorte é o de antes (HyperFrames).
+// É opção, não o padrão: vale quando o aluno pede --motor mac, e a escolha fica guardada no
+// manifesto do projeto até ele pedir --motor padrao. Motivo: a borda sai nítida e sem halo, mas
+// orelha e cabelo ainda piscam mais que no recorte de sempre (medido no PR #54). Para virar o
+// padrão, falta firmar no tempo a faixa semitransparente da borda.
+// Sem pedir, sem Mac ou sem as ferramentas da Apple, o recorte é o de sempre (HyperFrames).
 // Aqui fica o que decide e o que conta; quem roda os programas é o comando recortar.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,14 +21,29 @@ import { rodar, ultimasLinhas } from './executar.mjs';
 export const FONTE_SWIFT = path.join(KIT, 'mac', 'recorte-firme.swift');
 export const MOTORES = Object.freeze(['mac', 'padrao']);
 
-// Qual recorte usar. pedido: o --motor do aluno (ou vazio). temFerramentas: as ferramentas de linha
-// de comando da Apple estão instaladas (o Swift vem com elas).
-// Devolve { motor, motivo }: motivo diz por que ficou no padrão ('pedido', 'sistema', 'sem_ferramentas').
-export function escolherMotor({ plataforma, pedido, temFerramentas }) {
-  if (pedido === 'padrao') return { motor: 'padrao', motivo: 'pedido' };
+// O motor que o projeto quer: o --motor da rodada ou, sem ele, o que ficou guardado no manifesto
+// (só 'mac' fica guardado; o de sempre é o padrão e não precisa).
+export function motorDoProjeto({ pedido, guardado }) {
+  if (pedido) return pedido;
+  return guardado === 'mac' ? 'mac' : '';
+}
+
+// Qual recorte usar. escolha: o motor que o projeto quer (motorDoProjeto). temFerramentas: as
+// ferramentas de linha de comando da Apple estão instaladas (o Swift vem com elas).
+// Devolve { motor, motivo }. motivo, quando o Mac foi pedido e não deu: 'sistema' (não é Mac) ou
+// 'sem_ferramentas'; 'pedido' quando o aluno pediu o de sempre; '' no resto.
+export function escolherMotor({ plataforma, escolha, temFerramentas }) {
+  if (escolha !== 'mac') return { motor: 'padrao', motivo: escolha === 'padrao' ? 'pedido' : '' };
   if (plataforma !== 'darwin') return { motor: 'padrao', motivo: 'sistema' };
   if (!temFerramentas) return { motor: 'padrao', motivo: 'sem_ferramentas' };
   return { motor: 'mac', motivo: '' };
+}
+
+// O --motor que ainda vale para refazer recortes prontos. Pediu o Mac e ele não está disponível
+// (fora do Mac, sem as ferramentas, Swift que não compila): o pedido não vira pedido de refazer no
+// de sempre, e o recorte do Mac já feito continua valendo.
+export function pedidoQueVale({ pedido, motor }) {
+  return pedido && pedido !== motor ? '' : pedido;
 }
 
 // Ferramentas da Apple: "xcode-select -p" responde a pasta sem abrir a janela de instalação (o
@@ -42,9 +61,14 @@ export async function pastaDasFerramentas(plataforma = process.platform) {
   return r.codigo === 0 && pasta && fs.existsSync(pasta) ? pasta : '';
 }
 
-// Versão do programa: muda quando o arquivo Swift muda, e o cache velho deixa de valer.
+// Como compilar. -O, e não -Ounchecked: um índice errado vira erro (RECORTE_FALHOU e o aluno segue
+// no de sempre) em vez de máscara lixo em silêncio.
+export const OPCOES_SWIFT = Object.freeze(['-O']);
+
+// Versão do programa: muda quando o arquivo Swift ou o jeito de compilar mudam, e o cache velho
+// deixa de valer.
 export function versaoDoPrograma(fonte = FONTE_SWIFT) {
-  return crypto.createHash('sha256').update(fs.readFileSync(fonte)).digest('hex').slice(0, 12);
+  return crypto.createHash('sha256').update(OPCOES_SWIFT.join(' ')).update('\n').update(fs.readFileSync(fonte)).digest('hex').slice(0, 12);
 }
 
 export function caminhoDoPrograma(versao, ferramentas = FERR) {
@@ -77,7 +101,7 @@ export async function prepararPrograma(versao = versaoDoPrograma(), { forcar = f
   fs.rmSync(falhou, { force: true });
   fs.mkdirSync(path.dirname(programa), { recursive: true });
   const parcial = `${programa}.parcial`;
-  const r = await rodar('swiftc', ['-Ounchecked', FONTE_SWIFT, '-o', parcial], { timeoutMs: 10 * 60 * 1000 });
+  const r = await rodar('swiftc', [...OPCOES_SWIFT, FONTE_SWIFT, '-o', parcial], { timeoutMs: 10 * 60 * 1000 });
   if (r.codigo !== 0 || !fs.existsSync(parcial)) {
     fs.rmSync(parcial, { force: true });
     const erro = ultimasLinhas(`${r.saida}\n${r.erro}`, 6) || 'o Swift não compilou';
@@ -130,6 +154,25 @@ export function troncoDaCena(trechos, cena, anotado) {
   if (novo) return novo;
   const mesmoTempo = anotado && Math.abs(anotado.inicio - cena.inicio) < 1e-3 && Math.abs(anotado.fim - cena.fim) < 1e-3;
   return mesmoTempo ? anotado.tronco || '' : '';
+}
+
+// Trechos do --tronco que não caem em nenhuma cena recortada (não consertam nada).
+export function troncoForaDasCenas(trechos, cenas, fps = MASTER.fps) {
+  return (trechos || []).filter((t) => !cenas.some((c) => troncoNaCena([t], c, fps)));
+}
+
+// O relato do conserto do tronco, que o programa escreve na última linha do erro padrão:
+// {"tronco_pedidos":P,"tronco_consertados":C}. Devolve { pedidos, consertados } ou null.
+export function relatoDoTronco(erro) {
+  const linhas = String(erro || '').split('\n').map((l) => l.trim()).filter((l) => l.startsWith('{'));
+  if (!linhas.length) return null;
+  try {
+    const r = JSON.parse(linhas[linhas.length - 1]);
+    if (!Number.isInteger(r.tronco_pedidos) || !Number.isInteger(r.tronco_consertados)) return null;
+    return { pedidos: r.tronco_pedidos, consertados: r.tronco_consertados };
+  } catch {
+    return null;
+  }
 }
 
 // Um recorte pronto precisa ser refeito por causa do jeito como foi feito? (Tempo, take e arquivo

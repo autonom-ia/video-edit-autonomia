@@ -15,11 +15,14 @@
 //       { "amostras", "desconhecido" (fração do fundo nunca visto), "desvio" (quanto o fundo muda
 //       entre as amostras; câmera na mão ou luz mudando dão desvio alto) }.
 //   firme L A <antes> <quadros> [--placa <arquivo.bgr> <l> <a>] [--tronco i-j,k-l]
-//       entrada BGRA: <antes> quadros de contexto, os <quadros> a recortar e até 2 depois.
-//       Saída BGRA (cor limpa e transparência) só dos <quadros>.
+//       entrada BGRA: <antes> quadros de contexto, os <quadros> a recortar e alguns depois (2; até 7
+//       com --tronco). Saída BGRA (cor limpa e transparência) só dos <quadros>.
 //       --placa: o fundo real; sem ele, a borda só puxa a cor de dentro.
 //       --tronco: quadros da saída (0 = o primeiro) em que a máscara falhou no meio da camiseta.
-//       Só nesses: no vídeo todo, a regra também tapa o vão entre o braço e o corpo.
+//       Só nesses: no vídeo todo, a regra também tapa o vão entre o braço e o corpo. É para camiseta
+//       parada; em quadro com gesto rápido o conserto pode deixar retalho. Os quadros de contexto
+//       (até 7 antes e depois) entram na conta, para o conserto valer nas pontas da cena. No fim,
+//       escreve no erro padrão a linha {"tronco_pedidos":P,"tronco_consertados":C}.
 import CoreImage
 import CoreVideo
 import Foundation
@@ -711,8 +714,11 @@ func firmar(_ t: Int, _ brutos: [Int: Bruto]) -> Firme {
   return Firme(bgra: b.bgra, alfa: alfa, cor: cor)
 }
 
+// Furo pequeno e fechado de "fundo" no meio da pessoa vira pessoa. Mas um vão de verdade (o círculo
+// do gesto de OK, o espaço entre o braço e o corpo) também é fechado e pequeno: com o fundo real,
+// furo cuja cor é a do fundo naquele ponto fica aberto; sem ele, só fecha furo bem pequeno.
 func fecharFuros(_ alfa: inout [Float], _ cor: inout [Float], _ bgra: [UInt8]) {
-  let limite = Int(1500 * ESCALA)
+  let limite = Int((PLACA == nil ? 600 : 1500) * ESCALA)
   var marca = [Int32](repeating: 0, count: N)
   var pilha: [Int] = []
   var membros: [Int] = []
@@ -735,6 +741,15 @@ func fecharFuros(_ alfa: inout [Float], _ cor: inout [Float], _ bgra: [UInt8]) {
       if y < A - 1 && marca[i + L] == 0 && alfa[i + L] < corte { marca[i + L] = rotulo; pilha.append(i + L) }
     }
     if membros.count >= limite || x0 <= 2 || y0 <= 2 || x1 >= L - 3 || y1 >= A - 3 { continue }
+    if let placa = PLACA {
+      var dif: Float = 0
+      for i in membros {
+        var d: Float = 0
+        for c in 0..<3 { d = max(d, abs(Float(bgra[i * 4 + c]) - placa[i * 3 + c])) }
+        dif += d
+      }
+      if dif / Float(membros.count) < 24 { continue }
+    }
     // o furo e 2 px em volta viram pessoa, com a cor do próprio vídeo
     for i in membros {
       let x = i % L
@@ -754,8 +769,13 @@ func fecharFuros(_ alfa: inout [Float], _ cor: inout [Float], _ bgra: [UInt8]) {
 }
 
 // Fase extra, só nos trechos pedidos: o que é pessoa antes e depois, com a mesma cor, é pessoa agora.
+// JANELA: quadros olhados de cada lado (o recortar lê até 7 de contexto antes e depois da cena).
 let JANELA = TRONCO.isEmpty ? 0 : 7
+let ANTES_FIRMES = min(ANTES, JANELA)        // quadros de contexto antes da cena que também são firmados
+let LIMITE_FIRMES = QUADROS + JANELA          // até onde firmar depois da cena (se a entrada tiver)
 func noTronco(_ t: Int) -> Bool { TRONCO.contains { $0.0 <= t && t <= $0.1 } }
+var troncoPedidos = 0
+var troncoConsertados = 0
 
 // Devolve uma cópia consertada; os vizinhos continuam com a máscara de antes do conserto.
 func consertarTronco(_ t: Int, _ firmes: [Int: Firme]) -> Firme {
@@ -765,7 +785,7 @@ func consertarTronco(_ t: Int, _ firmes: [Int: Firme]) -> Firme {
   let la = L
   let aa = A - y0
   let n = la * aa
-  let antes = (max(0, t - JANELA)..<t).compactMap { firmes[$0] }
+  let antes = ((t - JANELA)..<t).compactMap { firmes[$0] }
   let depois = ((t + 1)...(t + JANELA)).compactMap { firmes[$0] }
   if antes.isEmpty || depois.isEmpty { return original }
   var fechado = [Float](repeating: 0, count: n)
@@ -799,17 +819,40 @@ func consertarTronco(_ t: Int, _ firmes: [Int: Firme]) -> Firme {
   var kk = fecha((0..<n).map { falta[$0] && igual[$0] }, la, aa, 4)
   // só falha larga; a borda fina fica como está
   let larga = dilata(abre(kk, la, aa, 7), la, aa, 14)
-  kk = (0..<n).map { kk[$0] && fechado[$0] * 255 > 10 && larga[$0] }
+  // ponto com a cor do fundo real é fundo (uma cadeira atrás do braço, a parede no vão): não vira pessoa
+  var fundo = [Bool](repeating: false, count: n)
+  if let placa = PLACA {
+    for i in 0..<n {
+      let g = y0 * L + i
+      var d: Float = 0
+      for c in 0..<3 { d = max(d, abs(Float(f.bgra[g * 4 + c]) - placa[g * 3 + c])) }
+      fundo[i] = d < 20
+    }
+  }
+  kk = (0..<n).map { kk[$0] && fechado[$0] * 255 > 10 && larga[$0] && !fundo[$0] }
   if kk.filter({ $0 }).count <= minimoArea { return original }
   let novo = Firme(bgra: f.bgra, alfa: f.alfa, cor: f.cor)
-  for i in 0..<n where kk[i] { novo.alfa[y0 * L + i] = max(novo.alfa[y0 * L + i], fechado[i]) }
+  var subiu = [Bool](repeating: false, count: n)
+  for i in 0..<n where kk[i] {
+    let g = y0 * L + i
+    let alfaAntes = novo.alfa[g]
+    novo.alfa[g] = max(alfaAntes, fechado[i])
+    subiu[i] = novo.alfa[g] - alfaAntes > 0.02
+  }
   let suave = desfoque(dilata(kk, la, aa, 7).map { $0 ? Float(1) : Float(0) }, la, aa, 3)
   for i in 0..<n {
     let g = y0 * L + i
+    // onde a transparência subiu, a cor é a do vídeo: a cor limpa de um ponto que era quase
+    // transparente sai escura e viraria um bloco preto agora que aparece
+    if subiu[i] {
+      for c in 0..<3 { novo.cor[g * 3 + c] = Float(f.bgra[g * 4 + c]) }
+      continue
+    }
     let z = lim(suave[i] * 1.3) * (novo.alfa[g] * 255 > 200 ? 1 : 0)
     if z <= 0 { continue }
     for c in 0..<3 { novo.cor[g * 3 + c] = novo.cor[g * 3 + c] * (1 - z) + Float(f.bgra[g * 4 + c]) * z }
   }
+  troncoConsertados += 1
   return novo
 }
 
@@ -869,10 +912,11 @@ func garantirLido(_ i: Int) {
 }
 
 var emitidos = 0
-var proximoFirme = 0  // índice de saída do próximo quadro a firmar
+// índice de saída do próximo quadro a firmar; negativo = contexto antes da cena (só com --tronco)
+var proximoFirme = -ANTES_FIRMES
 while emitidos < QUADROS {
-  // firma até JANELA quadros à frente do que vai sair
-  while proximoFirme < QUADROS && proximoFirme <= emitidos + JANELA {
+  // firma até JANELA quadros à frente do que vai sair (com --tronco, também os de contexto depois)
+  while proximoFirme < LIMITE_FIRMES && proximoFirme <= emitidos + JANELA {
     let t = ANTES + proximoFirme
     garantirLido(t + 2)
     if brutos[t] == nil { break }
@@ -881,8 +925,16 @@ while emitidos < QUADROS {
     proximoFirme += 1
   }
   guard firmes[emitidos] != nil else { break }
-  emitir(JANELA > 0 && noTronco(emitidos) ? consertarTronco(emitidos, firmes) : firmes[emitidos]!)
+  if JANELA > 0 && noTronco(emitidos) {
+    troncoPedidos += 1
+    emitir(consertarTronco(emitidos, firmes))
+  } else {
+    emitir(firmes[emitidos]!)
+  }
   for velho in firmes.keys where velho < emitidos - JANELA { firmes.removeValue(forKey: velho) }
   emitidos += 1
 }
 if emitidos < QUADROS { falhar("a entrada acabou antes: \(emitidos) de \(QUADROS) quadros") }
+if !TRONCO.isEmpty {
+  FileHandle.standardError.write("{\"tronco_pedidos\":\(troncoPedidos),\"tronco_consertados\":\(troncoConsertados)}\n".data(using: .utf8)!)
+}
