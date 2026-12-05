@@ -270,6 +270,58 @@ export const MAO_NA_FRENTE = Object.freeze({
   guiado: Object.freeze({ raio: 6, eps: 0.002 }),
 });
 
+// Gesto dispara o efeito (./estudio gestos, Issue #47). Medidas em quadros de 30 fps e em tamanhos
+// de mão (do pulso à base do dedo médio), para valer com a mão perto ou longe da câmera.
+// - movimento (puxa, bate): golpe é um pico de velocidade de pelo menos golpeMinimo tamanhos de mão
+//   por quadro. Começa quando a velocidade passa de inicioDoGolpe do pico; acaba quando cai abaixo
+//   de fimDoGolpe do pico ou passa por um vale abaixo de "vale" do pico e volta a subir. O fim do
+//   puxa é a maior freada; o do bate, o quadro em que a mão chega e volta;
+// - troca de pose (fecha, abre, aponta, estala): o sinal muda de patamar (medianas de patamarS de
+//   cada lado) pelo menos "salto" (graus em fecha, abre e aponta); o instante é quando o sinal passa
+//   "fracao" do caminho (fecha e abre: o começo da troca; estala e aponta: o meio);
+// - quadro com a mão menor que tamanhoMinimo do normal dela no trecho é mão borrada (falta); pose
+//   com o médio mais longe do pulso que dedoMaisEsticado tamanhos é ponto solto (sem pose);
+// - falha (pede o instante) com a mão em menos de presencaMinima dos quadros do trecho, sem gesto
+//   forte o bastante, com um segundo gesto de força rivalProximo da do primeiro a mais de
+//   mesmoGolpeS dele, ou com 2 faltas a até borradoPerto quadros do gesto (a mão borrou na hora).
+// Calibrado no take do Reel "Franquia em 5 segundos" contra os instantes conferidos à mão. É um
+// take só: o acerto (8 de 9 a até 2 quadros) é dentro da amostra, e falta um segundo take conferido
+// para validar. O teste "take de teste" (kit/testes/gestos.test.mjs) guarda essa trilha e pega regressão.
+export const GESTOS = Object.freeze({
+  arquivo: 'gestos.json',
+  arquivoDasMaos: 'gestos-maos.json',
+  pastaTiras: 'gestos',
+  trechoMaxS: 3,
+  meioDaTela: 540,
+  tamanhoMinimo: 0.6,
+  buracoS: 0.2,
+  folgaS: 0.4,
+  presencaMinima: 0.5,
+  golpeMinimo: 0.06,
+  inicioDoGolpe: 0.3,
+  fimDoGolpe: 0.2,
+  vale: 0.7,
+  mesmoGolpeS: 0.3,
+  patamarS: 0.25,
+  dedoMaisEsticado: 3,
+  rivalProximo: 0.8,
+  tiraQuadros: 4,
+  // largura de cada quadro na tira (px): 1,5 vez os 240 de antes, para ver melhor a mão de um quadro
+  // ao outro. Detalhe fino (o estalo do dedo) ainda pode pedir o ./estudio quadros.
+  tiraLarguraPx: 360,
+  // a tira do gesto que falhou cobre o trecho medido (com a folga) em até tantos quadros espaçados
+  tiraMaxQuadros: 12,
+  borradoPerto: 2,
+  tipos: Object.freeze({
+    fecha: Object.freeze({ sinal: 'abertura', sentido: -1, salto: 8, fracao: 0.15 }),
+    abre: Object.freeze({ sinal: 'abertura', sentido: 1, salto: 8, fracao: 0.15 }),
+    aponta: Object.freeze({ sinal: 'aponta', sentido: 1, salto: 30, fracao: 0.5 }),
+    estala: Object.freeze({ sinal: 'estalo', sentido: 1, salto: 0.4, fracao: 0.5 }),
+    puxa: Object.freeze({ movimento: true, ponto: 'parada' }),
+    bate: Object.freeze({ movimento: true, ponto: 'batida' }),
+  }),
+});
+
 // Plugins do GSAP que a tela livre pode usar. O montar copia só os que a tela cita.
 export const PLUGINS_GSAP = Object.freeze([
   'CustomEase', 'CustomBounce', 'CustomWiggle', 'DrawSVGPlugin', 'EasePack', 'Flip', 'MorphSVGPlugin',

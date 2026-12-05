@@ -1,15 +1,37 @@
-// Prévia em qualidade de rascunho, sem música. Antes, confere a marca e o espaço.
+// Prévia em qualidade de rascunho, sem música. Antes, confere os gestos, a marca e o espaço.
+import fs from 'node:fs';
 import { abrirProjeto, lerEstado, mudarEtapa } from '../lib/projeto.mjs';
 import { gateDoAluno } from '../lib/decisoes.mjs';
 import { reprovado, falha, aviso } from '../lib/saida.mjs';
 import { renderizar } from '../lib/hyperframes.mjs';
 import { abrir } from '../lib/abrir.mjs';
-import { ESPACO } from '../lib/regras.mjs';
+import { ESPACO, GESTOS } from '../lib/regras.mjs';
 import { progresso } from '../lib/executar.mjs';
 import { checarProjeto } from './checar-marca.mjs';
 import { espacoLivreGb } from './espaco.mjs';
+import { conferirTabela } from './telas.mjs';
+import { lerJson } from '../lib/json.mjs';
+import { assinaturaDoTake } from '../lib/recorte.mjs';
+import { lerGestos, travaDosGestos } from '../lib/gestos.mjs';
+
+// Gesto que dispara efeito: o detector pode errar o quadro com nota alta (mão ou direção trocada);
+// quem pega é a tira conferida. Sem ela, ou com a composição montada antes do instante mudar, não
+// faz prévia nem render.
+function conferirGestosAntesDoRender(projeto) {
+  const { dados } = conferirTabela(projeto);
+  const pedidos = Array.isArray(dados.gestos) ? dados.gestos : [];
+  if (!pedidos.length) return;
+  const take = projeto.arq('take.mp4');
+  const assinatura = fs.existsSync(take) ? assinaturaDoTake(take) : '';
+  const usados = lerJson(projeto.arq('comp', GESTOS.arquivo), null);
+  const trava = travaDosGestos(lerGestos(projeto.pasta), assinatura, pedidos, usados);
+  if (trava.faltando.length) reprovado('GESTOS_FALTANDO', { gestos: trava.faltando });
+  if (trava.semConferir.length) reprovado('GESTO_SEM_CONFERIR', { gestos: trava.semConferir, onde: 'antes da prévia e do render' });
+  if (trava.mudaram.length) reprovado('GESTO_MUDOU_DEPOIS_DO_MONTAR', { gestos: trava.mudaram });
+}
 
 export async function conferirAntesDoRender(projeto) {
+  conferirGestosAntesDoRender(projeto);
   const marca = await checarProjeto(projeto);
   if (marca.resultado === 'REPROVADO') reprovado('MARCA_REPROVADA', { problemas: marca.problemas.slice(0, 20) });
   const livre = espacoLivreGb();

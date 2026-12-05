@@ -34,7 +34,8 @@ const MAO_DE_EXEMPLO = Object.freeze({ x: 740, y: 1480, tamanho: 170, angulo: -1
 
 // Na foto da tela livre, assets/midia aponta para a pasta midia do projeto, e a animação
 // registrada roda numa linha do tempo parada no meio do tempo no ar. ctx.desenhar roda uma vez
-// no instante da foto; ctx.maoEm e ctx.seguirMao usam a mão de exemplo.
+// no instante da foto; ctx.maoEm e ctx.seguirMao usam a mão de exemplo; ctx.gesto(id) devolve um
+// instante logo antes da foto (a foto mostra o depois do gesto).
 export function paginaDaTelaLivre(tela, fragmento, projeto) {
   const midia = `${urlDe(projeto.arq(MIDIA.pasta))}/`;
   const html = fragmento.split('assets/midia/').join(midia);
@@ -57,6 +58,8 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
     desenhar: function (fn) { desenhos.push(fn); },
     naTela: function (x, y) { return { x: x, y: y, escala: 1 }; },
     maos: [],
+    // na foto, todo gesto acabou de acontecer: mostra o depois dele
+    gesto: function () { return ${instante} - 0.2; },
     maoEm: function () { return mao; },
     seguirMao: function (alvo, op) {
       op = op || {};

@@ -10,12 +10,13 @@ import { montarComposicao, htmlDosSons, jsonParaScript } from '../lib/composicao
 import { estiloCss } from '../lib/amostra.mjs';
 import { escaparHtml, preencher } from '../lib/texto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree, maoNaFrente } from '../lib/telas-livres.mjs';
-import { MIDIA, RITMO, RECORTE, FAIXA, TELA_LIVRE } from '../lib/regras.mjs';
+import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree, maoNaFrente, gestosForaDaTela } from '../lib/telas-livres.mjs';
+import { MIDIA, RITMO, RECORTE, FAIXA, TELA_LIVRE, GESTOS } from '../lib/regras.mjs';
 import { lerRosto, legendaSugerida, conferirLegendaNoRosto, origemDoZoom, rostoMedido } from '../lib/rosto.mjs';
 import { arquivosDoEfeito } from '../lib/efeitos.mjs';
 import { conferirRecortes, assinaturaDoTake, medidasDaPessoa, cenaForaDoTake } from '../lib/recorte.mjs';
 import { conferirMaos, lerMaos, trechosDasMaos, estadoDosVideosDaMao, arquivoDoVideoDaMao } from '../lib/maos.mjs';
+import { conferirGestos, lerGestos, sonsNosGestos } from '../lib/gestos.mjs';
 
 // Tela que passa do fim do vídeo, ou gravação mais curta que o tempo da tela (congelaria).
 export function conferirDuracoes(telas, duracaoVideo, duracaoDasMidias) {
@@ -219,6 +220,14 @@ export default async function montar({ opcoes }) {
     const arquivo = arquivoDoVideoDaMao(projeto.pasta, tela.id);
     copiarOuLigar(arquivo, path.join(assets, RECORTE.pasta, path.basename(arquivo)));
   }
+  // Gesto dispara o efeito: o instante de cada gesto do roteiro sai do ./estudio gestos, nunca de
+  // estimativa. Sem instante (não medido, velho ou falhou sem instante dado), não monta.
+  const pedidosDeGesto = Array.isArray(dados.gestos) ? dados.gestos : [];
+  const medidaDosGestos = pedidosDeGesto.length ? conferirGestos(lerGestos(projeto.pasta), assinaturaDoTake(take), pedidosDeGesto) : { instantes: {}, faltando: [], semConferir: [] };
+  if (medidaDosGestos.faltando.length) reprovado('GESTOS_FALTANDO', { gestos: medidaDosGestos.faltando });
+  const avisosDosGestos = medidaDosGestos.semConferir.length ? [aviso('GESTO_SEM_CONFERIR', { gestos: medidaDosGestos.semConferir })] : [];
+  const gestosSemTela = gestosForaDaTela(dados.telas, deArquivo.livres, medidaDosGestos.instantes);
+  if (gestosSemTela.length) avisosDosGestos.push(aviso('GESTO_FORA_DA_TELA', { gestos: gestosSemTela }));
   const medidas = medidasDaPessoa(projeto.arq(RECORTE.pasta), assinaturaDoTake(take));
   const rosto = lerRosto(projeto.arq('rosto.json'), assinaturaDoTake(take));
   const avisosDoRosto = [];
@@ -226,10 +235,10 @@ export default async function montar({ opcoes }) {
   else if (!rostoMedido(rosto.resumo)) avisosDoRosto.push(aviso('ROSTO_NAO_MEDIDO', { onde: 'montar', detalhe: `rosto em ${Math.round((rosto.resumo.presenca || 0) * 100)}% do vídeo: escolha legenda_rosto_y olhando os quadros` }));
   const legendaRostoY = legendaComRosto(dados, rosto?.resumo, avisosDoRosto);
   const zoomOrigem = origemDoZoom(rosto?.resumo);
-  const montagem = montarComposicao({ dados, transcricao, marca, duracao: info.duracao, livres: deArquivo.livres, midias: deArquivo.midias, recortes, maos: medidaDasMaos.prontos, medidas, legendaRostoY, zoomOrigem });
+  const montagem = montarComposicao({ dados: sonsNosGestos(dados, medidaDosGestos.instantes), gestos: medidaDosGestos.instantes, transcricao, marca, duracao: info.duracao, livres: deArquivo.livres, midias: deArquivo.midias, recortes, maos: medidaDasMaos.prontos, medidas, legendaRostoY, zoomOrigem });
   const tagsDeEfeito = copiarEfeitos(montagem.efeitos.info, comp);
   const semMedida = montagem.efeitos.info.filter((e) => e.pessoa && e.pessoa.medida === false).map((e) => e.id);
-  const avisosDoMontar = [...avisos, ...avisosDoRosto, ...(semMedida.length ? [aviso('EFEITO_SEM_MEDIDA', { cenas: semMedida })] : [])];
+  const avisosDoMontar = [...avisos, ...avisosDoRosto, ...avisosDosGestos, ...(semMedida.length ? [aviso('EFEITO_SEM_MEDIDA', { cenas: semMedida })] : [])];
   for (const efeito of new Set(montagem.sons.map((s) => s.efeito))) {
     fs.copyFileSync(path.join(KIT, 'sfx', `${efeito}.wav`), path.join(assets, 'sfx', `${efeito}.wav`));
   }
@@ -269,6 +278,8 @@ export default async function montar({ opcoes }) {
   escreverTexto(path.join(comp, 'index.html'), html);
   escreverJson(path.join(comp, 'sons.json'), montagem.sons);
   escreverJson(path.join(comp, 'legendas.json'), montagem.legendas.arquivo);
+  // os instantes de gesto com que esta composição foi montada: a prévia e o render conferem
+  escreverJson(path.join(comp, GESTOS.arquivo), medidaDosGestos.instantes);
   mudarEtapa(projeto, 'montagem');
   return {
     ok: true,

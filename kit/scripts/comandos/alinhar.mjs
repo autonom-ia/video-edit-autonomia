@@ -72,7 +72,8 @@ export function alinharCenas(dados, transcricao, duracao) {
       if (!p) avisos.push(aviso('ENFASE_SEM_CASAMENTO', { cena: c.id, palavra: e.palavra }));
       return { palavra: e.palavra, inicio: r3(p ? p.inicio : c.inicio) };
     });
-    const sons = (c.sons || []).map((s) => ({ ...s, em: r3(Math.min(c.fim, Math.max(0, s.em + delta))) }));
+    // som preso a um gesto segue o instante medido no take, não a fala
+    const sons = (c.sons || []).map((s) => (s.gesto !== undefined ? s : { ...s, em: r3(Math.min(c.fim, Math.max(0, s.em + delta))) }));
     const { inicioAntigo, fimFala, ...resto } = c;
     return { ...resto, enfase, sons };
   });

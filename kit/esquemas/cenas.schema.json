@@ -210,8 +210,7 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "efeito",
-                "em"
+                "efeito"
               ],
               "properties": {
                 "efeito": {
@@ -239,6 +238,16 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 3.98
+                },
+                "gesto": {
+                  "type": "string",
+                  "description": "Id de um gesto da lista \"gestos\": o som bate no instante medido (./estudio gestos), no lugar de \"em\"."
+                },
+                "depois": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Com \"gesto\": quanto o som bate depois do gesto, em segundos."
                 }
               }
             }
@@ -327,6 +336,70 @@
         },
         "em": {
           "type": "number"
+        }
+      }
+    },
+    "gestos": {
+      "type": "array",
+      "description": "Gestos que disparam efeito ou som. O ./estudio gestos mede o quadro de cada um no take (gestos.json); a tela livre lê com ctx.gesto('id').",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "gesto",
+          "de",
+          "ate"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "gesto": {
+            "enum": [
+              "fecha",
+              "abre",
+              "puxa",
+              "bate",
+              "estala",
+              "aponta"
+            ]
+          },
+          "de": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Começo do trecho do take em que o gesto acontece (até 3 s de trecho)."
+          },
+          "ate": {
+            "type": "number"
+          },
+          "mao": {
+            "enum": [
+              "esquerda",
+              "direita",
+              "qualquer"
+            ]
+          },
+          "direcao": {
+            "enum": [
+              "direita",
+              "esquerda",
+              "cima",
+              "baixo"
+            ],
+            "description": "Só puxa e bate: para onde a mão anda na tela."
+          },
+          "ponto": {
+            "enum": [
+              "inicio",
+              "fim"
+            ],
+            "description": "Só puxa e bate: quando o movimento começa ou quando ele para (o padrão)."
+          },
+          "porque": {
+            "type": "string"
+          }
         }
       }
     }

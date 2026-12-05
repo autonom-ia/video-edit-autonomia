@@ -2,10 +2,11 @@
 import { contarPalavras, normalizar, contemTermo } from './texto.mjs';
 import { RITMO, LIMITES_TELA, TITULO_GANCHO, FAIXA, ROSTO_NENHUM_MAX_PCT, LEGENDA_ROSTO_Y, EFEITOS_DE_CENA, SERIE, TELA_LIVRE, MAO_NA_FRENTE } from './regras.mjs';
 import { aviso } from './saida.mjs';
-import { lerTelaDeArquivo, camadaDaTela, intervaloNoAr } from './telas-livres.mjs';
+import { lerTelaDeArquivo, camadaDaTela, intervaloNoAr, chamadasDeGesto } from './telas-livres.mjs';
 import { validarEfeito, fichaDoEfeito } from './efeitos.mjs';
+import { validarGestos } from './gestos.mjs';
 
-const CHAVES_TOPO = ['versao', 'duracao_alvo_s', 'direcao_de_arte', 'titulo_gancho', 'legenda_rosto_y', 'apps_reais', 'serie', 'cenas', 'telas', 'cta'];
+const CHAVES_TOPO = ['versao', 'duracao_alvo_s', 'direcao_de_arte', 'titulo_gancho', 'legenda_rosto_y', 'apps_reais', 'serie', 'cenas', 'telas', 'cta', 'gestos'];
 const CHAVES_CENA = ['id', 'fala', 'inicio', 'fim', 'rosto', 'faixa', 'zoom', 'tela', 'enfase', 'sons', 'virada', 'reconstrucao', 'efeito'];
 const CHAVES_TELA = ['id', 'tipo', 'campos', 'entra', 'sai'];
 const CAMPOS = {
@@ -178,6 +179,8 @@ export function validarTela(tela, onde, { pastaProjeto = null } = {}) {
   return problemas;
 }
 
+export { gestosCitados } from './telas-livres.mjs';
+
 // Devolve {problemas: [...], avisos: [...]}. Problemas reprovam (exit 2); avisos só informam.
 // Apps que o aluno usa de verdade e cita na fala: nome, de onde veio a referência e por quê.
 // O app precisa aparecer na fala pelo nome ou pelo jeito que o aluno chamou ("citado_como").
@@ -243,6 +246,20 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
     if (comEfeito) problemas.push({ onde, problema: `tela com ${t.campos && t.campos.mao_na_frente ? '"mao_na_frente"' : '"camada": "atras"'} no mesmo trecho da cena ${comEfeito.id}, que tem o efeito "${comEfeito.efeito.nome}": o recorte da tela desfaria o efeito. Mude o tempo da tela ou tire o efeito` });
   });
   validarAppsReais(dados.apps_reais, cenas, problemas);
+  problemas.push(...validarGestos(dados.gestos));
+  const idsGesto = new Set((Array.isArray(dados.gestos) ? dados.gestos : []).map((g) => g && g.id));
+  // tela livre que lê ctx.gesto('id') precisa do gesto na lista
+  telas.forEach((t, i) => {
+    if (t.tipo !== 'livre') return;
+    const lido = lerTelaDeArquivo(t, pastaProjeto);
+    const chamadas = chamadasDeGesto(lido.conteudo || '');
+    for (const id of chamadas.ids) {
+      if (!idsGesto.has(id)) problemas.push({ onde: `telas[${i}] (${t.id || 'sem id'})`, problema: `a tela usa ctx.gesto('${id}'), mas não há gesto "${id}" na lista "gestos"` });
+    }
+    // id montado no código (variável, conta): aqui não dá para conferir; no vídeo, id fora da
+    // lista para a animação com erro
+    if (chamadas.semId) avisos.push(aviso('GESTO_SEM_ID_ESCRITO', { tela: t.id, chamadas: chamadas.semId }));
+  });
 
   let anterior = null;
   let semRosto = 0;
@@ -275,9 +292,17 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
     if (enf.length > 1) problemas.push({ onde, problema: 'mais de 1 ênfase na cena (o máximo é 1)' });
     enf.forEach((e, k) => chavesDesconhecidas(e, ['palavra', 'inicio'], `${onde}.enfase[${k}]`, problemas));
     (Array.isArray(c.sons) ? c.sons : []).forEach((s, k) => {
-      chavesDesconhecidas(s, ['efeito', 'em', 'volume'], `${onde}.sons[${k}]`, problemas);
+      chavesDesconhecidas(s, ['efeito', 'em', 'volume', 'gesto', 'depois'], `${onde}.sons[${k}]`, problemas);
       if (!EFEITOS.includes(s.efeito)) problemas.push({ onde, problema: `efeito de som desconhecido: "${s.efeito}"` });
-      if (!num(s.em)) problemas.push({ onde, problema: `sons[${k}] precisa de "em" em segundos` });
+      // o som bate num segundo fixo ("em") ou no instante medido de um gesto ("gesto", ./estudio gestos)
+      if (s.gesto !== undefined) {
+        if (s.em !== undefined) problemas.push({ onde, problema: `sons[${k}] tem "em" e "gesto": use um dos dois` });
+        if (!idsGesto.has(s.gesto)) problemas.push({ onde, problema: `sons[${k}] usa o gesto "${s.gesto}", que não está na lista "gestos"` });
+        if (s.depois !== undefined && !(num(s.depois) && Math.abs(s.depois) <= 1)) problemas.push({ onde, problema: `sons[${k}].depois é quanto o som bate depois do gesto, em segundos, de -1 a 1` });
+      } else {
+        if (!num(s.em)) problemas.push({ onde, problema: `sons[${k}] precisa de "em" em segundos (ou de "gesto")` });
+        if (s.depois !== undefined) problemas.push({ onde, problema: `sons[${k}].depois só vale com "gesto"` });
+      }
     });
     if (c.efeito !== undefined) problemas.push(...validarEfeito(c.efeito, c, `${onde}.efeito`, { pastaProjeto }));
     if (c.tela !== null && c.tela !== undefined && !idsTela.has(c.tela)) problemas.push({ onde, problema: `a tela "${c.tela}" não existe na lista de telas` });

@@ -56,8 +56,15 @@
   // Na prévia que toca (sem hf-seek a cada quadro), o onUpdate da linha do tempo faz o mesmo.
   var SAIDA = D.saidaTela || 0.36;
   var desenhos = [];
+  // Um desenho que dá erro não para os outros nem o quadro: o erro vai para o console (uma vez por
+  // desenho) e o desenho segue tentando nos quadros seguintes (o resultado só depende de t).
   var desenharEm = function (t) {
-    desenhos.forEach(function (d) { if (t >= d.de - 1e-6 && t <= d.ate + 1e-6) d.fn(t); });
+    desenhos.forEach(function (d) {
+      if (t < d.de - 1e-6 || t > d.ate + 1e-6) return;
+      try { d.fn(t); } catch (erro) {
+        if (!d.avisado) { d.avisado = true; if (window.console) window.console.error('Desenho da tela ' + d.tela + ' deu erro e foi pulado neste quadro: ' + (erro && erro.message ? erro.message : erro)); }
+      }
+    });
   };
   // A linha do tempo vai ao tempo antes do desenho: o desenho lê o zoom, a câmera e a chegada da
   // tela do quadro certo, mesmo que o HyperFrames avise o hf-seek antes de mover a linha do tempo.
@@ -129,16 +136,30 @@
       var naTela = naTelaDe(document.querySelector(t.sel));
       var serie = {};
       var daMao = function (qual) { var q = qual || 'maior'; if (!serie[q]) serie[q] = serieDaMao(t.maos, q); return serie[q]; };
+      // Uma tela livre que dá erro (ctx.gesto com id fora da lista, por exemplo) perde só a
+      // animação própria dela: o resto do vídeo (as outras telas, a legenda, o zoom) continua e a
+      // linha do tempo é registrada. O erro vai para o console do navegador.
+      try {
       livres[t.id](tl, {
         sel: t.sel, el: document.querySelector(t.sel), entrada: t.entrada, entra: t.entra, sai: t.sai, duracao: t.sai - t.entrada,
         camada: t.camada || 'frente',
         // "mao_na_frente": qual mão passa na frente do objeto (a tela fica atrás da pessoa, só a mão volta)
         maoNaFrente: t.maoNaFrente || null,
         // fn(t) a cada quadro em que a tela está no ar (three.js: renderer.render dentro dela)
-        desenhar: function (fn) { desenhos.push({ de: noAr.de, ate: noAr.ate, fn: fn }); },
+        desenhar: function (fn) { desenhos.push({ de: noAr.de, ate: noAr.ate, fn: fn, tela: t.id }); },
         naTela: naTela,
         // mãos ("maos": true no cenas.json): quadros crus no take, e a mão na tela no tempo t
         maos: t.maos || [],
+        // instante medido de um gesto do roteiro ("gestos" no cenas.json, ./estudio gestos), no
+        // tempo do vídeo. Id fora da lista dá erro: devolver null faria o efeito disparar no
+        // começo do vídeo sem aviso (t >= null é sempre verdade). O erro para só a animação própria
+        // desta tela (veja o try logo abaixo), não o vídeo. O montar reprova o id escrito no código
+        // antes disso; o erro pega o id montado em variável.
+        gesto: function (id) {
+          var g = D.gestos || {};
+          if (typeof g[id] !== 'number') throw new Error('ctx.gesto: não há instante medido para o gesto "' + id + '" na tela ' + t.id + '. Ponha o gesto na lista "gestos" do cenas.json, rode ./estudio gestos e monte de novo.');
+          return g[id];
+        },
         maoEm: function (tempo, qual, segurar) { return maoNaTela(daMao(qual), tempo, segurar, naTela); },
         // o elemento acompanha a mão: centro na palma (ou no ponto pedido), com giro e escala opcionais
         // Sem a mão no quadro, o elemento fica onde a mão foi vista por último (ou onde ela vai
@@ -147,7 +168,7 @@
         // Posição na moldura da tela: vale na frente, atrás da pessoa e na chegada padrão.
         seguirMao: function (alvo, op) {
           op = op || {};
-          desenhos.push({ de: op.de !== undefined ? op.de : noAr.de, ate: op.ate !== undefined ? op.ate : noAr.ate, fn: function (tempo) {
+          desenhos.push({ de: op.de !== undefined ? op.de : noAr.de, ate: op.ate !== undefined ? op.ate : noAr.ate, tela: t.id, fn: function (tempo) {
             var s = daMao(op.qual);
             if (!s.length) return;
             var m = maoNaTela(s, tempo, true, naTela);
@@ -157,6 +178,9 @@
           } });
         },
       });
+      } catch (erro) {
+        if (window.console) window.console.error('A animação da tela ' + t.id + ' deu erro e foi pulada: ' + (erro && erro.message ? erro.message : erro));
+      }
     }
     t.itens.forEach(function (it) {
       tl.set(it.sel, { opacity: 0 }, 0);

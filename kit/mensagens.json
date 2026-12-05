@@ -159,6 +159,42 @@
     "texto": "O começo do vídeo ficou longo demais.",
     "acao": "Encurte o primeiro bloco para no máximo 3 segundos de fala."
   },
+  "GESTOS_FALTANDO": {
+    "texto": "Falta o instante de um gesto que dispara efeito (ou ele está velho).",
+    "acao": "Veja dados.gestos. Rode ./estudio gestos --projeto <P>, confira as tiras de quadros e monte de novo. Nunca estime o instante."
+  },
+  "GESTO_INSTANTE_INVALIDO": {
+    "texto": "Um instante de gesto veio errado.",
+    "acao": "Veja dados.valores e dados.detalhe. Use id=segundos, com ponto (estalo=15.7), separados por vírgula, dentro do trecho do gesto no cenas.json (vale até a folga que a tira de quadros mostra); o id precisa estar na lista gestos."
+  },
+  "GESTO_CONFERIDO_INVALIDO": {
+    "texto": "Não entendi quais gestos você conferiu.",
+    "acao": "Veja dados.valores, dados.ids e dados.detalhe. Use --conferido <id>[,<id>] com ids da lista gestos do cenas.json (separados por vírgula), ou --conferido todos, só depois de olhar cada tira de quadros."
+  },
+  "GESTO_NAO_MEDIDO": {
+    "texto": "Não consegui medir com segurança o momento de um gesto. Vou achar o quadro certo olhando o vídeo.",
+    "acao": "Veja dados.gestos: motivo (mao_pouco_vista, mao_borrada, gesto_nao_achado ou dois_gestos), candidatos e a tira de quadros do trecho. Olhe a tira (e ./estudio quadros, se precisar), ache o quadro do gesto e rode ./estudio gestos --projeto <P> --instante <id>=<segundos>. Com dois_gestos, ou mão errada, você também pode estreitar o trecho (de, ate) ou corrigir a mão e a direção no cenas.json, olhando os quadros. Nunca chute nem pergunte segundos ao aluno."
+  },
+  "GESTO_SEM_CONFERIR": {
+    "texto": "Ainda não conferi a tira de quadros de um gesto. Sem essa conferência não faço a prévia nem o render.",
+    "acao": "Veja dados.gestos. Abra cada tira (gestos/<id>.jpg; o quadro contornado é o do gesto) e veja se o gesto acontece ali. Certo: ./estudio gestos --projeto <P> --conferido <id> (ou todos). Errado: --instante <id>=<segundos> com o quadro certo, olhe a tira nova e confira de novo. O detector pode errar com mão ou direção trocada, e a tira é o que pega o erro."
+  },
+  "GESTO_FORA_DO_TAKE": {
+    "texto": "O trecho de um gesto passa do fim do vídeo.",
+    "acao": "Veja dados.gestos e dados.duracao_s. Corrija de e ate desse gesto no cenas.json para um trecho dentro do vídeo, olhando os quadros, e rode ./estudio gestos de novo."
+  },
+  "GESTO_SEM_ID_ESCRITO": {
+    "texto": "Uma tela livre chama ctx.gesto com o id montado no código, e não consigo conferir esse id antes de montar.",
+    "acao": "Veja dados.tela. Prefira ctx.gesto('id') com o id escrito entre aspas. Se o id não estiver na lista gestos, a animação própria dessa tela não roda (o resto do vídeo segue, e o erro vai para o console do navegador): confira a tela nos quadros da prévia."
+  },
+  "GESTO_FORA_DA_TELA": {
+    "texto": "Uma tela livre usa um gesto que acontece com a tela fora do ar. O efeito aconteceria sem ninguém ver.",
+    "acao": "Veja dados.gestos (instante e no_ar de cada tela). Mude entra e sai da tela para cobrir o gesto, ou use o gesto em outra tela."
+  },
+  "GESTO_MUDOU_DEPOIS_DO_MONTAR": {
+    "texto": "Um instante de gesto mudou depois do último montar. A composição ainda está com o instante antigo.",
+    "acao": "Rode ./estudio montar --projeto <P> de novo e depois a prévia."
+  },
   "GATE_SEM_RESPOSTA": {
     "texto": "Essa decisão é sua. Preciso da sua resposta antes de seguir.",
     "acao": "Mostre a pergunta do gate (dados.gate) ao aluno e espere. Depois rode estado --gate de novo com --resposta e as palavras dele, sem resumir. Nunca invente a resposta nem trate um pedido geral (\"faz o vídeo completo\") como aprovação."
