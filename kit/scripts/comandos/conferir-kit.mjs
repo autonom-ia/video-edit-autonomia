@@ -10,6 +10,9 @@ import { rodarTranscricao } from '../lib/fala.mjs';
 import { vozLimpa } from '../lib/voz-limpa.mjs';
 import { medirRosto, autotesteDoRosto } from '../lib/rosto.mjs';
 import { medirMaos, autotesteDasMaos } from '../lib/maos.mjs';
+import { desenharSlides } from '../lib/slides.mjs';
+import { KIT } from '../lib/caminhos.mjs';
+import { lerJson } from '../lib/json.mjs';
 import { conferirEspelhos } from '../../testes/conferir-espelhos.mjs';
 import { aviso } from '../lib/saida.mjs';
 import { ultimasLinhas } from '../lib/executar.mjs';
@@ -103,6 +106,20 @@ export default async function conferirKit() {
   itens.push({ id: 'navegador', ...(await tentar(async () => {
     const exe = await acharChrome();
     return { ok: Boolean(exe), texto: 'navegador escondido encontrado' };
+  })) });
+
+  // Desenha o carrossel de exemplo inteiro: prova a letra, a foto e a conferência dos slides aqui.
+  itens.push({ id: 'carrossel', ...(await tentar(async () => {
+    const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-conferir-'));
+    try {
+      const dados = lerJson(path.join(KIT, 'esquemas', 'exemplos', 'carrossel.json'));
+      const marca = lerJson(path.join(KIT, 'marca-exemplo', 'marca.json'));
+      const r = await desenharSlides(dados, { marca, pasta, saida: pasta });
+      const ruins = r.problemas.map((p) => `slide ${p.slide}: ${p.problema}`);
+      return { ok: ruins.length === 0, texto: ruins.length ? ruins.join('; ') : `${r.arquivos.length} slides desenhados` };
+    } finally {
+      fs.rmSync(pasta, { recursive: true, force: true });
+    }
   })) });
 
   if (earshotDisponivel()) {

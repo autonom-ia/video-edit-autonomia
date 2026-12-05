@@ -23,6 +23,7 @@ function secao(texto, titulo) {
 const REGUA_DO_TIPO = {
   roteiro: '### Régua de roteiro',
   video: '### Régua de vídeo',
+  carrossel: '### Régua de carrossel',
   premissa: '### Derrubador de premissa',
 };
 

@@ -88,6 +88,15 @@ export async function fotografarHtml(arquivoHtml, png, { largura = 1080, altura 
   return png;
 }
 
+// Foto e DOM da mesma abertura do navegador: a conferência lê exatamente a página que virou imagem.
+export async function fotografarELerDom(arquivoHtml, png, { largura, altura }) {
+  fs.mkdirSync(path.dirname(png), { recursive: true });
+  fs.rmSync(png, { force: true });
+  const r = await chamar([...argsBase(largura, altura), '--dump-dom', `--screenshot=${png}`, pathToFileURL(arquivoHtml).href]);
+  if (!fs.existsSync(png)) falha(codigoDoNavegador(r.erro), { programa: NAVEGADOR, detalhe: ultimasLinhas(r.erro, 6) });
+  return r.saida;
+}
+
 export async function imprimirPdf(arquivoHtml, pdf) {
   fs.mkdirSync(path.dirname(pdf), { recursive: true });
   if (fs.existsSync(pdf)) fs.rmSync(pdf);
@@ -103,9 +112,7 @@ export async function lerDom(arquivoHtml, { largura = 1080, altura = 1920 } = {}
 }
 
 // Folha de quadros: grade de imagens com o instante embaixo, numa imagem só.
-export async function folhaDeQuadros(imagens, saida, { colunas = 4, rotulos = [], titulo = '' } = {}) {
-  const larguraCelula = 270;
-  const alturaCelula = 480;
+export async function folhaDeQuadros(imagens, saida, { colunas = 4, rotulos = [], titulo = '', larguraCelula = 270, alturaCelula = 480 } = {}) {
   const linhasGrade = Math.max(1, Math.ceil(imagens.length / colunas));
   const largura = colunas * larguraCelula + (colunas + 1) * 12;
   const altura = linhasGrade * (alturaCelula + 40) + (linhasGrade + 1) * 12 + (titulo ? 60 : 0);

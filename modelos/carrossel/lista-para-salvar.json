@@ -1,0 +1,44 @@
+{
+  "versao": 1,
+  "tema": "claro",
+  "molde": "lista-para-salvar",
+  "apps_reais": [],
+  "legenda": "{{linha 1: o pedido, ou a frase que resume o que a pessoa leva}}\n\n{{2 a 4 parágrafos curtos, com as palavras que alguém digitaria na busca}}\n\n{{o mesmo pedido do último slide}}",
+  "slides": [
+    {
+      "tipo": "capa",
+      "rotulo": "{{para quem é}}",
+      "titulo": "{{a dúvida ou o medo, em até 6 palavras}}",
+      "virada": "{{o que a lista resolve}}"
+    },
+    {
+      "tipo": "ideia",
+      "titulo": "{{item 1}}",
+      "texto": "{{o que fazer, com um exemplo do dia a dia}}"
+    },
+    {
+      "tipo": "ideia",
+      "titulo": "{{item 2}}",
+      "texto": "{{...}}"
+    },
+    {
+      "tipo": "ideia",
+      "titulo": "{{item 3}}",
+      "texto": "{{...}}"
+    },
+    {
+      "tipo": "resumo",
+      "titulo": "{{título que se entende sozinho}}",
+      "itens": [
+        "{{item 1 curto}}",
+        "{{item 2 curto}}",
+        "{{item 3 curto}}"
+      ]
+    },
+    {
+      "tipo": "cta",
+      "titulo": "{{um pedido só}}",
+      "texto": "{{quando usar}}"
+    }
+  ]
+}

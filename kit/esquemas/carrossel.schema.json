@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "carrossel.schema.json",
+  "title": "Carrossel (projetos/<P>/carrossel.json). Os campos e limites de cada tipo de slide estão em kit/scripts/lib/regras.mjs (SLIDES).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "versao",
+    "tema",
+    "legenda",
+    "slides"
+  ],
+  "properties": {
+    "versao": {
+      "const": 1
+    },
+    "tema": {
+      "enum": [
+        "claro",
+        "escuro",
+        "cor"
+      ],
+      "description": "Um só na peça inteira. cor: capa e último slide na cor principal, miolo claro."
+    },
+    "molde": {
+      "type": "string"
+    },
+    "apps_reais": {
+      "type": "array",
+      "description": "Apps que o aluno usa de verdade e que os slides citam. O nome e as cores deles ficam liberados neste carrossel.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "nome",
+          "porque"
+        ],
+        "properties": {
+          "nome": {
+            "type": "string"
+          },
+          "porque": {
+            "type": "string"
+          },
+          "referencia": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "legenda": {
+      "type": "string",
+      "minLength": 1,
+      "description": "O texto do post. Fonte única: o estúdio grava o postagem.txt a partir daqui."
+    },
+    "slides": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tipo"
+        ],
+        "properties": {
+          "tipo": {
+            "enum": [
+              "capa",
+              "ideia",
+              "passo",
+              "print",
+              "foto",
+              "lista",
+              "numero",
+              "par",
+              "conversa",
+              "comando",
+              "resumo",
+              "cta",
+              "livre"
+            ]
+          },
+          "rotulo": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "virada": {
+            "type": "string"
+          },
+          "enfase": {
+            "type": "string",
+            "description": "Trecho exato do título (ou da virada, na capa) que ganha destaque."
+          },
+          "foto": {
+            "type": "string",
+            "description": "Caminho dentro do projeto (midia/...) ou minha-marca/fotos/..."
+          },
+          "alt": {
+            "type": "string"
+          },
+          "origem": {
+            "type": "string",
+            "description": "De onde veio o número ou o dado. Não aparece no slide: vai para o avaliador."
+          },
+          "texto": {
+            "type": "string"
+          },
+          "imagem": {
+            "type": "string",
+            "description": "Caminho dentro do projeto (midia/...) ou minha-marca/fotos/..."
+          },
+          "numero": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string"
+          },
+          "frase": {
+            "type": "string"
+          },
+          "nao": {
+            "type": "string"
+          },
+          "sim": {
+            "type": "string"
+          },
+          "curta": {
+            "type": "string"
+          },
+          "rotulo_nao": {
+            "type": "string"
+          },
+          "rotulo_sim": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "comando": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "string"
+          },
+          "extra_curta": {
+            "type": "string"
+          },
+          "palavra": {
+            "type": "string"
+          },
+          "arquivo": {
+            "type": "string",
+            "description": "Slide livre: HTML do assistente em slides/<nome>.html, dentro do projeto."
+          },
+          "aspas": {
+            "type": "boolean"
+          },
+          "foco": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Altura do rosto na foto, em %: 0 mostra o alto da foto, 100 a parte de baixo. Padrão 20."
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mensagens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "de",
+                "texto"
+              ],
+              "properties": {
+                "de": {
+                  "enum": [
+                    "outro",
+                    "eu"
+                  ]
+                },
+                "texto": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "desenho": {
+            "type": "string",
+            "description": "Desenho do assistente (HTML com SVG e CSS) em slides/<nome>.html. Na capa ocupa o alto, de ponta a ponta (1080x740); nos outros, entra embaixo do texto."
+          },
+          "moldura": {
+            "type": "boolean",
+            "description": "Slide livre dentro da moldura do estúdio: o alto com a numeração, a assinatura e o fio. Sem ela, a página inteira é sua."
+          }
+        }
+      }
+    }
+  }
+}

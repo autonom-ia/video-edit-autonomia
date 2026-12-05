@@ -1,6 +1,6 @@
 # Revisão {{tipo}} · rodada {{N}}
 
-<!-- Gravar como projetos/P/revisao-<tipo>-N.md. Tipos: premissa, roteiro, video. -->
+<!-- Gravar como projetos/P/revisao-<tipo>-N.md. Tipos: premissa, roteiro, video, carrossel. -->
 
 - Projeto: {{P}}
 - Data: {{AAAA-MM-DD}}
@@ -12,12 +12,12 @@
 
 - Nota ponderada: {{n,n}} {{(premissa não leva nota)}}
 - Notas por critério: {{critério nota · critério nota · ...}}
-- Verdade e riscos (só no roteiro): {{passa | reprova: a frase e o motivo}}
-- Passou (8,5 ou mais, não parece cópia e, no roteiro, verdade passa): {{sim | não | não, mas segue corrigido (roteiro de 8 ou mais depois de 3 rodadas)}}
+- Verdade e riscos (só no roteiro e no carrossel): {{passa | reprova: a frase e o motivo}}
+- Passou (8,5 ou mais, não parece cópia e, no roteiro e no carrossel, verdade passa): {{sim | não | não, mas segue corrigido (roteiro de 8 ou mais depois de 3 rodadas)}}
 
 ## Problemas, do mais grave ao menos grave
 
-1. {{segundo ou trecho}} · {{o problema}} · Correção sugerida: {{...}} · Conferido: {{fato confere | fato não confere: por quê}} · Aplicado: {{sim | não, por quê}}
+1. {{segundo, trecho ou slide}} · {{o problema}} · Correção sugerida: {{...}} · Conferido: {{fato confere | fato não confere: por quê}} · Aplicado: {{sim | não, por quê}}
 2. {{...}}
 
 ## Perguntas fixas

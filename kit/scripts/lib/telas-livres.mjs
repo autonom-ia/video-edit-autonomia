@@ -47,7 +47,7 @@ const INICIOS_DE_ENDERECO = ['src="//', "src='//", 'src=//', 'href="//', "href='
 // Endereço que pode aparecer sem ser busca na internet (o nome do formato SVG).
 const ENDERECOS_PERMITIDOS = ['http://www.w3.org/', 'https://www.w3.org/'];
 
-function enderecosExternos(conteudo) {
+export function enderecosExternos(conteudo) {
   const achados = [];
   const minusculo = conteudo.toLowerCase();
   for (const inicio of INICIOS_DE_ENDERECO) {

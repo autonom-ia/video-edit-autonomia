@@ -258,3 +258,73 @@ export const TITULO_GANCHO = Object.freeze({ texto: 10, publico: 12 });
 export const POSTAGEM = Object.freeze({ primeiraLinhaMax: 125, hashtagsMax: 5 });
 
 export const ROSTO_NENHUM_MAX_PCT = 30;
+
+// Carrossel (carrossel.json): 1080x1350. O que tem "max" é limite; o que tem "meta" só avisa.
+export const CARROSSEL = Object.freeze({
+  largura: 1080,
+  altura: 1350,
+  pasta: 'carrossel',
+  slidesMax: 20, // o Instagram não aceita mais
+  slidesMeta: [5, 10],
+  capaMeta: 6,
+  legendaMax: 2200,
+  fonteMinima: 32, // menor que isso não se lê no celular
+  fonteMinimaPequena: 24, // só rótulo, numeração e rodapé
+  contrasteMinimo: 4.5,
+  contrasteMinimoGrande: 3, // letra de 56 px ou mais
+  imagemEsticadaMax: 1.05,
+  printLarguraMin: 600, // print de celular inteiro, em pé, fica mais estreito que isto e não se lê
+  temas: ['claro', 'escuro', 'cor'],
+});
+
+// Cada tipo de slide: campo -> máximo de palavras (null = sem limite de palavras).
+export const SLIDES = Object.freeze({
+  capa: { rotulo: 12, titulo: 12, aspas: null, virada: 12, enfase: null, foto: null, foco: null, desenho: null, alt: 60, origem: null },
+  ideia: { rotulo: 5, titulo: 10, texto: 35, enfase: null, desenho: null, alt: 60, origem: null },
+  passo: { rotulo: 5, titulo: 10, texto: 30, enfase: null, imagem: null, desenho: null, alt: 60, origem: null },
+  print: { rotulo: 5, titulo: 10, imagem: null, alt: 60, texto: 20, enfase: null, origem: null },
+  foto: { rotulo: 5, titulo: 10, texto: 25, imagem: null, foco: null, alt: 60, enfase: null, origem: null },
+  lista: { rotulo: 5, titulo: 10, itens: null, enfase: null, origem: null },
+  numero: { rotulo: 5, numero: 4, base: 16, texto: 20, origem: null },
+  par: { rotulo: 5, frase: 10, aspas: null, nao: 14, sim: 25, curta: 10, rotulo_nao: 3, rotulo_sim: 3, origem: null },
+  conversa: { rotulo: 5, titulo: 10, nome: 3, mensagens: null, texto: 20, enfase: null, origem: null },
+  comando: { rotulo: 5, titulo: 10, comando: 80, texto: 20, enfase: null, origem: null },
+  resumo: { rotulo: 5, titulo: 10, itens: null, extra: 8, extra_curta: 10, enfase: null, desenho: null, alt: 60, origem: null },
+  cta: { rotulo: 5, titulo: 10, palavra: 1, texto: 25, enfase: null, desenho: null, alt: 60, origem: null },
+  livre: { rotulo: 5, arquivo: null, moldura: null, alt: 60, origem: null },
+});
+
+export const SLIDES_OBRIGATORIOS = Object.freeze({
+  capa: ['titulo'],
+  ideia: ['titulo'],
+  passo: ['titulo'],
+  print: ['imagem'],
+  foto: ['imagem', 'titulo'],
+  lista: ['titulo', 'itens'],
+  numero: ['numero', 'base', 'origem'],
+  par: ['frase', 'nao', 'sim', 'curta'],
+  conversa: ['mensagens'],
+  comando: ['titulo', 'comando'],
+  resumo: ['titulo'],
+  cta: ['titulo'],
+  livre: ['arquivo', 'alt'],
+});
+
+// Listas dentro do slide: mínimo e máximo de itens, e palavras por item.
+export const SLIDES_LISTAS = Object.freeze({
+  lista: { campo: 'itens', min: 2, max: 6, palavras: 12 },
+  resumo: { campo: 'itens', min: 2, max: 7, palavras: 12 },
+  conversa: { campo: 'mensagens', min: 1, max: 5, palavras: 35 },
+});
+
+// Onde um número costuma ser afirmação de dado e precisa de "origem" (não aparece no slide). Em par,
+// passo, print, conversa e comando ele costuma ser exemplo ou instrução, e a origem é opcional.
+// No slide livre e no desenho vale o texto que aparece (conferirHtml, em carrossel.mjs).
+export const SLIDES_ORIGEM = Object.freeze({
+  capa: ['rotulo', 'titulo', 'virada'],
+  ideia: ['titulo', 'texto'],
+  foto: ['titulo', 'texto'],
+  lista: ['titulo', 'itens'],
+  resumo: ['titulo', 'itens', 'extra_curta'],
+  cta: ['titulo', 'texto'],
+});
