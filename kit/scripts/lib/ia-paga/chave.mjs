@@ -11,6 +11,7 @@ import path from 'node:path';
 import { FERR, EH_WINDOWS } from '../caminhos.mjs';
 import { lerJson, escreverJson, escreverTexto } from '../json.mjs';
 import { plataforma } from './catalogo.mjs';
+import { falha } from '../saida.mjs';
 
 export const PASTA_PADRAO = path.join(FERR, 'ia-paga');
 export const CONFIG = 'config.json';
@@ -130,14 +131,19 @@ export function chaveDoTexto(texto) {
   return null;
 }
 
+// A chave, ou null quando o arquivo não existe ou não tem chave. Arquivo que existe e não abre
+// (sem permissão, uma pasta no lugar do arquivo) para com IA_PAGA_CHAVE_ILEGIVEL: pedir para colar
+// de novo não resolveria.
 export function lerChave(pasta, idPlataforma) {
   const arquivo = arquivoDaChave(pasta, idPlataforma);
-  if (!fs.existsSync(arquivo)) return null;
+  let texto;
   try {
-    return chaveDoTexto(lerTextoDoAluno(arquivo));
-  } catch {
-    return null;
+    texto = lerTextoDoAluno(arquivo);
+  } catch (erro) {
+    if (erro && erro.code === 'ENOENT') return null;
+    falha('IA_PAGA_CHAVE_ILEGIVEL', { plataforma: idPlataforma, erro: String((erro && erro.code) || 'desconhecido') });
   }
+  return chaveDoTexto(texto);
 }
 
 export function temChave(pasta, idPlataforma) {

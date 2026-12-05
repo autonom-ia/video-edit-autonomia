@@ -40,13 +40,19 @@ export async function enviar({ fetchar, chave, corpo, tipo }) {
   return { id: json.id };
 }
 
+// Só "failed" é falha. Resposta vazia, situação que não conheço ou "completed" sem endereço param
+// com IA_PAGA_RESULTADO_ESTRANHO e o pedido continua "enviado" (o próximo gerar só acompanha).
 export async function acompanhar({ fetchar, chave, envio, tipo }) {
   const g = await pedirJson(fetchar, `${API}/v1/flows/${caminho(tipo)}/${encodeURIComponent(envio.id)}`, { cabecalhos: cabecalhos(chave), chave, hosts: HOSTS_DA_CHAVE });
   const status = g && g.status;
   if (status === 'pending' || status === 'generating') return { estado: 'esperando' };
-  if (status === 'completed' && typeof g.content_url === 'string') return { estado: 'pronto', midia: { url: g.content_url, tipo_conteudo: g.content_mime_type } };
   if (status === 'failed') return { estado: 'falhou', motivo: String(g.failure_reason || ''), detalhe: esconder(g.error_message, chave) };
-  return { estado: 'falhou', detalhe: esconder(`situação desconhecida: ${status}`, chave) };
+  if (status !== 'completed') {
+    const situacao = typeof status === 'string' ? status : JSON.stringify(status === undefined ? null : status);
+    falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: esconder(`a ElevenLabs respondeu uma situação que não conheço: ${situacao}`, chave) });
+  }
+  if (typeof g.content_url !== 'string' || !g.content_url) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: 'a ElevenLabs terminou, mas a resposta veio sem o endereço do arquivo' });
+  return { estado: 'pronto', midia: { url: g.content_url, tipo_conteudo: typeof g.content_mime_type === 'string' ? g.content_mime_type : '' } };
 }
 
 export async function conferir({ fetchar, chave }) {

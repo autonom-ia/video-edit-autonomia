@@ -299,14 +299,229 @@ test('erro 5xx no envio pode ter chegado à fila: fica incerto, nunca volta a or
   assert.equal(lerPedido(projeto, 'oficina').estado, 'enviando');
 });
 
+// Número de um processo que já terminou (a trava dele é de um gerar que morreu).
+function pidMorto() {
+  const filho = spawnSync(process.execPath, ['-e', ''], { encoding: 'utf8' });
+  assert.equal(filho.status, 0);
+  return filho.pid;
+}
+
+const ENVIO_FAL = { request_id: 'r1', status_url: 'https://queue.fal.run/fal-ai/flux/requests/r1/status', response_url: 'https://queue.fal.run/fal-ai/flux/requests/r1' };
+
 test('dois gerar ao mesmo tempo: o segundo para sem enviar', async () => {
   const pasta = pastaLigada();
   const projeto = projetoFalso();
   orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
-  fs.writeFileSync(projeto.arq('ia-paga', 'oficina.trava'), '123\n');
+  fs.writeFileSync(projeto.arq('ia-paga', 'oficina.trava'), `${process.pid}\n${Date.now()}\n`);
   const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: semInternet }));
   assert.equal(e.codigo, 'IA_PAGA_EM_ANDAMENTO');
   assert.equal(lerPedido(projeto, 'oficina').estado, 'orcado');
+});
+
+test('gerar repetido enquanto o primeiro ainda espera o envio: nem outro gerar nem orcar --nao-chegou pagam de novo', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  let soltarEnvio;
+  const envioSegurado = new Promise((resolve) => {
+    soltarEnvio = resolve;
+  });
+  let posts = 0;
+  const fetchar = async (url, opcoes = {}) => {
+    if (opcoes.method === 'POST') {
+      posts += 1;
+      await envioSegurado;
+      return json(ENVIO_FAL);
+    }
+    if (String(url).endsWith('/status')) return json({ status: 'COMPLETED' });
+    if (String(url) === ENVIO_FAL.response_url) return json({ images: [{ url: 'https://v3.fal.media/files/x.jpg' }] });
+    return arquivo(Buffer.from('jpg'), 'image/jpeg');
+  };
+  const primeiro = gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim, pode gastar' }, { fetchar, ...rapido });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviando');
+  assert.ok(fs.existsSync(projeto.arq('ia-paga', 'oficina.trava')));
+
+  const segundo = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar, ...rapido }));
+  assert.equal(segundo.codigo, 'IA_PAGA_EM_ANDAMENTO', 'o primeiro ainda roda: não é envio incerto');
+  const reorcar = await codigoDe(Promise.resolve().then(() => orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina', naoChegou: true })));
+  assert.equal(reorcar.codigo, 'IA_PAGA_EM_ANDAMENTO', 'o orcar não solta a trava de um gerar vivo');
+  assert.ok(fs.existsSync(projeto.arq('ia-paga', 'oficina.trava')));
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviando');
+
+  soltarEnvio();
+  const pronto = await primeiro;
+  assert.equal(pronto.estado, 'pronto');
+  assert.equal(pronto.envio.id, 'r1');
+  assert.equal(posts, 1, 'um envio só, uma cobrança só');
+  assert.equal(fs.existsSync(projeto.arq('ia-paga', 'oficina.trava')), false, 'a trava sai quando o gerar termina');
+});
+
+test('trava de um gerar que morreu: solta sozinha, e o envio que ele deixou pela metade fica incerto', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const trava = projeto.arq('ia-paga', 'oficina.trava');
+  // Morreu antes de enviar: o pedido continua orçado e o gerar segue.
+  fs.writeFileSync(trava, `${pidMorto()}\n${Date.now()}\n`);
+  const caiu = internetSimulada([new Error('socket hang up')]);
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: caiu.fetchar, ...rapido }));
+  assert.equal(e.codigo, 'IA_PAGA_ENVIO_INCERTO');
+  assert.equal(caiu.chamadas.length, 1);
+
+  // Morreu no meio do envio: gerar diz incerto (sem enviar), e o orcar --nao-chegou solta a trava.
+  fs.writeFileSync(trava, `${pidMorto()}\n${Date.now()}\n`);
+  const incerto = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: semInternet }));
+  assert.equal(incerto.codigo, 'IA_PAGA_ENVIO_INCERTO');
+  fs.writeFileSync(trava, `${pidMorto()}\n${Date.now()}\n`);
+  const novo = orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina', naoChegou: true });
+  assert.equal(novo.estado, 'orcado');
+  assert.equal(fs.existsSync(trava), false);
+
+  // Trava velha (mais de 1 hora), mesmo com um número de processo vivo: solta.
+  fs.writeFileSync(trava, `${process.pid}\n${Date.now() - 2 * 3600 * 1000}\n`);
+  const r = internetSimulada([json(ENVIO_FAL), json({ status: 'COMPLETED' }), json({ images: [{ url: 'https://v3.fal.media/files/x.jpg' }] }), arquivo(Buffer.from('jpg'), 'image/jpeg')]);
+  const pronto = await gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim de novo' }, { fetchar: r.fetchar, ...rapido });
+  assert.equal(pronto.estado, 'pronto');
+  assert.deepEqual(fs.readdirSync(projeto.arq('ia-paga')).sort(), ['oficina.json'], 'nenhuma trava nem arquivo provisório sobra');
+});
+
+test('resposta estranha no acompanhamento não vira falhou: o pedido pago continua enviado e o gerar seguinte só busca', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'video', descricao: DESCRICAO, nome: 'oficina' });
+  // Página de Wi-Fi de hotel (200 com HTML) no lugar da situação.
+  const portal = internetSimulada([json(ENVIO_FAL), new Response('<html>portal</html>', { status: 200, headers: { 'content-type': 'text/html' } })]);
+  const e1 = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim, pode gastar 0,35' }, { fetchar: portal.fetchar, ...rapido }));
+  assert.equal(e1.codigo, 'IA_PAGA_RESULTADO_ESTRANHO');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
+  const reorcar = await codigoDe(Promise.resolve().then(() => orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'video', descricao: DESCRICAO, nome: 'oficina' })));
+  assert.equal(reorcar.codigo, 'ARGUMENTO_INVALIDO', 'pedido já pago não é orçado de novo');
+
+  // Terminou, mas a resposta veio vazia uma vez; um 407 de proxy também não prova nada.
+  for (const estranha of [new Response('', { status: 200 }), json({ detail: 'proxy' }, 407)]) {
+    const r = internetSimulada([json({ status: 'COMPLETED' }), estranha]);
+    const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: r.fetchar, ...rapido }));
+    assert.equal(e.codigo, 'IA_PAGA_RESULTADO_ESTRANHO');
+    assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
+  }
+
+  const fim = internetSimulada([json({ status: 'COMPLETED' }), json({ video: { url: 'https://v3.fal.media/files/x.mp4', content_type: 'video/mp4' } }), arquivo(Buffer.from('mp4'), 'video/mp4')]);
+  const prepararVideo = async (origem, destino, quadro) => {
+    fs.writeFileSync(destino, 'video');
+    fs.writeFileSync(quadro, 'foto');
+  };
+  const pronto = await gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: fim.fetchar, prepararVideo, ...rapido });
+  assert.equal(pronto.estado, 'pronto');
+  assert.equal(fim.chamadas.some((c) => c.metodo === 'POST'), false, 'nenhum envio novo');
+});
+
+test('ElevenLabs: situação desconhecida ou "completed" sem endereço não vira falhou', async () => {
+  const pasta = pastaLigada('elevenlabs', CHAVE_EL);
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'elevenlabs', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const r1 = internetSimulada([json({ id: 'g', status: 'pending' }), json({ id: 'g', status: 'queued_somewhere' })]);
+  const e1 = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: r1.fetchar, ...rapido }));
+  assert.equal(e1.codigo, 'IA_PAGA_RESULTADO_ESTRANHO');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
+  const r2 = internetSimulada([json({ id: 'g', status: 'completed' })]);
+  const e2 = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: r2.fetchar, ...rapido }));
+  assert.equal(e2.codigo, 'IA_PAGA_RESULTADO_ESTRANHO');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
+});
+
+test('download com tipo genérico: vale o tipo que a plataforma declarou, e a extensão sai dele', async () => {
+  const pasta = pastaLigada('elevenlabs', CHAVE_EL);
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'elevenlabs', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const { fetchar } = internetSimulada([
+    json({ id: 'g', status: 'pending' }),
+    json({ id: 'g', status: 'completed', content_url: 'https://storage.googleapis.com/x/g?sig=1', content_mime_type: 'image/png' }),
+    arquivo(Buffer.from('png'), 'application/octet-stream'),
+  ]);
+  const pronto = await gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar, ...rapido });
+  assert.deepEqual(pronto.arquivo, { imagem: 'midia/oficina.png' });
+  assert.equal(fs.readFileSync(projeto.arq('midia', 'oficina.png'), 'utf8'), 'png');
+});
+
+test('preparo do vídeo falha no meio: nada pela metade na pasta midia, e a nova tentativa usa o mesmo nome', async () => {
+  const pasta = pastaLigada('elevenlabs', CHAVE_EL);
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'elevenlabs', tipo: 'video', descricao: DESCRICAO, nome: 'oficina' });
+  const pronta = () => json({ id: 'g', status: 'completed', content_url: 'https://storage.googleapis.com/x/g.mp4', content_mime_type: 'video/mp4' });
+  const r1 = internetSimulada([json({ id: 'g', status: 'pending' }), pronta(), arquivo(Buffer.from('mp4'), 'video/mp4')]);
+  const quebra = async (origem, destino) => {
+    fs.writeFileSync(destino, 'meio video');
+    throw new KitErro('MIDIA_FALHOU', {});
+  };
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: r1.fetchar, prepararVideo: quebra, ...rapido }));
+  assert.equal(e.codigo, 'MIDIA_FALHOU');
+  assert.equal(fs.existsSync(projeto.arq('midia', 'oficina.mp4')), false);
+  assert.deepEqual(fs.readdirSync(projeto.arq('ia-paga')).sort(), ['oficina-original.mp4', 'oficina.json']);
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
+
+  const r2 = internetSimulada([pronta(), arquivo(Buffer.from('mp4'), 'video/mp4')]);
+  const ok = async (origem, destino, quadro) => {
+    fs.writeFileSync(destino, 'video');
+    fs.writeFileSync(quadro, 'foto');
+  };
+  const pronto = await gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: r2.fetchar, prepararVideo: ok, ...rapido });
+  assert.deepEqual(pronto.arquivo, { video: 'midia/oficina.mp4', imagem: 'midia/oficina.jpg' });
+  assert.deepEqual(fs.readdirSync(projeto.arq('midia')).sort(), ['oficina.jpg', 'oficina.mp4']);
+});
+
+test('a conexão cai no meio da leitura da resposta: vira sem internet, com ação de rodar de novo', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const quebrada = new Response(new ReadableStream({ pull(c) { c.error(new Error('conexão fechada no meio')); } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const { fetchar } = internetSimulada([json(ENVIO_FAL), quebrada]);
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar, ...rapido }));
+  assert.equal(e.codigo, 'IA_PAGA_SEM_INTERNET');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
+});
+
+test('arquivo da chave que não abre não vira "cole a chave de novo"', () => {
+  const pasta = pastaTemp('estudio-52-ilegivel-');
+  assert.equal(lerChave(pasta, 'fal'), null, 'sem arquivo: ainda não tem chave');
+  fs.mkdirSync(arquivoDaChave(pasta, 'fal'), { recursive: true });
+  let erro = null;
+  try {
+    lerChave(pasta, 'fal');
+  } catch (e) {
+    erro = e;
+  }
+  assert.ok(erro instanceof KitErro);
+  assert.equal(erro.codigo, 'IA_PAGA_CHAVE_ILEGIVEL');
+  assert.equal(erro.dados.erro, 'EISDIR');
+});
+
+test('desligar ou esquecer a chave com um cenário já pago esperando: avisa, e o gerar desligado diz que já foi pago', async () => {
+  const pasta = pastaLigada();
+  const pastaProjetos = pastaTemp('estudio-52-projetos-');
+  const pastaDoProjeto = path.join(pastaProjetos, 'meu-reel');
+  fs.mkdirSync(pastaDoProjeto);
+  fs.writeFileSync(path.join(pastaDoProjeto, 'estado.json'), '{}');
+  const projeto = { nome: 'meu-reel', pasta: pastaDoProjeto, arq: (...p) => path.join(pastaDoProjeto, ...p), rel: (...p) => p.join('/') };
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const caiu = internetSimulada([json(ENVIO_FAL), new Error('caiu')]);
+  await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: caiu.fetchar, ...rapido }));
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
+
+  const d = await iaPaga({ posicionais: ['desligar'], opcoes: { plataforma: 'fal' } }, { pasta, pastaProjetos });
+  assert.equal(estaLigada(lerConfig(pasta), 'fal'), false, 'desligar faz o que o aluno pediu');
+  assert.equal(d.avisos[0].codigo, 'IA_PAGA_PEDIDO_PENDENTE');
+  assert.deepEqual(d.avisos[0].dados.pendentes, [{ projeto: 'meu-reel', pedido: 'oficina', estado: 'enviado', plataforma: 'fal' }]);
+
+  const g = await codigoDe(iaPaga({ posicionais: ['gerar'], opcoes: { projeto: 'meu-reel', pedido: 'oficina', resposta: 'sim' } }, { pasta, pastaProjetos, fetchar: semInternet }));
+  assert.equal(g.codigo, 'IA_PAGA_DESLIGADA');
+  assert.equal(g.dados.ja_pago, true);
+
+  const esq = await iaPaga({ posicionais: ['esquecer-chave'], opcoes: { plataforma: 'fal' } }, { pasta, pastaProjetos });
+  assert.equal(esq.dados.apagada, true);
+  assert.equal(esq.avisos[0].codigo, 'IA_PAGA_PEDIDO_PENDENTE');
+  const semPendente = await iaPaga({ posicionais: ['desligar'], opcoes: { plataforma: 'elevenlabs' } }, { pasta, pastaProjetos });
+  assert.deepEqual(semPendente.avisos, []);
 });
 
 test('arquivo com o mesmo nome aparece na pasta midia depois do orçamento: para antes de pagar', async () => {

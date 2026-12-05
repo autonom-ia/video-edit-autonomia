@@ -12,14 +12,17 @@
 //
 // Nada aqui imprime a chave. O orcar não usa a internet; só o gerar e o conferir usam, e o gerar só
 // depois do OK do aluno ao custo daquele pedido.
+import fs from 'node:fs';
+import path from 'node:path';
 import { abrirProjeto } from '../lib/projeto.mjs';
 import { exigir } from '../lib/args.mjs';
 import { falha, aviso } from '../lib/saida.mjs';
 import { abrir } from '../lib/abrir.mjs';
-import { relativoARaiz } from '../lib/caminhos.mjs';
+import { relativoARaiz, PASTAS, nomeDeProjetoValido } from '../lib/caminhos.mjs';
+import { slug } from '../lib/texto.mjs';
 import { PLATAFORMAS, plataforma, modelosDa, idsDasPlataformas, PRECOS_CONFERIDOS_EM } from '../lib/ia-paga/catalogo.mjs';
 import { PASTA_PADRAO, lerConfig, estaLigada, ligar, desligar, temChave, prepararArquivoDaChave, esquecerChave } from '../lib/ia-paga/chave.mjs';
-import { orcar, gerar, conferirChave } from '../lib/ia-paga/conector.mjs';
+import { orcar, gerar, conferirChave, pedidosPendentes, PASTA_DOS_PEDIDOS } from '../lib/ia-paga/conector.mjs';
 
 export const ACOES = Object.freeze(['estado', 'ligar', 'conferir', 'orcar', 'gerar', 'desligar', 'esquecer-chave']);
 
@@ -81,17 +84,39 @@ function acaoLigar(pasta, opcoes) {
   };
 }
 
-function acaoDesligar(pasta, opcoes) {
-  const ids = opcoes.todas === true ? idsDasPlataformas() : [qualPlataforma(opcoes)];
-  for (const id of ids) desligar(pasta, id);
-  return { ok: true, resumo: `IA paga desligada: ${ids.map((id) => PLATAFORMAS[id].nome).join(', ')}.`, dados: { desligadas: ids } };
+// Desligar e esquecer a chave sempre fazem o que o aluno pediu. Se havia cenário já pago que ainda
+// não baixou, o aviso diz qual é: para buscar, ele liga de novo e roda o gerar (não cobra outra vez).
+function avisosDePendentes(ids, pastaProjetos) {
+  const pendentes = ids.flatMap((id) => pedidosPendentes(pastaProjetos, id).map((p) => ({ ...p, plataforma: id })));
+  return pendentes.length ? [aviso('IA_PAGA_PEDIDO_PENDENTE', { pendentes })] : [];
 }
 
-function acaoEsquecer(pasta, opcoes) {
+function acaoDesligar(pasta, opcoes, pastaProjetos) {
+  const ids = opcoes.todas === true ? idsDasPlataformas() : [qualPlataforma(opcoes)];
+  for (const id of ids) desligar(pasta, id);
+  return { ok: true, resumo: `IA paga desligada: ${ids.map((id) => PLATAFORMAS[id].nome).join(', ')}.`, avisos: avisosDePendentes(ids, pastaProjetos), dados: { desligadas: ids } };
+}
+
+function acaoEsquecer(pasta, opcoes, pastaProjetos) {
   const id = qualPlataforma(opcoes);
   desligar(pasta, id);
   const havia = esquecerChave(pasta, id);
-  return { ok: true, resumo: havia ? `A chave da ${PLATAFORMAS[id].nome} foi apagada deste computador.` : `Não havia chave da ${PLATAFORMAS[id].nome} neste computador.`, dados: { plataforma: id, apagada: havia } };
+  return {
+    ok: true,
+    resumo: havia ? `A chave da ${PLATAFORMAS[id].nome} foi apagada deste computador.` : `Não havia chave da ${PLATAFORMAS[id].nome} neste computador.`,
+    avisos: avisosDePendentes([id], pastaProjetos),
+    dados: { plataforma: id, apagada: havia },
+  };
+}
+
+// Com tudo desligado, o gerar para antes de abrir o projeto. Se o pedido existe e já foi pago,
+// o erro diz isso (só lê o arquivo do pedido, sem abrir nada além).
+function pedidoJaPago(opcoes, pastaProjetos) {
+  const projeto = typeof opcoes.projeto === 'string' ? opcoes.projeto : '';
+  const nome = slug(typeof opcoes.pedido === 'string' ? opcoes.pedido : '');
+  if (!nomeDeProjetoValido(projeto) || !nome) return false;
+  if (!fs.existsSync(path.join(pastaProjetos, projeto, PASTA_DOS_PEDIDOS, `${nome}.json`))) return false;
+  return idsDasPlataformas().some((id) => pedidosPendentes(pastaProjetos, id).some((p) => p.projeto === projeto && p.pedido === nome && p.estado === 'enviado'));
 }
 
 async function acaoConferir(pasta, opcoes, deps) {
@@ -131,10 +156,10 @@ function acaoOrcar(pasta, opcoes) {
   };
 }
 
-async function acaoGerar(pasta, opcoes, deps) {
+async function acaoGerar(pasta, opcoes, deps, pastaProjetos) {
   // Desligada em tudo: para antes de abrir qualquer coisa.
   const config = lerConfig(pasta);
-  if (!idsDasPlataformas().some((id) => estaLigada(config, id))) falha('IA_PAGA_DESLIGADA', {});
+  if (!idsDasPlataformas().some((id) => estaLigada(config, id))) falha('IA_PAGA_DESLIGADA', { ja_pago: pedidoJaPago(opcoes, pastaProjetos) });
   const projeto = abrirProjeto(opcoes);
   const pedido = await gerar(projeto, { pasta, nome: exigir(opcoes, 'pedido'), resposta: opcoes.resposta }, deps);
   const arquivos = Object.fromEntries(Object.entries(pedido.arquivo).map(([k, v]) => [k, projeto.rel(...v.split('/'))]));
@@ -152,16 +177,18 @@ async function acaoGerar(pasta, opcoes, deps) {
   };
 }
 
-// deps: { pasta, fetchar, esperar, prepararVideo, agora } para os testes trocarem a internet.
+// deps: { pasta, pastaProjetos, fetchar, esperar, prepararVideo, agora } para os testes trocarem a
+// internet e as pastas.
 export default async function iaPaga({ posicionais = [], opcoes = {} }, deps = {}) {
   const acao = posicionais[0];
   if (!ACOES.includes(acao)) falha('ARGUMENTO_INVALIDO', { argumento: 'ação', valor: String(acao || ''), opcoes: ACOES });
   const pasta = deps.pasta || PASTA_PADRAO;
+  const pastaProjetos = deps.pastaProjetos || PASTAS.projetos;
   if (acao === 'estado') return estado(pasta);
   if (acao === 'ligar') return acaoLigar(pasta, opcoes);
-  if (acao === 'desligar') return acaoDesligar(pasta, opcoes);
-  if (acao === 'esquecer-chave') return acaoEsquecer(pasta, opcoes);
+  if (acao === 'desligar') return acaoDesligar(pasta, opcoes, pastaProjetos);
+  if (acao === 'esquecer-chave') return acaoEsquecer(pasta, opcoes, pastaProjetos);
   if (acao === 'conferir') return acaoConferir(pasta, opcoes, deps);
   if (acao === 'orcar') return acaoOrcar(pasta, opcoes);
-  return acaoGerar(pasta, opcoes, deps);
+  return acaoGerar(pasta, opcoes, deps, pastaProjetos);
 }

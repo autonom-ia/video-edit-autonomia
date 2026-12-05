@@ -29,6 +29,8 @@ function comTempoLimite(ms) {
 export async function pedirJson(fetchar, url, { metodo = 'GET', cabecalhos = {}, corpo, chave, hosts, timeoutMs = TEMPO_LIMITE_MS.pedido } = {}) {
   if (!enderecoSeguro(url, hosts)) falha('IA_PAGA_ENDERECO_ESTRANHO', { endereco: esconder(url, chave) });
   let resposta;
+  let texto;
+  // A leitura do corpo também pode cair (tempo limite, conexão que fecha no meio).
   try {
     resposta = await fetchar(url, {
       method: metodo,
@@ -37,10 +39,10 @@ export async function pedirJson(fetchar, url, { metodo = 'GET', cabecalhos = {},
       redirect: 'error',
       signal: comTempoLimite(timeoutMs),
     });
+    texto = await resposta.text();
   } catch (erro) {
     falha('IA_PAGA_SEM_INTERNET', { detalhe: esconder(erro && erro.message, chave) });
   }
-  const texto = await resposta.text();
   let json = null;
   try {
     json = texto ? JSON.parse(texto) : null;
@@ -94,8 +96,14 @@ async function lerComLimite(resposta, limite) {
   return Buffer.concat(partes);
 }
 
-// Baixa o arquivo pronto (sem a chave). Devolve { bytes, tipoConteudo }.
-export async function baixarArquivo(fetchar, url, tipo) {
+// Tipos que não dizem nada: aí vale o tipo que a plataforma declarou na resposta dela.
+const TIPOS_GENERICOS = Object.freeze(['', 'application/octet-stream', 'binary/octet-stream']);
+const soOTipo = (t) => String(t || '').split(';')[0].trim().toLowerCase();
+
+// Baixa o arquivo pronto (sem a chave). tipoDeclarado: o tipo que a plataforma disse na resposta
+// (content_mime_type, content_type), usado quando o cabeçalho do download é genérico.
+// Devolve { bytes, tipoConteudo }.
+export async function baixarArquivo(fetchar, url, tipo, tipoDeclarado = '') {
   if (!enderecoSeguro(url)) falha('IA_PAGA_ENDERECO_ESTRANHO', { endereco: esconder(url) });
   let resposta;
   try {
@@ -104,10 +112,11 @@ export async function baixarArquivo(fetchar, url, tipo) {
     falha('IA_PAGA_SEM_INTERNET', { detalhe: esconder(erro && erro.message) });
   }
   if (!resposta.ok) falha('IA_PAGA_RESULTADO_ESTRANHO', { status: resposta.status, detalhe: 'o arquivo pronto não baixou' });
-  const tipoConteudo = String(resposta.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const esperado = tipo === 'video' ? 'video/' : 'image/';
+  let tipoConteudo = soOTipo(resposta.headers.get('content-type'));
+  if (TIPOS_GENERICOS.includes(tipoConteudo) && soOTipo(tipoDeclarado).startsWith(esperado)) tipoConteudo = soOTipo(tipoDeclarado);
   const tamanho = Number(resposta.headers.get('content-length'));
   if (Number.isFinite(tamanho) && tamanho > LIMITE_DO_ARQUIVO[tipo]) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `o arquivo pronto passou de ${Math.round(LIMITE_DO_ARQUIVO[tipo] / 1048576)} MB` });
-  const esperado = tipo === 'video' ? 'video/' : 'image/';
   if (!tipoConteudo.startsWith(esperado)) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `veio ${tipoConteudo || 'um arquivo sem tipo'}, esperava ${esperado}` });
   const bytes = await lerComLimite(resposta, LIMITE_DO_ARQUIVO[tipo]);
   if (!bytes.length) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: 'o arquivo pronto veio vazio' });

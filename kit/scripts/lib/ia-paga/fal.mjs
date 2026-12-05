@@ -37,25 +37,28 @@ export async function enviar({ fetchar, chave, modelo, corpo }) {
   return { id: json.request_id, status_url: json.status_url, response_url: json.response_url };
 }
 
+// O arquivo da saída, com o tipo que a fal declara (content_type), quando vem.
 function midiaDaSaida(saida, tipo) {
-  if (tipo === 'imagem') {
-    const img = saida && Array.isArray(saida.images) ? saida.images[0] : null;
-    return img && typeof img.url === 'string' ? { url: img.url } : null;
-  }
-  const v = saida && saida.video;
-  return v && typeof v.url === 'string' ? { url: v.url } : null;
+  const arq = tipo === 'imagem' ? (saida && Array.isArray(saida.images) ? saida.images[0] : null) : saida && saida.video;
+  if (!arq || typeof arq.url !== 'string') return null;
+  return { url: arq.url, tipo_conteudo: typeof arq.content_type === 'string' ? arq.content_type : '' };
 }
 
+const textoDaSituacao = (status) => (typeof status === 'string' ? status : JSON.stringify(status === undefined ? null : status));
+
 // Um passo de acompanhamento: { estado: 'esperando' | 'pronto' | 'falhou', midia?, detalhe? }.
+// Só a falha que a fal declara (COMPLETED com error) é "falhou". Resposta vazia, que não é JSON,
+// situação que não conheço ou saída sem arquivo param com IA_PAGA_RESULTADO_ESTRANHO: o pedido já
+// foi aceito, e o próximo gerar só acompanha de novo, sem pagar outra vez.
 export async function acompanhar({ fetchar, chave, envio, tipo }) {
   const s = await pedirJson(fetchar, envio.status_url, { cabecalhos: cabecalhos(chave), chave, hosts: HOSTS_DA_CHAVE });
   const status = s && s.status;
   if (status === 'IN_QUEUE' || status === 'IN_PROGRESS') return { estado: 'esperando', fila: s.queue_position };
-  if (status !== 'COMPLETED') return { estado: 'falhou', detalhe: esconder(`situação desconhecida: ${status}`, chave) };
+  if (status !== 'COMPLETED') falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: esconder(`a fal respondeu uma situação que não conheço: ${textoDaSituacao(status)}`, chave) });
   if (s.error) return { estado: 'falhou', motivo: s.error_type || '', detalhe: esconder(typeof s.error === 'string' ? s.error : JSON.stringify(s.error), chave) };
   const saida = await pedirJson(fetchar, envio.response_url, { cabecalhos: cabecalhos(chave), chave, hosts: HOSTS_DA_CHAVE });
   const midia = midiaDaSaida(saida, tipo);
-  if (!midia) return { estado: 'falhou', detalhe: 'a fal terminou sem devolver o arquivo' };
+  if (!midia) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: 'a fal terminou, mas a resposta veio sem o arquivo' });
   return { estado: 'pronto', midia };
 }
 

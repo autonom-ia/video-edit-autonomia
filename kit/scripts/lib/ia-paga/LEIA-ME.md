@@ -25,7 +25,10 @@ O comando é `./estudio ia-paga` (`kit/scripts/comandos/ia-paga.mjs`). Os testes
    - Recusa clara da plataforma no envio (chave, saldo, fila cheia, pedido inválido): volta a `orcado`, nada foi aceito.
    - Internet que cai, erro 5xx ou resposta sem número no envio: fica `enviando` (incerto). O `gerar` não manda de novo. O aluno olha na conta; se o pedido não está lá, `orcar` com o mesmo nome e `--nao-chegou` (o envio incerto fica no registro) e um OK novo.
    - Internet que cai depois do envio: `gerar` de novo só acompanha o mesmo pedido, sem refazer nem pagar outra vez, mesmo que o catálogo tenha mudado.
-   - Uma trava (`projetos/<P>/ia-paga/<nome>.trava`) impede dois `gerar` de enviar o mesmo pedido ao mesmo tempo.
+   - Só a falha que a plataforma declara vira `falhou` (na fal, `COMPLETED` com `error`, ou 404, 410 e 422 no resultado; na ElevenLabs, `failed`). Resposta vazia, que não é JSON, situação desconhecida, saída sem arquivo ou outro 4xx no acompanhamento param com `IA_PAGA_RESULTADO_ESTRANHO` e o pedido continua `enviado`: o próximo `gerar` só acompanha.
+   - Uma trava (`projetos/<P>/ia-paga/<nome>.trava`, com o número do processo e a hora) dá um dono por vez ao pedido. O `gerar` segura do envio até o arquivo pronto, e o `orcar` também segura. Com o dono vivo, outro `gerar` ou um `orcar --nao-chegou` param com `IA_PAGA_EM_ANDAMENTO`. Trava de processo que morreu, ou de mais de 1 hora, é solta sozinha; se o pedido ficou em `enviando`, o envio é incerto.
+   - O resultado é baixado e preparado com nomes provisórios em `ia-paga/` e só vai para `midia/` quando tudo deu certo. O tipo do arquivo vem do cabeçalho do download; se ele for genérico (`application/octet-stream`), vale o tipo que a plataforma declarou na resposta.
+   - Desligar ou esquecer a chave com um pedido `enviado` (já pago, sem baixar) faz o que o aluno pediu e avisa (`IA_PAGA_PEDIDO_PENDENTE`). Para buscar, ele liga de novo e roda o mesmo `gerar`, que não cobra outra vez.
    - Se aparecer na pasta `midia` um arquivo com o nome do pedido depois do orçamento, o `gerar` para antes de enviar.
 
 ## Quando o preço muda
