@@ -7,9 +7,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   planejarCorte, pausasParaMedir, bocaMexeNaPausa, noBruto, cortesSecos, falaNoTake,
-  conferirZoomSeco, conferirSincronia, segmentosDoCorte,
+  conferirZoomSeco, conferirSincronia, segmentosDoCorte, planoExato,
 } from '../scripts/lib/ritmo.mjs';
 import { grafoDeCorte } from '../scripts/comandos/cortar.mjs';
+import { trechosSemCitar } from '../scripts/comandos/sincronia.mjs';
 import { validarCom } from '../scripts/lib/validar.mjs';
 import { PAUSA, SINCRONIA, MASTER } from '../scripts/lib/regras.mjs';
 
@@ -54,7 +55,32 @@ test('pausa acelerada: a imagem corre em quadros inteiros e a voz fica com as po
 test('sem "emenda", tudo continua em corte seco, como antes', () => {
   const plano = planejarCorte(TRECHOS.map(({ inicio, fim }) => ({ inicio, fim })), { fala: FALA });
   assert.ok(plano.segmentos.every((s) => s.tipo === 'trecho'));
-  assert.deepEqual(cortesSecos(plano.segmentos).map((t) => Math.round(t * 1000) / 1000), [9.7, 17.25]);
+  // 9,7 s são 291 quadros; 7,55 s viram 227 quadros (o fim anda meio quadro, no máximo)
+  assert.deepEqual(cortesSecos(plano.segmentos), [9.7, 17.267]);
+});
+
+test('cada pedaço do plano dura quadros inteiros: o tempo do plano é o tempo do take', () => {
+  // Medido em 05/12/2026 no bruto real com 34 trechos: sem isso, o take andava 6 quadros a mais que o
+  // plano até o fim, e o corte seco do plano caía antes do corte de verdade.
+  const trechos = [{ inicio: 0.31, fim: 4.234 }, { inicio: 5.017, fim: 9.49 }, { inicio: 9.71, fim: 14.003, emenda: 'acelerada' }, { inicio: 15.2, fim: 17.77 }];
+  const plano = planejarCorte(trechos, { fala: [{ inicio: 0, fim: 9.45 }, { inicio: 9.75, fim: 20 }], bocaMexe: parada, regras: { ...PAUSA, inicioProtegidoS: 0 } });
+  assert.ok(plano.segmentos.some((s) => s.tipo === 'pausa'));
+  let q = 0;
+  for (const s of plano.segmentos) {
+    assert.ok(Number.isInteger(s.quadros), `${s.tipo} ${s.trecho} sem quadros inteiros`);
+    assert.equal(s.take[0], Math.round((q / FPS) * 1000) / 1000);
+    q += s.quadros;
+    assert.equal(s.take[1], Math.round((q / FPS) * 1000) / 1000);
+    if (s.tipo === 'trecho') assert.ok(Math.abs(s.bruto[1] - trechos[s.trecho].fim) <= 0.5 / FPS + 0.001, 'o fim anda no máximo meio quadro');
+  }
+  assert.equal(plano.duracao_s, Math.round((q / FPS) * 1000) / 1000);
+  // o grafo fecha cada pedaço com esses quadros, na imagem e no som
+  const g = grafoDeCorte(plano.segmentos, { vozLimpa: true });
+  for (const s of plano.segmentos) {
+    assert.ok(g.includes(`trim=end_frame=${s.quadros}[v`), `imagem do pedaço com ${s.quadros} quadros`);
+    assert.ok(g.includes(`apad=whole_dur=${Math.round((s.quadros / FPS) * 1000) / 1000},atrim=end=`), `som do pedaço com ${s.quadros} quadros`);
+  }
+  assert.equal(planoExato({ segmentos: plano.segmentos }), true);
 });
 
 test('regras do ritmo: o kit não acelera e avisa por quê', () => {
@@ -122,10 +148,13 @@ test('o corte com pausa acelerada vira um grafo do ffmpeg com a imagem correndo 
   assert.ok(g.includes('[0:v]trim=start=10:end=10.8,setpts=(PTS-STARTPTS)*0.4'));
   assert.ok(g.includes('[1:a]atrim=start=10:end=10.167'));
   assert.ok(g.includes('[1:a]atrim=start=10.633:end=10.8'));
-  assert.ok(g.includes('concat=n=2:v=0:a=1[a1]'));
+  assert.ok(g.includes('concat=n=2:v=0:a=1,apad=whole_dur=0.333,atrim=end=0.333[a1]'));
   assert.ok(g.includes(`concat=n=${plano.segmentos.length}:v=1:a=1[vc][ac]`));
-  // o jeito antigo (lista de trechos) continua funcionando
-  assert.ok(grafoDeCorte([{ inicio: 0.5, fim: 2 }]).includes('[0:v]trim=start=0.5:end=2,setpts=PTS-STARTPTS[v0]'));
+  assert.ok(g.includes(`trim=end_frame=${plano.segmentos[1].quadros}[v1]`), 'a pausa fecha nos quadros do plano');
+  // o jeito antigo (lista de trechos) continua funcionando, também com quadros inteiros
+  const antigo = grafoDeCorte([{ inicio: 0.5, fim: 2 }]);
+  assert.ok(antigo.includes('[0:v]trim=start=0.5:end=2,setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration=1,trim=end_frame=45[v0]'));
+  assert.ok(antigo.includes('apad=whole_dur=1.5,atrim=end=1.5[a0]'));
 });
 
 test('trechos.json aceita "emenda" seca ou acelerada, e nada mais', () => {
@@ -134,10 +163,14 @@ test('trechos.json aceita "emenda" seca ou acelerada, e nada mais', () => {
 });
 
 test('projeto cortado antes da #50: os trechos viram segmentos secos', () => {
-  const segs = segmentosDoCorte({ trechos: [{ inicio: 1, fim: 3 }, { inicio: 4, fim: 5 }] });
+  const dados = { trechos: [{ inicio: 1, fim: 3 }, { inicio: 4, fim: 5 }] };
+  const segs = segmentosDoCorte(dados);
   assert.deepEqual(segs.map((s) => s.take), [[0, 2], [2, 3]]);
   assert.deepEqual(cortesSecos(segs), [2]);
   assert.deepEqual(segmentosDoCorte(null), []);
+  // o take desse projeto não tem os tempos exatos do plano
+  assert.equal(planoExato(dados), false);
+  assert.equal(planoExato({ segmentos: [{ tipo: 'trecho', take: [0, 2], bruto: [1, 3] }] }), false);
 });
 
 test('zoom seco só em corte seco e nunca nos primeiros 6 s; soco e zoom lento valem em qualquer lugar', () => {
@@ -153,6 +186,11 @@ test('zoom seco só em corte seco e nunca nos primeiros 6 s; soco e zoom lento v
   assert.equal(problemas[0].corte_mais_perto, 9.7);
   const noComeco = conferirZoomSeco([{ id: 'a', inicio: 0, fim: 2 }, { id: 'b', inicio: 3, fim: 5, zoom: 'abertura' }], [3]);
   assert.ok(noComeco[0].problema.includes('primeiros 6 s'));
+  // projeto cortado antes do plano exato: o take andou até 1 quadro por emenda, e o terceiro corte
+  // aceita até 3 quadros de folga (a abertura posta no corte que se vê no take não reprova)
+  const antigo = [{ id: 'a', inicio: 0, fim: 9 }, { id: 'b', inicio: 25.2, fim: 30, zoom: 'abertura' }];
+  assert.equal(conferirZoomSeco(antigo, [8, 16, 25.13]).length, 1, 'plano exato: 2 quadros fora reprova');
+  assert.deepEqual(conferirZoomSeco(antigo, [8, 16, 25.13], { folgaPorCorte: 1 }), []);
 });
 
 // Medida sintética no formato do boca.py: rosto em todo quadro, a boca igual à do mesmo quadro do take.
@@ -164,42 +202,87 @@ function medidaLimpa(n, extra = () => ({})) {
   };
 }
 
-test('PROVA: uma pausa acelerada de propósito em cima da boca é apontada pela conferência', () => {
-  // De propósito: o mapa da fala é escondido do plano (fala: []) e o começo não é protegido, então o
-  // kit acelera a pausa entre 23,9 e 24,8 s mesmo com fala ali. A conferência recebe a fala de verdade.
-  const falaReal = [{ inicio: 0.4, fim: 23.5 }, { inicio: 23.9, fim: 25.6 }, { inicio: 25.9, fim: 40 }];
-  const trechos = [{ inicio: 0, fim: 23.9 }, { inicio: 24.8, fim: 40, emenda: 'acelerada' }];
-  const plano = planejarCorte(trechos, { fala: [], bocaMexe: parada, regras: { ...PAUSA, inicioProtegidoS: 0 } });
-  const pausa = plano.segmentos.find((s) => s.tipo === 'pausa');
-  assert.ok(pausa, 'a pausa foi acelerada');
+// take_mov sintético: falando, a boca muda ~0,045 de um quadro para o outro; na pausa, "naPausa".
+function movDoTake(n, plano, naPausa) {
+  const pausas = plano.segmentos.filter((x) => x.tipo === 'pausa').map((x) => [Math.round(x.take[0] * FPS), Math.round(x.take[1] * FPS)]);
+  return Array.from({ length: n }, (_, k) => (pausas.some(([a, b]) => k > a && k <= b) ? naPausa : 0.045));
+}
+
+test('PROVA: pausa acelerada de propósito com a boca mexendo é apontada pela medida da boca no take', () => {
+  // O mesmo mapa da fala vai para o plano e para a conferência (como no cortar e no sincronia). De
+  // propósito, a medida da boca do cortar é ignorada (bocaMexe sempre falso) e o começo não é
+  // protegido: o kit acelera a pausa de 10,0 a 10,8 s. Quem acusa é só a boca medida no take.
+  const plano = planejarCorte(TRECHOS, { fala: FALA, bocaMexe: parada, regras: { ...PAUSA, inicioProtegidoS: 0 } });
+  const pausas = plano.segmentos.filter((s) => s.tipo === 'pausa');
+  assert.equal(pausas.length, 2);
   const n = Math.round(plano.duracao_s * FPS);
-  const r = conferirSincronia(medidaLimpa(n), { segmentos: plano.segmentos, fala: falaReal });
-  assert.ok(r.trechos.length >= 1, 'apontou');
-  for (const t of r.trechos) {
-    assert.ok(t.de_s < pausa.take[1] + 0.05 && t.ate_s > pausa.take[0] - 0.05, `trecho ${t.de_s}-${t.ate_s} fora da pausa ${pausa.take}`);
-    assert.equal(t.pausa_acelerada_do_trecho, 1);
-    assert.ok(t.maior_diferenca_quadros > SINCRONIA.toleranciaQuadros);
+  const mexendo = { ...medidaLimpa(n), take_mov: movDoTake(n, plano, 0.11) };
+  const r = conferirSincronia(mexendo, { segmentos: plano.segmentos, fala: FALA });
+  assert.deepEqual(r.trechos.map((t) => [t.tipo, t.pausa_acelerada_do_trecho]), [['pausa_com_boca_mexendo', 1], ['pausa_com_boca_mexendo', 2]]);
+  for (const [t, p] of r.trechos.map((t, k) => [t, pausas[k]])) {
+    assert.deepEqual([t.de_s, t.ate_s], p.take);
+    assert.ok(t.boca_na_pausa > SINCRONIA.pausaBocaMexendo);
   }
-  // a mesma pausa, mas em silêncio de verdade (a fala para antes e volta depois): nada a apontar
-  const falaComPausa = [{ inicio: 0.4, fim: 23.75 }, { inicio: 24.95, fim: 40 }];
-  const limpo = conferirSincronia(medidaLimpa(n), { segmentos: plano.segmentos, fala: falaComPausa });
-  assert.deepEqual(limpo.trechos, []);
+  assert.equal(r.pausas_aceleradas_conferidas, 2);
+  // a mesma pausa com a boca parada (a medida diz outra coisa): nada a apontar
+  const parado = conferirSincronia({ ...medidaLimpa(n), take_mov: movDoTake(n, plano, 0.015) }, { segmentos: plano.segmentos, fala: FALA });
+  assert.deepEqual(parado.trechos, []);
+  assert.equal(parado.pausas_aceleradas_conferidas, 2);
+  // tela livre por cima da pausa (o vídeo pronto não mostra o rosto daquele instante): não há boca para ver
+  const p = pausas[0];
+  const coberta = { ...mexendo, quadros: mexendo.quadros.map((x) => (x.q >= Math.round(p.take[0] * FPS) && x.q < Math.round(p.take[1] * FPS) ? { q: x.q, rosto: false } : x)) };
+  assert.deepEqual(conferirSincronia(coberta, { segmentos: plano.segmentos, fala: FALA }).trechos.map((t) => t.pausa_acelerada_do_trecho), [2]);
 });
 
-test('PROVA com medida real: o boca.py no vídeo com a pausa acelerada sobre a fala aponta 24,0 a 24,3 s', () => {
-  // kit/testes/fixtures/sincronia-pausa-acelerada.json: medida do boca.py num vídeo de verdade, com a
-  // pausa de 24,0 a 24,8 s do bruto acelerada de propósito em cima da fala e o vídeo pronto refeito
-  // com zoom e outra compressão (o jeito da prévia). Fora da pausa, nada pode ser apontado.
+test('PROVA com medida real: pausas aceleradas de propósito sobre a boca mexendo são apontadas pela medida', () => {
+  // kit/testes/fixtures/sincronia-pausa-acelerada.json (ver "_sobre"): bruto real cortado com 15 pausas
+  // aceleradas de propósito, com o mesmo mapa da fala no plano e na conferência. Nos quadros 510 a 989,
+  // o cortar (medida da boca no bruto) teria recusado as pausas dos trechos 12, 13, 20 e 21 e aceitado
+  // a do 16. A conferência acha as mesmas, pela boca do take.
   const fx = JSON.parse(fs.readFileSync(path.join(AQUI, 'fixtures', 'sincronia-pausa-acelerada.json'), 'utf8'));
-  const pausa = fx.segmentos.find((s) => s.tipo === 'pausa');
   const r = conferirSincronia(fx, { segmentos: fx.segmentos, fala: fx.fala_do_bruto });
-  assert.ok(r.trechos.length >= 1, 'apontou a pausa acelerada');
+  assert.deepEqual(r.trechos.map((t) => [t.tipo, t.pausa_acelerada_do_trecho]), [12, 13, 20, 21].map((k) => ['pausa_com_boca_mexendo', k]));
   for (const t of r.trechos) {
-    assert.ok(t.de_s >= pausa.take[0] - 0.05 && t.ate_s <= pausa.take[1] + 0.05, `trecho ${t.de_s}-${t.ate_s} fora da pausa ${pausa.take}`);
-    assert.equal(t.pausa_acelerada_do_trecho, pausa.trecho);
-    assert.ok(t.maior_diferenca_quadros >= 5, `diferença ${t.maior_diferenca_quadros}`);
+    const p = fx.segmentos.find((s) => s.tipo === 'pausa' && s.trecho === t.pausa_acelerada_do_trecho);
+    assert.deepEqual([t.de_s, t.ate_s], p.take);
   }
-  assert.ok(r.conferidos > 80, `conferiu ${r.conferidos} quadros com rosto e fala`);
+  assert.equal(r.pausas_aceleradas_conferidas, 5, 'a do trecho 16 foi conferida e passou');
+  // a acusação vem da medida: com a boca do take inventada parada, nada é apontado
+  const inventada = { ...fx, take_mov: fx.take_mov.map((x) => (x === null ? null : 0.01)) };
+  assert.deepEqual(conferirSincronia(inventada, { segmentos: fx.segmentos, fala: fx.fala_do_bruto }).trechos, []);
+  // e sem a medida do take (boca.py antigo), também não: a conferência não acusa no escuro
+  assert.deepEqual(conferirSincronia({ ...fx, take_mov: undefined }, { segmentos: fx.segmentos, fala: fx.fala_do_bruto }).trechos, []);
+});
+
+test('boca coberta não é replay; o replay de verdade continua apontado (medida real)', () => {
+  // kit/testes/fixtures/sincronia-boca-coberta.json (ver "_sobre"): caixa lisa na frente da boca de 30
+  // a 32 s, e o rosto de 30 a 32 s mostrado de 20 a 22 s. Antes, a caixa virava "outro momento" de 30,8
+  // a 31,2 s e mandava tirar um efeito legítimo.
+  const fx = JSON.parse(fs.readFileSync(path.join(AQUI, 'fixtures', 'sincronia-boca-coberta.json'), 'utf8'));
+  const caixa = conferirSincronia(fx.caixa, { fala: fx.fala_do_take });
+  assert.deepEqual(caixa.trechos, []);
+  assert.ok(caixa.boca_coberta >= 20, `boca coberta em ${caixa.boca_coberta} quadros`);
+  const antes = conferirSincronia(fx.caixa, { fala: fx.fala_do_take, regras: { ...SINCRONIA, texturaCobertaMax: 0, outroMomentoSimFolga: 99 } });
+  assert.deepEqual(antes.trechos.map((t) => t.tipo), ['outro_momento'], 'sem as duas regras, a caixa virava replay');
+  const replay = conferirSincronia(fx.replay, { fala: fx.fala_do_take });
+  assert.equal(replay.trechos.length, 1);
+  assert.equal(replay.trechos[0].tipo, 'outro_momento');
+  assert.ok(replay.trechos[0].de_s >= 20 && replay.trechos[0].ate_s <= 22);
+  assert.ok(perto(replay.trechos[0].rosto_de_s, replay.trechos[0].de_s + 10, 0.2), `rosto de ${replay.trechos[0].rosto_de_s}`);
+});
+
+test('boca coberta pela textura: o contraste cai e o "mais parecido" que pula não vira replay', () => {
+  const coberta = medidaLimpa(400, (q) => (q >= 200 && q < 260 ? { mesmo: 0.3, mesmo_seq: 0.3, melhor_take: q - 90, melhor_sim: 0.9, textura: 4, textura_take: 35 } : { textura: 34, textura_take: 35 }));
+  const r = conferirSincronia(coberta, { segmentos: [], fala: [{ inicio: 0, fim: 14 }] });
+  assert.deepEqual(r.trechos, []);
+  assert.equal(r.boca_coberta, 60);
+});
+
+test('--boca-conferida só libera citando cada trecho acusado', () => {
+  const trechos = [{ de_s: 30.733, ate_s: 31.2 }, { de_s: 12.2, ate_s: 12.5 }];
+  assert.deepEqual(trechosSemCitar(trechos, 'olhei: é replay mesmo'), trechos);
+  assert.deepEqual(trechosSemCitar(trechos, 'aos 30,7 s a mão cobre a boca').map((t) => t.de_s), [12.2]);
+  assert.deepEqual(trechosSemCitar(trechos, '30.7 mão na boca; 12,2 boca certa'), []);
 });
 
 test('voz deslocada 3 quadros no vídeo pronto: a boca vem antes da voz', () => {

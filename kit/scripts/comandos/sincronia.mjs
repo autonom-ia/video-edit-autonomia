@@ -52,12 +52,30 @@ export async function conferirSincroniaDoProjeto(projeto, nomeDoArquivo = 'previ
   return { ...relatorio, relatorio: projeto.rel('sincronia', 'relatorio.json') };
 }
 
+// Como um trecho é citado em --boca-conferida: o segundo em que começa, com uma casa (30,7 ou 30.7).
+export const citacaoDoTrecho = (t) => t.de_s.toFixed(1);
+
+// Trechos que o texto de --boca-conferida não cita. Liberar sem citar seria liberar no escuro: quem
+// conferiu diz o que viu em cada trecho, pelo segundo em que ele começa.
+export function trechosSemCitar(trechos, texto) {
+  return trechos.filter((t) => {
+    const ponto = citacaoDoTrecho(t);
+    return !texto.includes(ponto) && !texto.includes(ponto.replace('.', ','));
+  });
+}
+
 // Resultado do comando, usado também pela prévia. "vista": o que o assistente viu nos quadros quando a
-// medida acusou e a boca estava certa (falso alarme); vira aviso e fica gravado no relatório.
+// medida acusou e a boca estava certa (falso alarme); vira aviso e fica gravado no relatório. Ela só
+// libera se citar cada trecho acusado (o segundo em que começa).
 export function julgarSincronia(projeto, r, vista) {
   if (r.erro) return { avisos: [aviso('SINCRONIA_NAO_CONFERIDA', { detalhe: r.erro })] };
   if (!r.trechos.length) return { avisos: [], dados: { conferidos: r.conferidos, quadros: r.quadros } };
-  if (typeof vista === 'string' && vista.trim()) {
+  const semCitar = typeof vista === 'string' && vista.trim() ? trechosSemCitar(r.trechos, vista) : null;
+  if (semCitar?.length) {
+    reprovado('BOCA_FORA_DA_VOZ', { trechos: r.trechos, relatorio: r.relatorio, boca_conferida_sem_citar: semCitar.map(citacaoDoTrecho) });
+    return null;
+  }
+  if (semCitar) {
     const arq = projeto.arq('sincronia', 'relatorio.json');
     escreverJson(arq, { ...lerJson(arq), conferida_a_olho: vista.trim() });
     return { avisos: [aviso('BOCA_CONFERIDA_A_OLHO', { trechos: r.trechos, o_que_viu: vista.trim() })], dados: { conferidos: r.conferidos, quadros: r.quadros } };

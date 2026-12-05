@@ -193,6 +193,22 @@ export const SINCRONIA = Object.freeze({
   outroMomentoMinimoQuadros: 6,
   outroMomentoFirmeza: 0.6, // replay vem de um lugar só: 60% dos quadros com o mesmo deslocamento
   vozRmsMinimo: 0.012, // sem o mapa da fala, "tem voz" é som acima disto (o mesmo do boca.py)
+  // Boca coberta não é replay (medido em 05/12/2026 em dois takes do mesmo Reel, prévia com zoom de
+  // 1,12): com uma caixa lisa ou um pedaço de camiseta na frente da boca por 2 s, o contraste da boca
+  // ficou entre 0 e 75% do do take (a caixa nem sempre cobre a boca toda) e o "mais parecido" do take
+  // inteiro, entre 0,11 e 0,72. Nos quadros limpos, o contraste fica acima de 90% do take em 99% dos
+  // quadros e a semelhança mediana com o mesmo instante é 0,92 a 0,93; no replay, o mais parecido ficou
+  // entre 0,85 e 0,96. Então: contraste abaixo de 60% do take é boca coberta; e só é replay se o mais
+  // parecido chega a 0,1 da semelhança mediana do próprio vídeo (as duas regras juntas: no take do
+  // Reel, a caixa só deixou de virar replay com a segunda).
+  texturaCobertaMax: 0.6,
+  outroMomentoSimFolga: 0.1,
+  // Pausa acelerada com a boca mexendo (medida no take). No take de teste de 05/12/2026, com 15 pausas
+  // aceleradas de propósito, a boca mudou de um quadro para o outro, na pausa, de 1,24 a 3,3 vezes o
+  // quanto muda falando nas 8 pausas em que ela mexia no bruto (o cortar teria recusado), e 0,66 a 0,8
+  // vezes nas 2 em que ficava parada. Acima de 1 (mexe tanto quanto falando, sem voz) é defeito. Pausa
+  // de um quadro só (um passo) não é medida: um passo solto é ruído e o olho não vê a boca em 33 ms.
+  pausaBocaMexendo: 1.0,
 });
 
 // Limpeza da voz (DPDFNet 48 kHz, kit/py/limpar_voz.py). O limite deixa uns 24 dB de ruído a menos

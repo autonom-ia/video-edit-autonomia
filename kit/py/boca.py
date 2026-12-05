@@ -10,7 +10,9 @@ Uso:
   python boca.py --sincronia --pronto previa.mp4 --take take.mp4 --voz voz.wav --saida sincronia.json
                  [--cache-take take-boca.npz]
       Para cada quadro do vídeo pronto: se achou rosto, o quanto a boca parece a do mesmo quadro do
-      take, a dos quadros vizinhos (até 0,4 s), a mais parecida do take inteiro, e de onde veio a voz.
+      take, a dos quadros vizinhos (até 0,4 s), a mais parecida do take inteiro, a textura da boca (o
+      contraste dela, para saber se algo liso a cobre) e de onde veio a voz. Para cada quadro do take:
+      o quanto a boca mudou desde o quadro anterior (take_mov), que mostra boca mexendo em pausa acelerada.
   python boca.py --movimento --entrada bruto.mov --janelas 10.0-12.5,20-22 --saida movimento.json
                  [--rotacao 90]
       Para cada quadro dentro das janelas: o quanto a boca mudou desde o quadro anterior.
@@ -50,6 +52,7 @@ VOZ_BUSCA_S = 0.15  # quanto a voz pode ter andado para cada lado
 VOZ_RMS_MINIMO = 0.012
 VOZ_CORRELACAO_MINIMA = 0.8
 DIM = GRADE[0] * GRADE[1]
+VERSAO_DO_CACHE = 3
 
 
 def pontos_do_rosto(sessao, bgr_det):
@@ -129,6 +132,32 @@ def encaixes(grade):
             v = normalizar(grade[MARGEM + dy:MARGEM + dy + GRADE[0], MARGEM + dx:MARGEM + dx + GRADE[1]])
             vs.append(v if v is not None else np.zeros(DIM, np.float32))
     return np.stack(vs)
+
+
+def textura(grade):
+    """Contraste da boca: o desvio dos tons do miolo da grade, em tons de cinza (0 a 255). Lábios,
+    dentes e sombra dão contraste; uma mão parada ou um objeto liso na frente da boca, bem menos."""
+    if grade is None:
+        return None
+    return float(np.std(grade[MARGEM:MARGEM + GRADE[0], MARGEM:MARGEM + GRADE[1]]))
+
+
+def mudanca(grade, anterior):
+    """O quanto a boca mudou de um quadro para o seguinte (0 = igual), com o melhor encaixe. None sem
+    as duas bocas."""
+    if grade is None or anterior is None:
+        return None
+    base = retrato(anterior)
+    if base is None:
+        return None
+    return round(float(1.0 - (encaixes(grade) @ base).max()), 5)
+
+
+def mudancas_seguidas(grades):
+    """mudanca() de cada quadro contra o anterior, numa lista por quadro (tempo x 30). O primeiro
+    quadro e o quadro depois de um buraco ficam None."""
+    por = por_quadro(grades)
+    return [mudanca(por[k], por[k - 1]) if k else None for k in range(len(por))]
 
 
 def _quadros(arquivo, rotacao, janelas):
@@ -258,24 +287,29 @@ def ler_cache(take, cache):
         return None
     try:
         dados = np.load(cache, allow_pickle=False)
-        if str(dados["assinatura"]) != assinatura(take) or int(dados["versao"]) != 2:
+        if str(dados["assinatura"]) != assinatura(take) or int(dados["versao"]) != VERSAO_DO_CACHE:
             return None
-        return [r if ok else None for r, ok in zip(dados["retratos"], dados["tem"])]
+        retratos = [r if ok else None for r, ok in zip(dados["retratos"], dados["tem"])]
+        volta = lambda v: [None if np.isnan(x) else float(x) for x in v]  # noqa: E731
+        return retratos, volta(dados["mov"]), volta(dados["textura"])
     except (OSError, KeyError, ValueError):
         return None
 
 
-def gravar_cache(take, cache, retratos):
+def gravar_cache(take, cache, retratos, mov, texturas):
     if not cache:
         return
+    ida = lambda v: np.array([np.nan if x is None else x for x in v], np.float32)  # noqa: E731
     cache.parent.mkdir(parents=True, exist_ok=True)
     temporario = cache.with_name(cache.stem + "-tmp.npz")
     np.savez_compressed(
         temporario,
-        versao=np.array(2),
+        versao=np.array(VERSAO_DO_CACHE),
         assinatura=np.array(assinatura(take)),
         retratos=np.stack([r if r is not None else np.zeros(DIM, np.float32) for r in retratos]) if retratos else np.zeros((0, DIM), np.float32),
         tem=np.array([r is not None for r in retratos], bool),
+        mov=ida(mov),
+        textura=ida(texturas),
     )
     temporario.replace(cache)
 
@@ -299,15 +333,19 @@ def em_sequencia(S, lado=SEQUENCIA):
 
 
 def sincronia(pronto, take, voz, cache=None):
-    retratos_take = ler_cache(take, cache)
-    if retratos_take is None:
+    guardado = ler_cache(take, cache)
+    if guardado is None:
         with ProcessPoolExecutor(max_workers=2) as fila:
             de_take = fila.submit(grades_do_video, take)
             de_pronto = fila.submit(grades_do_video, pronto)
             grades_take, grades_pronto = de_take.result(), de_pronto.result()
-        retratos_take = [retrato(g) for g in por_quadro(grades_take)]
-        gravar_cache(take, cache, retratos_take)
+        por_take = por_quadro(grades_take)
+        retratos_take = [retrato(g) for g in por_take]
+        mov_take = mudancas_seguidas(grades_take)
+        textura_take = [textura(g) for g in por_take]
+        gravar_cache(take, cache, retratos_take, mov_take, textura_take)
     else:
+        retratos_take, mov_take, textura_take = guardado
         grades_pronto = grades_do_video(pronto)
     R = por_quadro(grades_pronto)
     m = len(retratos_take)
@@ -342,6 +380,10 @@ def sincronia(pronto, take, voz, cache=None):
     quadros = []
     for q in range(n):
         item = {"q": q, "rosto": bool(tem_r[q])}
+        if tem_r[q]:
+            item["textura"] = arred(textura(R[q]))
+            if q < m and textura_take[q] is not None:
+                item["textura_take"] = arred(textura_take[q])
         if tem_r[q] and tem_t.any():
             if q < m:
                 item["mesmo"] = arred(sim(q, q))
@@ -371,7 +413,15 @@ def sincronia(pronto, take, voz, cache=None):
                     item["voz_take_s"] = round(q / FPS + d / TAXA_VOZ, 4)
                     item["voz_corr"] = round(corr, 3)
         quadros.append(item)
-    return {"fps": FPS, "janela_quadros": JANELA_QUADROS, "busca_global": busca_global, "quadros_take": m, "take_com_rosto": int(tem_t.sum()), "quadros": quadros}
+    return {
+        "fps": FPS,
+        "janela_quadros": JANELA_QUADROS,
+        "busca_global": busca_global,
+        "quadros_take": m,
+        "take_com_rosto": int(tem_t.sum()),
+        "take_mov": [arred(x) for x in mov_take],
+        "quadros": quadros,
+    }
 
 
 def movimento(entrada, janelas, rotacao):
@@ -382,12 +432,7 @@ def movimento(entrada, janelas, rotacao):
         pontos = []
         for k, (t, g) in enumerate(dentro):
             anterior = dentro[k - 1] if k else None
-            d = None
-            if anterior is not None and t - anterior[0] < 1.6 / FPS and g is not None and anterior[1] is not None:
-                base = retrato(anterior[1])
-                variantes = encaixes(g)
-                if base is not None:
-                    d = round(float(1.0 - (variantes @ base).max()), 5)
+            d = mudanca(g, anterior[1]) if anterior is not None and t - anterior[0] < 1.6 / FPS else None
             pontos.append([round(t, 4), d])
         saida.append({"de": de, "ate": ate, "quadros": pontos})
     return {"janelas": saida}
@@ -427,6 +472,11 @@ def autoteste():
     longe = [(x + 37, y + 61) for x, y in pontos]
     assert float((encaixes(grade_da_boca(imagem, longe)) @ a).max()) < 0.9
     assert grade_da_boca(imagem, [(150, 100), (152, 100), (151, 101), (150, 102), (152, 102)]) is None
+    # a boca parada não muda; a de outro lugar muda; algo liso na frente da boca não tem contraste
+    g = grade_da_boca(imagem, pontos)
+    assert mudanca(g, g) < 0.01 and mudanca(grade_da_boca(imagem, longe), g) > 0.1
+    assert mudancas_seguidas([(0.0, g), (1 / FPS, g), (3 / FPS, g)]) == [None, mudanca(g, g), None, None]
+    assert textura(np.full_like(g, 180.0)) < 0.5 < 10 < textura(g)
     # 9 quadros seguidos acham de onde o vídeo veio, mesmo com quadros soltos mais parecidos em outro lugar
     S = np.full((40, 60), 0.85, np.float32)
     for q in range(40):

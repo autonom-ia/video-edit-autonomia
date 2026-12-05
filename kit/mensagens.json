@@ -453,11 +453,15 @@
   },
   "BOCA_FORA_DA_VOZ": {
     "texto": "Num pedaço do vídeo a boca não bate com a voz. Vou consertar antes de te mostrar.",
-    "acao": "Leia dados.trechos: de_s e ate_s (tempo do vídeo), o_que, maior_diferenca_quadros, pausa_acelerada_do_trecho (o trecho cai numa pausa acelerada) e rosto_de_s (rosto de outro momento). Pausa acelerada: troque \"emenda\" desse trecho para \"seca\" em trechos.json, rode ./estudio cortar e refaça do passo 3.5 da skill fazer-video. Rosto de outro momento: tire o replay da tela livre ou do efeito (enquanto a voz fala, mostre as mãos, a tela ou o rosto ao vivo) e rode montar e previa de novo. Sem causa nenhuma no vídeo: fotografe esses segundos (./estudio quadros --projeto P --fonte previa --momentos cada-segundo), olhe a boca ampliada e, só se ela estiver certa, rode ./estudio previa --projeto P --boca-conferida \"<o que você viu>\". Não mostre isso ao aluno."
+    "acao": "Leia dados.trechos: de_s e ate_s (tempo do vídeo), tipo, o_que, maior_diferenca_quadros, pausa_acelerada_do_trecho (o trecho cai numa pausa acelerada), boca_na_pausa (o quanto a boca mexe na pausa, em vezes o quanto mexe falando) e rosto_de_s (rosto de outro momento). Antes de mudar qualquer coisa, fotografe esses segundos (./estudio quadros --projeto P --fonte previa --momentos cada-segundo) e olhe a boca ampliada. Pausa acelerada (tipo pausa_com_boca_mexendo, ou pausa_acelerada_do_trecho): troque \"emenda\" desse trecho para \"seca\" em trechos.json, rode ./estudio cortar e refaça do passo 3.5 da skill fazer-video. Rosto de outro momento: confira nos quadros se é mesmo o rosto de outro trecho; se for, tire o replay da tela livre ou do efeito (enquanto a voz fala, mostre as mãos, a tela ou o rosto ao vivo) e rode montar e previa de novo. Se a boca estiver só coberta (mão, objeto) ou certa, não tire o efeito: rode ./estudio previa --projeto P --boca-conferida \"<o que você viu em cada trecho, citando o segundo em que ele começa, por exemplo: 30,7 s mão na frente da boca>\". Sem citar cada trecho, a prévia reprova de novo (dados.boca_conferida_sem_citar diz quais faltaram). Não mostre isso ao aluno."
   },
   "BOCA_CONFERIDA_A_OLHO": {
     "texto": "A conferência da boca acusou um trecho, mas a boca foi conferida a olho e está certa.",
     "acao": "Fica gravado em sincronia/relatorio.json com o que foi visto. Siga."
+  },
+  "BOCA_NAO_MEDIDA": {
+    "texto": "Não consegui medir a sua boca nas pausas. Elas ficaram com corte normal.",
+    "acao": "Não é erro do vídeo: as pausas pedidas aceleradas ficaram secas. Veja dados.detalhe. Se falar de programa faltando (uv, Python), siga a skill consertar e rode ./estudio cortar de novo para acelerar. Senão, siga. Não mostre isso ao aluno."
   },
   "SINCRONIA_NAO_CONFERIDA": {
     "texto": "Não consegui conferir a boca contra a voz. O vídeo sai, mas vou olhar a boca nos quadros.",

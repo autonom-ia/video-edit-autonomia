@@ -24,6 +24,13 @@ const r3 = (n) => arred(n, 3);
 // "pedacos" são os trechos ({inicio, fim}) ou os segmentos do plano do corte (lib/ritmo.mjs). Na pausa
 // acelerada a imagem corre (setpts) e a voz fica com o rabo da palavra de antes e a respiração da
 // próxima, com uma emenda de 12 ms entre as duas metades.
+// Cada pedaço sai com quadros inteiros, imagem e som do mesmo tamanho: a imagem passa a 30 fps, repete
+// o último quadro se faltar e para no quadro certo; o som é completado com silêncio e cortado no mesmo
+// ponto. Assim o take tem os tempos do plano (planejarCorte) e o corte seco cai onde o plano diz.
+const fecharImagem = (quadros) => `fps=${MASTER.fps},tpad=stop_mode=clone:stop_duration=1,trim=end_frame=${quadros}`;
+const fecharSom = (quadros) => `apad=whole_dur=${r3(quadros / MASTER.fps)},atrim=end=${r3(quadros / MASTER.fps)}`;
+const quadrosDe = (dur) => Math.max(1, Math.round(dur * MASTER.fps));
+
 function grafoDaPausa(s, i) {
   const [de, ate] = s.bruto;
   const dura = s.quadros / MASTER.fps;
@@ -31,10 +38,10 @@ function grafoDaPausa(s, i) {
   const [[a0, a1], [b0, b1]] = s.voz;
   const k = r3(Math.min(PAUSA.vozEmendaS, (a1 - a0) / 2));
   return [
-    `[0:v]trim=start=${r3(de)}:end=${r3(ate)},setpts=(PTS-STARTPTS)*${fator}[v${i}]`,
+    `[0:v]trim=start=${r3(de)}:end=${r3(ate)},setpts=(PTS-STARTPTS)*${fator},${fecharImagem(s.quadros)}[v${i}]`,
     `[1:a]atrim=start=${r3(a0)}:end=${r3(a1)},asetpts=PTS-STARTPTS,afade=t=out:st=${r3(Math.max(0, a1 - a0 - k))}:d=${k}[a${i}p]`,
     `[1:a]atrim=start=${r3(b0)}:end=${r3(b1)},asetpts=PTS-STARTPTS,afade=t=in:d=${k}[a${i}q]`,
-    `[a${i}p][a${i}q]concat=n=2:v=0:a=1[a${i}]`,
+    `[a${i}p][a${i}q]concat=n=2:v=0:a=1,${fecharSom(s.quadros)}[a${i}]`,
   ];
 }
 
@@ -44,10 +51,12 @@ export function grafoDeCorte(pedacos, { hdr = false, cortarX = null, vozLimpa = 
   pedacos.forEach((p, i) => {
     if (p.tipo === 'pausa') partes.push(...grafoDaPausa(p, i));
     else {
-      const [inicio, fim] = p.bruto || [p.inicio, p.fim];
+      const [inicio, fimPedido] = p.bruto || [p.inicio, p.fim];
+      const quadros = p.quadros || quadrosDe(fimPedido - inicio);
+      const fim = r3(inicio + quadros / MASTER.fps);
       const dur = r3(fim - inicio);
-      partes.push(`[0:v]trim=start=${r3(inicio)}:end=${r3(fim)},setpts=PTS-STARTPTS[v${i}]`);
-      partes.push(`[1:a]atrim=start=${r3(inicio)}:end=${r3(fim)},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${r3(Math.max(0, dur - 0.03))}:d=0.03[a${i}]`);
+      partes.push(`[0:v]trim=start=${r3(inicio)}:end=${fim},setpts=PTS-STARTPTS,${fecharImagem(quadros)}[v${i}]`);
+      partes.push(`[1:a]atrim=start=${r3(inicio)}:end=${fim},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${r3(Math.max(0, dur - 0.03))}:d=0.03,${fecharSom(quadros)}[a${i}]`);
     }
     pares.push(`[v${i}][a${i}]`);
   });
@@ -97,7 +106,7 @@ function mapaDaFala(projeto, duracao) {
 
 // Plano do corte com as pausas pedidas aceleradas (trechos.json, "emenda"). Antes de acelerar, mede a
 // boca em cada pausa: boca mexendo (ou sem medida) fica em corte seco, com aviso.
-async function planoDoCorte(projeto, bruto, info, trechos, transcricao) {
+async function planoDoCorte(projeto, bruto, info, trechos, transcricao, avisos) {
   const fala = transcricao ? mapaComPalavras(transcricao.fala || [], transcricao.palavras || []) : null;
   const pausas = pausasParaMedir(trechos, { fala });
   const quadrosPorTrecho = new Map();
@@ -105,6 +114,8 @@ async function planoDoCorte(projeto, bruto, info, trechos, transcricao) {
     progresso('Olhando a sua boca nas pausas que vão correr mais rápido...');
     const janelas = pausas.map((p) => janelaDaPausa(p));
     const r = await medirBocaNasJanelas(bruto, janelas, projeto.arq('corte', 'boca-nas-pausas.json'), { rotacao: info.rotacao || 0 });
+    // A medida quebrou (uv ou Python fora do ar): as pausas ficam secas, e o detalhe vai junto.
+    if (r.erro) avisos.push(aviso('BOCA_NAO_MEDIDA', { onde: 'pausas aceleradas', detalhe: r.erro }));
     pausas.forEach((p, k) => quadrosPorTrecho.set(p.trecho, r.medida?.janelas?.[k]?.quadros || null));
   }
   const bocaMexe = (i) => {
@@ -146,7 +157,7 @@ export default async function cortar({ opcoes }) {
   }
   const avisos = [...ajuste.avisos, ...sobrepostos(trechos.trechos)];
   fs.mkdirSync(projeto.arq('corte'), { recursive: true });
-  const plano = await planoDoCorte(projeto, bruto, info, ajuste.trechos, mapa.transcricao);
+  const plano = await planoDoCorte(projeto, bruto, info, ajuste.trechos, mapa.transcricao, avisos);
   avisos.push(...plano.avisos);
   const cortarX = await corteDoDeitado(projeto, bruto, info, ajuste.trechos, avisos);
   progresso('Limpando o ruído de fundo da sua voz...');
