@@ -147,7 +147,8 @@ export default async function montar({ opcoes }) {
   const transcricao = lerJson(exigirArquivo(projeto.arq('transcricao.json')));
   const take = exigirArquivo(projeto.arq('take.mp4'));
   const info = resumoDoVideo(await sondar(take));
-  const foraDoTake = cenaForaDoTake(dados.cenas, [], info.duracao);
+  // A imagem do take acaba no último quadro, uns centésimos antes do som (Issue #51): é ela que conta.
+  const foraDoTake = cenaForaDoTake(dados.cenas, [], info.duracao_imagem);
   if (foraDoTake) falha('EFEITO_FORA_DO_TAKE', foraDoTake);
   const gsap = path.join(RAIZ, 'node_modules', 'gsap', 'dist', 'gsap.min.js');
   if (!fs.existsSync(gsap)) falha('MONTADOR_FALTANDO', { detalhe: 'gsap' });
@@ -178,7 +179,7 @@ export default async function montar({ opcoes }) {
     const m = deArquivo.midias[tela.id];
     if (m && m.tipo === 'video') duracaoDasMidias[tela.id] = resumoDoVideo(await sondar(lerTelaDeArquivo(tela, projeto.pasta).caminho)).duracao;
   }
-  const duracoes = conferirDuracoes(dados.telas || [], info.duracao, duracaoDasMidias);
+  const duracoes = conferirDuracoes(dados.telas || [], info.duracao_imagem, duracaoDasMidias);
   if (duracoes.depoisDoFim.length) reprovado('TELA_DEPOIS_DO_FIM', { problemas: duracoes.depoisDoFim });
   if (duracoes.curtas.length) reprovado('MIDIA_CURTA', { problemas: duracoes.curtas });
   copiarMidias(projeto, assets);

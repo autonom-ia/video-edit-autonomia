@@ -6,7 +6,7 @@ import { PASTAS, FERR, binario, relativoARaiz } from '../lib/caminhos.mjs';
 import { falha, aviso } from '../lib/saida.mjs';
 import { lerJson, escreverJson } from '../lib/json.mjs';
 import { rodar, ultimasLinhas, progresso } from '../lib/executar.mjs';
-import { ffmpeg, sondar, resumoDoVideo, loudness, temposComDoisPontos, filtroDoQuadro } from '../lib/ffmpeg.mjs';
+import { ffmpeg, sondar, resumoDoVideo, loudness, temposComDoisPontos, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { folhaDeQuadros } from '../lib/chrome.mjs';
 import { earshot, earshotDisponivel } from '../lib/earshot.mjs';
 import { slug, hoje, arred } from '../lib/texto.mjs';
@@ -93,7 +93,7 @@ async function estudarPasta(pasta) {
   const quadros = path.join(pasta, 'quadros');
   fs.rmSync(quadros, { recursive: true, force: true });
   fs.mkdirSync(quadros, { recursive: true });
-  await ffmpeg(['-y', '-i', arquivo, '-vf', filtroDoQuadro('fps=1,scale=360:-2'), '-q:v', '4', path.join(quadros, 'q-%03d.jpg')]);
+  await ffmpeg(['-y', '-i', arquivo, '-vf', await filtroDoQuadroDe(arquivo, 'fps=1,scale=360:-2'), '-q:v', '4', path.join(quadros, 'q-%03d.jpg')]);
   const lista = fs.readdirSync(quadros).filter((n) => n.endsWith('.jpg')).sort();
   const escolhidos = [];
   const quantos = Math.min(16, lista.length);

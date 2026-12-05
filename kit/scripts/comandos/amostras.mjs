@@ -12,7 +12,7 @@ import { paginaDeAmostra, fotografarPagina, legendaDeExemplo } from '../lib/amos
 import { htmlDaTela } from '../lib/telas.mjs';
 import { montarGancho } from '../lib/composicao.mjs';
 import { faixaNoInstante, tamanhoPorFaixa } from '../lib/cenas.mjs';
-import { ffmpeg, filtroDoQuadro } from '../lib/ffmpeg.mjs';
+import { ffmpeg, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { escaparHtml, palavras } from '../lib/texto.mjs';
 import { lerRosto, legendaSugerida } from '../lib/rosto.mjs';
 import { assinaturaDoTake } from '../lib/recorte.mjs';
@@ -77,7 +77,7 @@ async function quadroDoBruto(projeto) {
   const destino = projeto.arq('amostras', 'rosto.jpg');
   fs.mkdirSync(path.dirname(destino), { recursive: true });
   const meio = Math.min(2, Math.max(0, (origem.duracao || 4) / 3));
-  const r = await ffmpeg(['-y', '-ss', String(meio), '-i', daRaiz(origem.arquivo), '-frames:v', '1', '-vf', filtroDoQuadro('scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920'), '-q:v', '3', destino]);
+  const r = await ffmpeg(['-y', '-ss', String(meio), '-i', daRaiz(origem.arquivo), '-frames:v', '1', '-vf', await filtroDoQuadroDe(daRaiz(origem.arquivo), 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920'), '-q:v', '3', destino]);
   return r.codigo === 0 && fs.existsSync(destino) ? destino : '';
 }
 

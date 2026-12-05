@@ -293,6 +293,12 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
     if (!num(t.entra) || !num(t.sai)) continue;
     const partes = TELAS_DE_ARQUIVO.includes(t.tipo) && t.sai > t.entra ? partesDaTela(t.entra, t.sai).length : 1;
     if (partes > 1) avisos.push(aviso('TELA_DIVIDIDA', { tela: t.id, segundos: Math.round((t.sai - t.entra) * 10) / 10, partes }));
+    // Tela livre ou mídia longa que atravessa uma troca de faixa: o lugar e o tamanho dela são
+    // medidos uma vez, logo depois de entrar, e não acompanham a faixa nova.
+    if (TELAS_DE_ARQUIVO.includes(t.tipo)) {
+      const faixas = [...new Set(cenas.filter((c) => num(c.inicio) && num(c.fim) && c.inicio < t.sai - 0.05 && c.fim > t.entra + 0.2).map((c) => c.faixa))];
+      if (faixas.length > 1) avisos.push(aviso('TELA_CRUZA_FAIXA', { tela: t.id, faixas }));
+    }
     const minimo = Math.max(RITMO.textoMinimoS, palavrasDaTela(t) * RITMO.textoSegundosPorPalavra);
     if (t.sai - t.entra < minimo - 0.05) avisos.push(aviso('TELA_RAPIDA', { tela: t.id, segundos: Math.round((t.sai - t.entra) * 10) / 10, minimo: Math.round(minimo * 10) / 10 }));
   }

@@ -387,6 +387,10 @@
     "texto": "Não consegui ler o som do seu vídeo.",
     "acao": "Veja dados.detalhe. Confira se o vídeo tem som (receber avisa VIDEO_SEM_SOM) e rode de novo. Se falhar, rode a skill consertar."
   },
+  "TELA_CRUZA_FAIXA": {
+    "texto": "Uma tela livre ou de mídia continua no ar depois que a faixa muda. Ela não acompanha a faixa nova.",
+    "acao": "Veja dados.tela e dados.faixas. O lugar e o tamanho da tela valem para a faixa em que ela entra. Mantenha a mesma faixa enquanto ela está no ar, ou divida em duas telas, uma para cada faixa."
+  },
   "TELA_DEPOIS_DO_FIM": {
     "texto": "Uma tela do plano passa do fim do vídeo.",
     "acao": "Veja dados.problemas. Ajuste \"sai\" da tela para antes do fim do vídeo e monte de novo."

@@ -34,7 +34,7 @@ Um Reel falado bem editado é um bolo de 5 camadas, uma em cima da outra. O alun
 - Bolha, janela, quadrado pequeno e cartão com borda **não existem** aqui. Eles reduzem quem vende a um enfeite.
 - `nenhum`: só enquanto uma tela prova algo, por 1,5 a 4 s, e o rosto volta inteiro.
 - Troque o formato quando o assunto muda, uns a cada 5 s, para não cansar.
-- O degradê escuro sobre o rosto tem duas partes. A de baixo fica sempre. A do alto aparece só enquanto há texto em cima do rosto: o gancho, uma tela com texto, a série, ou a legenda quando ela fica no alto do rosto. Sem texto ali, o rosto aparece limpo. O kit calcula sozinho; tela livre que escreve só no canvas não conta como texto (ponha o texto no HTML ou no SVG).
+- O degradê escuro sobre o rosto tem duas partes. A de baixo fica sempre. A do alto aparece só enquanto há texto em cima do rosto: o gancho, uma tela com texto solta sobre o rosto (faixa 0), a série, ou a legenda quando ela fica no alto do rosto. Tela na faixa clara (35, 50 ou 100) não liga a sombra, porque o texto dela fica fora do rosto. Sem texto ali, o rosto aparece limpo, e a amostra segue a mesma regra. O kit calcula sozinho. Na tela livre conta o texto do HTML, do SVG e a frase escrita pelo script (TextPlugin, texto montado no JS, com duas palavras ou mais entre aspas). Texto desenhado no canvas a partir de outra fonte, ou uma palavra só escrita pelo script, não conta: ponha o texto no HTML ou no SVG.
 
 ## Camada 4: a tela
 

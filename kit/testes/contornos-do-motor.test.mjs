@@ -8,8 +8,9 @@ import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { binario } from '../scripts/lib/caminhos.mjs';
-import { COR_DO_QUADRO, filtroDoQuadro, resumoDoVideo, quadrosDaImagem, sondar } from '../scripts/lib/ffmpeg.mjs';
-import { noQuadroDaLinha, montarTelas, montarEfeitos, montarComposicao, SAIDA_DA_TELA_S, trechosDaSombraTopo } from '../scripts/lib/composicao.mjs';
+import { COR_DE_SAIDA, filtroDoQuadro, filtroDoQuadroDe, matrizDoQuadro, espacoDeCor, resumoDoVideo, quadrosDaImagem, sondar } from '../scripts/lib/ffmpeg.mjs';
+import { noQuadroDaLinha, montarTelas, montarEfeitos, montarComposicao, SAIDA_DA_TELA_S, trechosDaSombraTopo, eventosDeFaixa, eventosDeZoom, livreTemTexto } from '../scripts/lib/composicao.mjs';
+import { paginaDeAmostra, sombraTopoNaAmostra } from '../scripts/lib/amostra.mjs';
 import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
 import { RITMO } from '../scripts/lib/regras.mjs';
 import { partesDaTela, validarCenas } from '../scripts/lib/cenas.mjs';
@@ -30,12 +31,18 @@ function arquivosMjs(pasta) {
   return lista;
 }
 
-// ---------- cor bt709 em toda extração de quadro ----------
+// ---------- cor certa em toda extração de quadro ----------
 
-test('quadro de vídeo: a conversão de cor bt709 vai sempre por último', () => {
-  assert.ok(COR_DO_QUADRO.includes('in_color_matrix=bt709'));
-  assert.equal(filtroDoQuadro(), `scale=${COR_DO_QUADRO}`);
-  assert.equal(filtroDoQuadro('fps=1,scale=360:-2'), `fps=1,scale=360:-2,scale=${COR_DO_QUADRO}`);
+test('quadro de vídeo: a conversão de cor vai por último, com a matriz que o arquivo declara', () => {
+  assert.equal(COR_DE_SAIDA, 'out_color_matrix=bt601:out_range=pc');
+  assert.equal(filtroDoQuadro(), `scale=in_color_matrix=bt709:${COR_DE_SAIDA}`, 'sem declaração: bt709');
+  assert.equal(filtroDoQuadro('fps=1,scale=360:-2', 'bt709'), `fps=1,scale=360:-2,scale=in_color_matrix=bt709:${COR_DE_SAIDA}`);
+  // gravação de tela e vídeo SD (bt601) e HDR do celular (bt2020) não são trocados por bt709
+  assert.equal(matrizDoQuadro('smpte170m'), 'bt601');
+  assert.equal(matrizDoQuadro('bt470bg'), 'bt601');
+  assert.equal(matrizDoQuadro('bt2020nc'), 'bt2020');
+  assert.equal(matrizDoQuadro('unknown'), 'bt709');
+  assert.equal(matrizDoQuadro(''), 'bt709');
 });
 
 // Chamadas do ffmpeg que não gravam quadro de vídeo colorido: só o canal de transparência
@@ -43,7 +50,7 @@ test('quadro de vídeo: a conversão de cor bt709 vai sempre por último', () =>
 // segura por cima de um PNG e o fundo vazado feito da foto PNG.
 const NAO_E_QUADRO_DE_VIDEO = ["'rawvideo'", "'-f', 'null'", "'-c:v'", 'palettegen', 'overlay=0:0', 'alphamerge'];
 
-test('toda extração de quadro do kit passa pela conversão bt709', () => {
+test('toda extração de quadro do kit passa pela conversão de cor do arquivo', () => {
   const sem = [];
   for (const arquivo of arquivosMjs(SCRIPTS)) {
     fs.readFileSync(arquivo, 'utf8').split('\n').forEach((linha, i) => {
@@ -51,7 +58,7 @@ test('toda extração de quadro do kit passa pela conversão bt709', () => {
       const tiraQuadro = linha.includes("'-frames:v'") || linha.includes(".jpg')");
       if (!chamaFfmpeg || !tiraQuadro) return;
       if (NAO_E_QUADRO_DE_VIDEO.some((marca) => linha.includes(marca))) return;
-      if (!linha.includes('filtroDoQuadro(')) sem.push(`${path.relative(SCRIPTS, arquivo)}:${i + 1}`);
+      if (!linha.includes('await filtroDoQuadroDe(')) sem.push(`${path.relative(SCRIPTS, arquivo)}:${i + 1}`);
     });
   }
   assert.deepEqual(sem, []);
@@ -64,7 +71,7 @@ function pixelDoMeio(ff, imagem) {
   return [...r.stdout.subarray(0, 3)];
 }
 
-test('quadro de vídeo sai com a cor certa em PNG e em JPG, com ou sem a cor marcada no arquivo (ffmpeg de verdade)', (t) => {
+test('quadro de vídeo sai com a cor certa em PNG e em JPG: marcado bt709, marcado bt601 ou sem marca (ffmpeg de verdade)', async (t) => {
   const ff = binario('ffmpeg');
   if (spawnSync(ff, ['-version']).status !== 0) {
     t.skip('ffmpeg não está neste computador');
@@ -72,22 +79,26 @@ test('quadro de vídeo sai com a cor certa em PNG e em JPG, com ou sem a cor mar
   }
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'cor-do-quadro-'));
   try {
-    // Verde 0x30a050 gravado como bt709: num y4m, que não guarda a cor (como muitos vídeos), e num
-    // mkv com a cor marcada (como o take). No JPG, até o arquivo marcado saía errado.
-    const gerar = ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x30a050:s=64x64:d=0.2', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p'];
+    // Verde 0x30a050 gravado como bt709 num y4m, que não guarda a cor (como muitos vídeos), e num
+    // mkv com a cor marcada (como o take). No JPG, até o arquivo marcado saía errado. E gravado como
+    // bt601 num mkv marcado smpte170m (gravação de tela, vídeo SD, o que o midia regrava): trocar a
+    // matriz dele por bt709 deixava o verde 25 abaixo.
+    const gerar = (matriz) => ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x30a050:s=64x64:d=0.2', '-vf', `scale=out_color_matrix=${matriz}:out_range=tv,format=yuv420p`];
     const clipes = {
-      'clipe.y4m': ['-f', 'yuv4mpegpipe'],
-      'clipe.mkv': ['-c:v', 'ffv1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'],
+      'clipe.y4m': [...gerar('bt709'), '-f', 'yuv4mpegpipe'],
+      'clipe.mkv': [...gerar('bt709'), '-c:v', 'ffv1', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'],
+      'clipe-601.mkv': [...gerar('bt601'), '-c:v', 'ffv1', '-colorspace', 'smpte170m', '-color_primaries', 'smpte170m', '-color_trc', 'smpte170m', '-color_range', 'tv'],
     };
     const casos = [];
     for (const [nomeDoClipe, jeito] of Object.entries(clipes)) {
       const clipe = path.join(pasta, nomeDoClipe);
-      const feito = spawnSync(ff, [...gerar, ...jeito, clipe]);
+      const feito = spawnSync(ff, [...jeito, clipe]);
       assert.equal(feito.status, 0, String(feito.stderr));
       for (const extensao of ['png', 'jpg']) casos.push({ clipe, nome: `${nomeDoClipe} em ${extensao}`, saida: path.join(pasta, `${nomeDoClipe}.${extensao}`) });
     }
+    assert.equal(await espacoDeCor(path.join(pasta, 'clipe-601.mkv')), 'smpte170m');
     for (const { clipe, nome, saida } of casos) {
-      const r = spawnSync(ff, ['-v', 'error', '-y', '-i', clipe, '-frames:v', '1', '-vf', filtroDoQuadro(), '-q:v', '2', saida]);
+      const r = spawnSync(ff, ['-v', 'error', '-y', '-i', clipe, '-frames:v', '1', '-vf', await filtroDoQuadroDe(clipe), '-q:v', '2', saida]);
       assert.equal(r.status, 0, String(r.stderr));
       const [vermelho, verde, azul] = pixelDoMeio(ff, saida);
       const longe = Math.max(Math.abs(vermelho - 0x30), Math.abs(verde - 0xa0), Math.abs(azul - 0x50));
@@ -300,8 +311,8 @@ const legenda = (inicio, fim) => ({ id: `cap-${inicio}`, inicio, fim, palavras: 
 test('sombra do topo: só nos trechos com texto em cima do rosto', () => {
   const cenas = [{ id: 'c01', inicio: 0, fim: 6, faixa: 0 }, { id: 'c02', inicio: 6, fim: 9, faixa: 50 }, { id: 'c03', inicio: 9, fim: 12, faixa: 100 }];
   const telasInfo = [
-    { id: 't1', entrada: 3.5, some: 4.4, temTexto: true },
-    { id: 't2', entrada: 4.5, some: 5, temTexto: false },
+    { id: 't1', entrada: 3.5, some: 4.4, temTexto: true, faixa: 0 },
+    { id: 't2', entrada: 4.5, some: 5, temTexto: false, faixa: 0 },
   ];
   // legenda embaixo do rosto (faixa 0, y 1100): não pede a sombra do alto
   const baixa = trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo, legendas: [legenda(2.5, 2.9)], cenas, rostoY: 1100 });
@@ -309,7 +320,9 @@ test('sombra do topo: só nos trechos com texto em cima do rosto', () => {
   // legenda no alto do rosto (y 300) pede, e trechos a menos de 1,2 s viram um só
   const alta = trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo, legendas: [legenda(2.3, 2.9)], cenas, rostoY: 300 });
   assert.deepEqual(alta, [{ de: 0, ate: 4.4 }]);
-  assert.deepEqual(trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo: [{ entrada: 3.1, some: 4, temTexto: true }] }), [{ de: 0, ate: 4 }]);
+  assert.deepEqual(trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo: [{ entrada: 3.1, some: 4, temTexto: true, faixa: 0 }] }), [{ de: 0, ate: 4 }]);
+  // tela na faixa clara: o texto dela fica fora do rosto e não liga a sombra
+  assert.deepEqual(trechosDaSombraTopo({ telasInfo: [{ entrada: 6.5, some: 8, temTexto: true, faixa: 50 }], cenas, rostoY: 1100 }), []);
   // na tela dividida a legenda fica no alto do take; na faixa 100 o rosto não aparece
   assert.deepEqual(trechosDaSombraTopo({ legendas: [legenda(7, 8)], cenas }), [{ de: 7, ate: 8 }]);
   assert.deepEqual(trechosDaSombraTopo({ legendas: [legenda(10, 11)], cenas }), []);
@@ -333,9 +346,14 @@ test('tela com texto pede a sombra; mídia e tela livre sem texto escrito não',
 });
 
 test('molde: a sombra do topo é uma camada própria dentro da sombra do rosto, com o mesmo degradê de antes', () => {
-  for (const molde of [path.join('reel', 'index.tpl.html'), 'amostra.tpl.html']) {
+  const camadas = {
+    [path.join('reel', 'index.tpl.html')]: '<div id="sombra-rosto"><div id="sombra-topo"></div></div>',
+    // a amostra não tem linha do tempo: liga ou desliga a sombra do alto pela mesma regra do vídeo
+    'amostra.tpl.html': '<div id="sombra-rosto"><div id="sombra-topo" style="opacity: {{SOMBRA_TOPO}}"></div></div>',
+  };
+  for (const [molde, camada] of Object.entries(camadas)) {
     const html = fs.readFileSync(path.join(AQUI, '..', 'molde', molde), 'utf8');
-    assert.ok(html.includes('<div id="sombra-rosto"><div id="sombra-topo"></div></div>'), molde);
+    assert.ok(html.includes(camada), molde);
   }
   const css = fs.readFileSync(path.join(AQUI, '..', 'molde', 'reel', 'estilo.tpl.css'), 'utf8');
   assert.ok(css.includes('#sombra-topo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.58) 0%, rgba(0,0,0,.3) 24%, rgba(0,0,0,0) 44%); }'));
@@ -390,4 +408,74 @@ test('molde com o GSAP de verdade: a tela aparece e some no quadro certo, e a so
   assert.equal(noQuadro(aparece).sombra, 1);
   assert.equal(noQuadro(Math.round(m.gancho.fim * 30) + 30).sombra, 0, 'entre o gancho e a tela não há texto');
   assert.equal(noQuadro(some + 30).sombra, 0, 'depois da tela não há texto');
+});
+
+// ---------- achados da revisão (Issue #51) ----------
+
+test('zoom lento numa cena que troca de faixa fora de um quadro inteiro: começa quando a costura acaba', () => {
+  // 3,02 s não é quadro inteiro (90,6): a troca de faixa vai para o quadro 91
+  const cenas = [
+    { id: 'c01', inicio: 0, fim: 3.02, faixa: 0, zoom: 'nenhum' },
+    { id: 'c02', inicio: 3.02, fim: 7, faixa: 35, zoom: 'lento' },
+  ];
+  const faixas = eventosDeFaixa(cenas, null, 1100);
+  const troca = faixas.find((f) => f.faixa === 35);
+  assert.equal(troca.t, noQuadroDaLinha(3.02));
+  const zoom = eventosDeZoom(cenas, faixas);
+  const lento = zoom.find((z) => z.tipo === 'lento');
+  const costura = zoom.find((z) => z.tipo === 'faixa');
+  assert.ok(Math.abs(lento.t - (costura.t + costura.dur)) < 0.002, `o lento começa em ${lento.t}, a costura acaba em ${costura.t + costura.dur}`);
+  assert.ok(lento.dur > 3, `o lento dura ${lento.dur} s, até o fim da cena`);
+  // e nenhum evento de zoom depois do lento devolve a escala antes do fim da cena
+  assert.equal(zoom.filter((z) => z.t > lento.t && z.t < 7).length, 0);
+  // vale para qualquer começo de cena entre dois quadros
+  for (const inicio of [2.99, 3.005, 3.0166, 3.04, 9.871]) {
+    const c = [{ ...cenas[0], fim: inicio }, { ...cenas[1], inicio, fim: inicio + 4 }];
+    const z = eventosDeZoom(c, eventosDeFaixa(c, null, 1100)).find((e) => e.tipo === 'lento');
+    assert.ok(z.dur > 3, `cena em ${inicio}: o lento dura ${z.dur} s`);
+  }
+});
+
+test('tela livre que escreve o texto pelo script conta como texto; seletor, ease e posição não', () => {
+  const comScript = '<div class="campo"></div><script>window.__telaLivre={t1:function(tl,ctx){var sel=ctx.sel;tl.to(sel+" .campo",{text:"Crie um roteiro de vendas",duration:1},ctx.entrada)}}</script>';
+  assert.equal(livreTemTexto(comScript), true);
+  const soEstilo = '<div class="a"></div><script>window.__telaLivre={t1:function(tl,ctx){tl.fromTo(ctx.sel+" .a .b",{scale:0.9,transformOrigin:"left center"},{scale:1,ease:"power2.out",backgroundColor:"#ffffff",width:"100%"},ctx.entrada)}}</script>';
+  assert.equal(livreTemTexto(soEstilo), false);
+  assert.equal(livreTemTexto('<div class="titulo">Franquia</div>'), true);
+  assert.equal(livreTemTexto('<canvas></canvas><script>window.__telaLivre = {};</script>'), false);
+});
+
+test('amostra: a sombra do alto só aparece com texto em cima do rosto, como no vídeo', () => {
+  assert.equal(sombraTopoNaAmostra({ faixa: 0, legenda: '<div class="cap">x</div>', legendaRostoY: 1100 }), false, 'só a legenda embaixo do rosto');
+  assert.equal(sombraTopoNaAmostra({ faixa: 0, legenda: '<div class="cap">x</div>', legendaRostoY: 300 }), true, 'legenda no alto do rosto');
+  assert.equal(sombraTopoNaAmostra({ faixa: 0, gancho: '<div>g</div>' }), true);
+  assert.equal(sombraTopoNaAmostra({ faixa: 0, tela: '<div>t</div>' }), true, 'tela solta sobre o rosto');
+  assert.equal(sombraTopoNaAmostra({ faixa: 50, tela: '<div>t</div>' }), false, 'tela na faixa clara');
+  const marca = JSON.parse(fs.readFileSync(path.join(AQUI, '..', 'marca-exemplo', 'marca.json'), 'utf8'));
+  const limpa = paginaDeAmostra({ marca, faixa: 0, legenda: '<div class="cap">x</div>', legendaRostoY: 1100 });
+  assert.ok(limpa.includes('<div id="sombra-topo" style="opacity: 0">'));
+  const comGancho = paginaDeAmostra({ marca, faixa: 0, gancho: '<div>g</div>', legendaRostoY: 1100 });
+  assert.ok(comGancho.includes('<div id="sombra-topo" style="opacity: 1">'));
+});
+
+test('tela livre ou mídia longa que atravessa uma troca de faixa avisa', () => {
+  const cenas = [
+    { id: 'c01', fala: 'Gancho do vídeo.', inicio: 0, fim: 2.6, faixa: 0, tela: null },
+    { id: 'c02', fala: 'Segunda parte da fala.', inicio: 2.6, fim: 9.87, faixa: 0, tela: null },
+    { id: 'c03', fala: 'Terceira parte da fala.', inicio: 9.87, fim: 14.2, faixa: 50, tela: null },
+  ];
+  const cruza = cenasDeTeste([{ id: 't01', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'Gravação real da tela' }, entra: 3, sai: 13 }], cenas);
+  const aviso = validarCenas(cruza).avisos.find((a) => a.codigo === 'TELA_CRUZA_FAIXA');
+  assert.deepEqual(aviso && aviso.dados, { tela: 't01', faixas: [0, 50] });
+  const dentro = cenasDeTeste([{ id: 't01', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'Gravação real da tela' }, entra: 3, sai: 9.8 }], cenas);
+  assert.equal(validarCenas(dentro).avisos.some((a) => a.codigo === 'TELA_CRUZA_FAIXA'), false);
+  assert.ok(MENSAGENS.TELA_CRUZA_FAIXA);
+});
+
+test('montar e recortar conferem tela e efeito contra a imagem do take, não contra o som', () => {
+  const montar = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'montar.mjs'), 'utf8');
+  assert.ok(montar.includes('cenaForaDoTake(dados.cenas, [], info.duracao_imagem)'));
+  assert.ok(montar.includes('conferirDuracoes(dados.telas || [], info.duracao_imagem, duracaoDasMidias)'));
+  const recortar = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'recortar.mjs'), 'utf8');
+  assert.ok(recortar.includes('resumoDoVideo(await sondar(take)).duracao_imagem'));
 });

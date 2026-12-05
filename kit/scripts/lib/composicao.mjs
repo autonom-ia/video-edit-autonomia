@@ -8,7 +8,7 @@ import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho, partesDaTela } from './c
 import { fichaDoEfeito } from './efeitos.mjs';
 import { pessoaDaCena } from './recorte.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
-import { textoVisivel } from './texto-visivel.mjs';
+import { textoVisivel, textosDeScript, blocosDaTag } from './texto-visivel.mjs';
 
 const r3 = (n) => arred(n, 3);
 
@@ -72,8 +72,11 @@ export function eventosDeZoom(cenas, eventosFaixa) {
       lista.push({ t: golpe, para: ZOOM.punch.pico, dur: ZOOM.punch.subida, ease: 'power3.out', tipo: 'punch' });
       lista.push({ t: golpe + ZOOM.punch.subida, para: ZOOM.punch.assenta, dur: ZOOM.punch.volta, ease: ZOOM.punch.ease, tipo: 'assenta' });
     } else if (zoom === 'lento') {
-      const faixaJunto = lista.find((ev) => ev.tipo === 'faixa' && Math.abs(ev.t - c.inicio) < 0.01);
-      const t = c.inicio + (faixaJunto ? faixaJunto.dur : 0);
+      // a troca de faixa desta cena foi para o quadro inteiro (noQuadroDaLinha): procura por ele, e o
+      // lento começa quando a costura acaba
+      const quadro = noQuadroDaLinha(c.inicio);
+      const faixaJunto = lista.find((ev) => ev.tipo === 'faixa' && Math.abs(ev.t - quadro) < 0.001);
+      const t = faixaJunto ? faixaJunto.t + faixaJunto.dur : c.inicio;
       lista.push({ t, para: ZOOM.lentoAte, dur: Math.max(0.3, c.fim - t), ease: 'sine.inOut', tipo: 'lento' });
     }
   });
@@ -165,6 +168,31 @@ const TRILHA_MIDIA = 100;
 // O vídeo de mídia continua tocando durante a saída da tela (0,35 s).
 const MIDIA_SOBRA_S = 0.4;
 
+// Frase que um script escreve na tela: duas palavras ou mais, só de letras (pontuação no fim vale).
+// Seletor (" .campo"), cor, ease e medida não passam: começam com ponto ou têm número e símbolo.
+// Na dúvida conta como texto: a sombra no alto é o jeito antigo, nunca some com texto em cima.
+const PONTUACAO_FINAL = '.,;:!?…';
+function ehPalavra(p) {
+  let fim = p.length;
+  while (fim > 0 && PONTUACAO_FINAL.includes(p[fim - 1])) fim -= 1;
+  const miolo = p.slice(0, fim);
+  if (!miolo) return false;
+  for (const ch of miolo) if (ch.toLowerCase() === ch.toUpperCase() && ch !== '-' && ch !== "'") return false;
+  return true;
+}
+// Posição do CSS (transformOrigin: 'left center') também é feita de letras, mas não é frase.
+const POSICOES_CSS = new Set(['top', 'bottom', 'left', 'right', 'center']);
+export function fraseDeScript(texto) {
+  const palavras = String(texto).split(' ').filter(ehPalavra);
+  return palavras.length >= 2 && !palavras.every((p) => POSICOES_CSS.has(p.toLowerCase()));
+}
+
+// Tela livre com texto: o que aparece no HTML ou no SVG, ou uma frase escrita pelo script.
+export function livreTemTexto(html) {
+  if (textoVisivel(html).trim() !== '') return true;
+  return blocosDaTag(html, 'script').some((js) => textosDeScript(js).some(fraseDeScript));
+}
+
 // livres: { id: HTML da tela livre }. midias: { id: { src, tipo: 'video' | 'imagem' } }.
 export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = Infinity } = {}) {
   const htmls = [];
@@ -199,8 +227,9 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
     const pedacos = partesDaTela(tela.entra, tela.sai);
     const partes = pedacos.map((p, n) => ({ de: n === 0 ? entrada : noQuadroDaLinha(p.entra), ate: n === pedacos.length - 1 ? r3(tela.sai) : noQuadroDaLinha(p.sai) }));
     // Tela com texto escrito pede a sombra do topo. Mídia é imagem; tela livre conta se tem texto no
-    // HTML ou no SVG (texto desenhado só no canvas não aparece aqui).
-    const temTexto = tela.tipo === 'livre' ? textoVisivel(livres[tela.id] || '').trim() !== '' : tela.tipo !== 'midia';
+    // HTML, no SVG ou escrito pelo script (TextPlugin, texto montado no JS). Texto desenhado no canvas
+    // só conta quando aparece como frase entre aspas no script.
+    const temTexto = tela.tipo === 'livre' ? livreTemTexto(livres[tela.id] || '') : tela.tipo !== 'midia';
     info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada, entra: r3(tela.entra), sai: r3(tela.sai), some, partes, itens, barra, faixa, entradaPropria, temTexto });
   });
   return { html: htmls.join('\n'), htmlMidias: htmlsMidia.join('\n'), info };
@@ -217,7 +246,7 @@ export function montarCta(dados, telasInfo) {
 }
 
 // Sombra do topo (Issue #51): o degradê escuro do alto do rosto existe para o texto que fica em cima
-// dele. Ele só aparece enquanto há texto ali: o gancho, uma tela com texto, a série, ou a legenda
+// dele. Ele só aparece enquanto há texto ali: o gancho, uma tela com texto solta sobre o rosto (faixa 0), a série, ou a legenda
 // quando ela fica no alto do rosto (acima de 44% da altura do take, onde o degradê acaba). Trechos
 // a menos de 1,2 s um do outro viram um só: a sombra leva 0,4 s para sair e 0,25 s para voltar, e
 // num vão menor ela só piscaria entre um texto e outro.
@@ -227,7 +256,8 @@ export function trechosDaSombraTopo({ gancho = null, serie = null, telasInfo = [
   const trechos = [];
   if (gancho && gancho.fim > 0) trechos.push({ de: 0, ate: gancho.fim });
   if (serie && serie.itens && serie.itens.length) trechos.push({ de: serie.itens[0].em, ate: serie.fim });
-  for (const t of telasInfo) if (t.temTexto) trechos.push({ de: t.entrada, ate: t.some });
+  // só a tela solta sobre o rosto (faixa 0): na faixa clara o texto fica fora do rosto
+  for (const t of telasInfo) if (t.temTexto && t.faixa === 0) trechos.push({ de: t.entrada, ate: t.some });
   for (const g of legendas) {
     const faixa = faixaNoInstante(cenas, g.inicio);
     if (faixa === 100) continue;

@@ -18,17 +18,47 @@ export async function ffmpegOk(argumentos, codigo = 'FFMPEG_FALHOU', opcoes = {}
   return r;
 }
 
-// Cor de todo quadro tirado de um vídeo (Issue #51). O vídeo do estúdio é bt709 (alta definição).
-// Sem esta conversão, o ffmpeg trata como bt601 o arquivo que não diz a própria cor e, no JPG, erra
-// sempre: o quadro sai com o verde e o vermelho puxados. A foto em JPG é lida como bt601 de faixa
-// cheia, por isso a saída vai assim. Em PNG (RGB) só a entrada conta.
-export const COR_DO_QUADRO = 'in_color_matrix=bt709:out_color_matrix=bt601:out_range=pc';
+// Cor de todo quadro tirado de um vídeo (Issue #51). Sem dizer a matriz de entrada, o ffmpeg trata
+// como bt601 o arquivo que não diz a própria cor, e o take do estúdio é bt709 (alta definição): o
+// quadro saía com o verde e o vermelho puxados. Por isso a matriz de entrada vem do arquivo: a que
+// ele declara (bt709, bt601 de gravação de tela ou vídeo SD, bt2020 do HDR do celular) ou, sem
+// declaração, bt709. A foto em JPG é lida como bt601 de faixa cheia, por isso a saída vai assim. Em
+// PNG (RGB) só a entrada conta.
+export const COR_DE_SAIDA = 'out_color_matrix=bt601:out_range=pc';
+
+// color_space do ffprobe para o nome que o filtro scale aceita (nomes que existem desde o ffmpeg 6).
+const MATRIZ_DECLARADA = {
+  bt709: 'bt709',
+  smpte170m: 'bt601',
+  bt470bg: 'bt601',
+  bt2020nc: 'bt2020',
+  bt2020c: 'bt2020',
+  smpte240m: 'smpte240m',
+  fcc: 'fcc',
+};
+
+export function matrizDoQuadro(espacoDeCor = '') {
+  return MATRIZ_DECLARADA[String(espacoDeCor || '').trim()] || 'bt709';
+}
 
 // Filtro de quem tira quadro de vídeo: os filtros da cena (fps, recorte, tamanho...) e, por último,
-// a conversão de cor. Toda extração de quadro passa por aqui.
-export function filtroDoQuadro(filtros = '') {
+// a conversão de cor. espacoDeCor é o color_space do arquivo (vazio ou "unknown": bt709).
+export function filtroDoQuadro(filtros = '', espacoDeCor = '') {
   const antes = String(filtros || '').trim();
-  return `${antes ? `${antes},` : ''}scale=${COR_DO_QUADRO}`;
+  return `${antes ? `${antes},` : ''}scale=in_color_matrix=${matrizDoQuadro(espacoDeCor)}:${COR_DE_SAIDA}`;
+}
+
+// color_space que o vídeo declara ('' se não declara ou se o ffprobe não leu: aí vale bt709).
+export async function espacoDeCor(arquivo) {
+  const r = await rodar(ffprobeBin(), ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_space', '-of', 'csv=p=0', arquivo], { timeoutMs: 120000 });
+  if (r.naoAchou) falha('FERRAMENTA_FALTANDO', { ferramenta: 'ffprobe' });
+  if (r.codigo !== 0) return '';
+  return String(r.saida || '').trim().split('\n')[0].split(',')[0].trim();
+}
+
+// O filtro de quadro já com a cor do arquivo. Toda extração de quadro passa por aqui.
+export async function filtroDoQuadroDe(arquivo, filtros = '') {
+  return filtroDoQuadro(filtros, await espacoDeCor(arquivo));
 }
 
 export async function sondar(arquivo) {
