@@ -40,6 +40,17 @@
     else tl.to('#zoom', { scale: z.para, duration: z.dur, ease: z.ease }, z.t);
   });
 
+  // sombra do alto do rosto: só enquanto há texto em cima dele (trechos calculados pelo estúdio).
+  // Os efeitos apagam a sombra inteira pelo #sombra-rosto; esta mexe só no alto.
+  if (D.sombraTopo && existe('#sombra-topo')) {
+    var ST = D.sombraTopo;
+    tl.set('#sombra-topo', { opacity: ST.length && ST[0].de <= 0.001 ? 1 : 0 }, 0);
+    ST.forEach(function (s) {
+      if (s.de > 0.001) tl.to('#sombra-topo', { opacity: 1, duration: 0.25, ease: 'power1.out' }, Math.max(0, s.de - 0.25));
+      if (s.ate < D.duracao - 0.05) tl.to('#sombra-topo', { opacity: 0, duration: 0.4, ease: 'power1.inOut' }, s.ate);
+    });
+  }
+
   // gancho: já está inteiro no quadro 0 e assenta
   if (existe('.gancho-titulo')) {
     tl.fromTo('.gancho-titulo', { scale: 1.04, transformOrigin: '0% 0%' }, { scale: 1, duration: 0.6, ease: 'expo.out' }, 0);

@@ -8,6 +8,7 @@ import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho, partesDaTela } from './c
 import { fichaDoEfeito } from './efeitos.mjs';
 import { pessoaDaCena } from './recorte.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
+import { textoVisivel } from './texto-visivel.mjs';
 
 const r3 = (n) => arred(n, 3);
 
@@ -197,7 +198,10 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
     // Partes de até 8 s (tela livre ou mídia longa, Issue #51), da entrada à saída, em quadro inteiro.
     const pedacos = partesDaTela(tela.entra, tela.sai);
     const partes = pedacos.map((p, n) => ({ de: n === 0 ? entrada : noQuadroDaLinha(p.entra), ate: n === pedacos.length - 1 ? r3(tela.sai) : noQuadroDaLinha(p.sai) }));
-    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada, entra: r3(tela.entra), sai: r3(tela.sai), some, partes, itens, barra, faixa, entradaPropria });
+    // Tela com texto escrito pede a sombra do topo. Mídia é imagem; tela livre conta se tem texto no
+    // HTML ou no SVG (texto desenhado só no canvas não aparece aqui).
+    const temTexto = tela.tipo === 'livre' ? textoVisivel(livres[tela.id] || '').trim() !== '' : tela.tipo !== 'midia';
+    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada, entra: r3(tela.entra), sai: r3(tela.sai), some, partes, itens, barra, faixa, entradaPropria, temTexto });
   });
   return { html: htmls.join('\n'), htmlMidias: htmlsMidia.join('\n'), info };
 }
@@ -210,6 +214,33 @@ export function montarCta(dados, telasInfo) {
     html: `<div id="cta-selo"><span>Comente</span><b>${escaparHtml(dados.cta.palavra)}</b></div>`,
     dados: { em: r3(dados.cta.em) },
   };
+}
+
+// Sombra do topo (Issue #51): o degradê escuro do alto do rosto existe para o texto que fica em cima
+// dele. Ele só aparece enquanto há texto ali: o gancho, uma tela com texto, a série, ou a legenda
+// quando ela fica no alto do rosto (acima de 44% da altura do take, onde o degradê acaba). Trechos
+// perto um do outro viram um só, para a sombra não piscar entre um texto e outro.
+export const SOMBRA_TOPO = Object.freeze({ ateY: Math.round(1920 * 0.44), junta: 0.8 });
+
+export function trechosDaSombraTopo({ gancho = null, serie = null, telasInfo = [], legendas = [], cenas = [], rostoY } = {}) {
+  const trechos = [];
+  if (gancho && gancho.fim > 0) trechos.push({ de: 0, ate: gancho.fim });
+  if (serie && serie.itens && serie.itens.length) trechos.push({ de: serie.itens[0].em, ate: serie.fim });
+  for (const t of telasInfo) if (t.temTexto) trechos.push({ de: t.entrada, ate: t.some });
+  for (const g of legendas) {
+    const faixa = faixaNoInstante(cenas, g.inicio);
+    if (faixa === 100) continue;
+    // altura da legenda medida no take (que desce junto com o rosto na tela dividida)
+    if (legendaY(faixa, rostoY) - posicaoDaCamera(faixa) < SOMBRA_TOPO.ateY) trechos.push({ de: g.inicio, ate: g.fim });
+  }
+  trechos.sort((a, b) => a.de - b.de);
+  const juntos = [];
+  for (const t of trechos) {
+    const ultimo = juntos[juntos.length - 1];
+    if (ultimo && t.de - ultimo.ate < SOMBRA_TOPO.junta) ultimo.ate = Math.max(ultimo.ate, t.ate);
+    else juntos.push({ ...t });
+  }
+  return juntos.map((t) => ({ de: r3(t.de), ate: r3(t.ate) }));
 }
 
 // Lane do Studio para os recortes (vídeo com transparência, um por cena com recorte).
@@ -408,6 +439,8 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
   const efeitos = montarEfeitos(dados, { recortes, marca, medidas });
   const serie = montarSerie(dados, duracao);
   const sons = planejarSons({ dados, eventosFaixa, telasInfo: telas.info, zoomEv, cta: cta.dados, duracao, efeitosInfo: efeitos.info, serie: serie.dados });
+  const temGancho = Boolean(dados.titulo_gancho && String(dados.titulo_gancho.texto || '').trim());
+  const sombraTopo = trechosDaSombraTopo({ gancho: temGancho ? gancho : null, serie: serie.dados, telasInfo: telas.info, legendas: legendas.dados, cenas: dados.cenas, rostoY: legendaRostoY ?? dados.legenda_rosto_y });
   const dadosReel = {
     // Em quadros inteiros: o HyperFrames grava ceil(duração x 30) quadros, e um milésimo a mais era
     // um quadro depois do fim do take (Issue #51).
@@ -422,6 +455,8 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
     cta: cta.dados,
     efeitos: efeitos.info,
     serie: serie.dados,
+    // trechos em que a sombra do alto do rosto aparece (só com texto em cima dele)
+    sombraTopo,
     ease: FAIXA.ease,
   };
   return { dadosReel, legendas, gancho, telas, cta, sons, efeitos, serie };

@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { binario } from '../scripts/lib/caminhos.mjs';
 import { COR_DO_QUADRO, filtroDoQuadro, resumoDoVideo, quadrosDaImagem, sondar } from '../scripts/lib/ffmpeg.mjs';
-import { noQuadroDaLinha, montarTelas, montarEfeitos, montarComposicao, SAIDA_DA_TELA_S } from '../scripts/lib/composicao.mjs';
+import { noQuadroDaLinha, montarTelas, montarEfeitos, montarComposicao, SAIDA_DA_TELA_S, trechosDaSombraTopo } from '../scripts/lib/composicao.mjs';
 import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
 import { RITMO } from '../scripts/lib/regras.mjs';
 import { partesDaTela, validarCenas } from '../scripts/lib/cenas.mjs';
@@ -290,4 +291,102 @@ test('o molde passa as partes para a tela livre e mexe a mídia em cada parte', 
   assert.ok(animacao.includes('t.partes.forEach'));
   const telas = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'telas.mjs'), 'utf8');
   assert.ok(telas.includes('partes:${partes}'), 'a foto da tela livre também recebe as partes');
+});
+
+// ---------- sombra do topo só com texto na tela ----------
+
+const legenda = (inicio, fim) => ({ id: `cap-${inicio}`, inicio, fim, palavras: [] });
+
+test('sombra do topo: só nos trechos com texto em cima do rosto', () => {
+  const cenas = [{ id: 'c01', inicio: 0, fim: 6, faixa: 0 }, { id: 'c02', inicio: 6, fim: 9, faixa: 50 }, { id: 'c03', inicio: 9, fim: 12, faixa: 100 }];
+  const telasInfo = [
+    { id: 't1', entrada: 3, some: 4.4, temTexto: true },
+    { id: 't2', entrada: 4.5, some: 5, temTexto: false },
+  ];
+  // legenda embaixo do rosto (faixa 0, y 1100): não pede a sombra do alto
+  const baixa = trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo, legendas: [legenda(2.5, 2.9)], cenas, rostoY: 1100 });
+  assert.deepEqual(baixa, [{ de: 0, ate: 2 }, { de: 3, ate: 4.4 }]);
+  // legenda no alto do rosto (y 300) pede, e trechos perto viram um só
+  const alta = trechosDaSombraTopo({ gancho: { fim: 2 }, telasInfo, legendas: [legenda(2.3, 2.9)], cenas, rostoY: 300 });
+  assert.deepEqual(alta, [{ de: 0, ate: 4.4 }]);
+  // na tela dividida a legenda fica no alto do take; na faixa 100 o rosto não aparece
+  assert.deepEqual(trechosDaSombraTopo({ legendas: [legenda(7, 8)], cenas }), [{ de: 7, ate: 8 }]);
+  assert.deepEqual(trechosDaSombraTopo({ legendas: [legenda(10, 11)], cenas }), []);
+  // série no alto
+  assert.deepEqual(trechosDaSombraTopo({ serie: { itens: [{ em: 6 }], fim: 8 }, cenas }), [{ de: 6, ate: 8 }]);
+});
+
+test('tela com texto pede a sombra; mídia e tela livre sem texto escrito não', () => {
+  const dados = cenasDeTeste([
+    { id: 't1', tipo: 'card', campos: { texto: 'Pronto' }, entra: 3, sai: 4 },
+    { id: 't2', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'x' }, entra: 5, sai: 6 },
+    { id: 't3', tipo: 'livre', campos: { arquivo: 'telas-livres/t3.html', descricao: 'x' }, entra: 7, sai: 8 },
+    { id: 't4', tipo: 'livre', campos: { arquivo: 'telas-livres/t4.html', descricao: 'x' }, entra: 10, sai: 11 },
+  ]);
+  const livres = {
+    t3: '<style>#tela-t3 canvas { width: 1080px; }</style><canvas></canvas><script>window.__telaLivre = {};</script>',
+    t4: '<div class="titulo">Franquia</div>',
+  };
+  const r = montarTelas(dados, null, { livres, midias: { t2: { src: 'assets/midia/g.mp4', tipo: 'video' } }, duracao: 14.2 });
+  assert.deepEqual(r.info.map((t) => [t.id, t.temTexto]), [['t1', true], ['t2', false], ['t3', false], ['t4', true]]);
+});
+
+test('molde: a sombra do topo é uma camada própria dentro da sombra do rosto, com o mesmo degradê de antes', () => {
+  for (const molde of [path.join('reel', 'index.tpl.html'), 'amostra.tpl.html']) {
+    const html = fs.readFileSync(path.join(AQUI, '..', 'molde', molde), 'utf8');
+    assert.ok(html.includes('<div id="sombra-rosto"><div id="sombra-topo"></div></div>'), molde);
+  }
+  const css = fs.readFileSync(path.join(AQUI, '..', 'molde', 'reel', 'estilo.tpl.css'), 'utf8');
+  assert.ok(css.includes('#sombra-topo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.58) 0%, rgba(0,0,0,.3) 24%, rgba(0,0,0,0) 44%); }'));
+  assert.ok(css.includes('#sombra-rosto { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 72%, rgba(0,0,0,.34) 100%); }'));
+});
+
+// Roda o animacao.js do molde com o GSAP de verdade, num documento de mentira em que cada seletor
+// vira um objeto (".tela" junta as telas). Devolve a linha do tempo e os objetos, quadro a quadro.
+function rodarMolde(dadosReel) {
+  const gsapJs = path.join(AQUI, '..', '..', 'node_modules', 'gsap', 'dist', 'gsap.min.js');
+  if (!fs.existsSync(gsapJs)) return null;
+  const alvos = {};
+  const alvo = (sel) => (alvos[sel] ||= { opacity: 1, visibility: 'inherit', x: 0, y: 0, scale: 1, rotation: 0, filter: 'none', clipPath: 'none', width: '0%' });
+  const caixa = vm.createContext({ console: { log() {}, warn() {} }, setTimeout, clearTimeout, getComputedStyle: () => ({}), navigator: { userAgent: '' } });
+  caixa.window = caixa;
+  caixa.document = {
+    getElementById: (id) => (id === 'dados-reel' ? { textContent: JSON.stringify(dadosReel) } : null),
+    querySelector: (sel) => alvo(sel),
+    querySelectorAll: (sel) => (sel === '.tela' ? dadosReel.telas.map((t) => alvo(t.sel)) : [alvo(sel)]),
+    createElement: () => ({ style: {} }),
+    documentElement: { style: {} },
+  };
+  vm.runInContext(fs.readFileSync(gsapJs, 'utf8'), caixa);
+  vm.runInContext(fs.readFileSync(path.join(AQUI, '..', 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
+  return { tl: caixa.__timelines.main, alvos };
+}
+
+test('molde com o GSAP de verdade: a tela aparece e some no quadro certo, e a sombra do topo segue o texto', (t) => {
+  const dados = cenasDeTeste([{ id: 't1', tipo: 'card', campos: { texto: 'Pronto' }, entra: 5.0111, sai: 7.4321 }]);
+  const marca = JSON.parse(fs.readFileSync(path.join(AQUI, '..', 'marca-exemplo', 'marca.json'), 'utf8'));
+  const m = montarComposicao({ dados, transcricao: { palavras: [] }, marca, duracao: 426 / 30, legendaRostoY: 1100 });
+  const rodado = rodarMolde(m.dadosReel);
+  if (!rodado) {
+    t.skip('gsap não instalado (rode npm ci)');
+    return;
+  }
+  const { tl, alvos } = rodado;
+  const noQuadro = (k) => {
+    tl.seek(k / 30);
+    return { tela: alvos['#tela-t1'].visibility, sombra: alvos['#sombra-topo'].opacity };
+  };
+  const tela = m.dadosReel.telas[0];
+  const aparece = Math.round((5.0111 - RITMO.antecipacaoCardS) * 30);
+  assert.equal(noQuadro(aparece - 1).tela, 'hidden');
+  assert.equal(noQuadro(aparece).tela, 'visible', 'aparece no quadro mais perto da entrada');
+  const some = Math.ceil((7.4321 + SAIDA_DA_TELA_S) * 30);
+  assert.equal(noQuadro(some - 1).tela, 'visible');
+  assert.equal(noQuadro(some).tela, 'hidden', 'some no primeiro quadro depois da saída');
+  assert.equal(tela.some, noQuadroDaLinha(7.4321 + SAIDA_DA_TELA_S, { depois: true }));
+  // sombra: inteira no gancho (quadro 0) e com a tela; sem texto no meio e depois, some
+  assert.equal(noQuadro(0).sombra, 1);
+  assert.equal(noQuadro(aparece).sombra, 1);
+  assert.equal(noQuadro(Math.round(m.gancho.fim * 30) + 30).sombra, 0, 'entre o gancho e a tela não há texto');
+  assert.equal(noQuadro(some + 30).sombra, 0, 'depois da tela não há texto');
 });

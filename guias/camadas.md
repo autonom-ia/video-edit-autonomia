@@ -34,6 +34,7 @@ Um Reel falado bem editado é um bolo de 5 camadas, uma em cima da outra. O alun
 - Bolha, janela, quadrado pequeno e cartão com borda **não existem** aqui. Eles reduzem quem vende a um enfeite.
 - `nenhum`: só enquanto uma tela prova algo, por 1,5 a 4 s, e o rosto volta inteiro.
 - Troque o formato quando o assunto muda, uns a cada 5 s, para não cansar.
+- O degradê escuro sobre o rosto tem duas partes. A de baixo fica sempre. A do alto aparece só enquanto há texto em cima do rosto: o gancho, uma tela com texto, a série, ou a legenda quando ela fica no alto do rosto. Sem texto ali, o rosto aparece limpo. O kit calcula sozinho; tela livre que escreve só no canvas não conta como texto (ponha o texto no HTML ou no SVG).
 
 ## Camada 4: a tela
 
@@ -141,3 +142,4 @@ Um efeito de cena muda o rosto inteiro por uma cena: capa de revista com o nome 
    - Borda e sombra num elemento do tamanho do quadro inteiro, dentro do `#cam`, não aparecem. Desenhe a moldura numa camada separada (`c.fundo` ou `c.frente`).
    - `inset(0 0 0 0)` é encurtado pelo navegador para `inset(0px)` e o tween de `clipPath` quebra. Escreva os quatro valores com unidade diferente de zero, ou anime de `inset(0.01px ...)`.
    - O render pula para cada quadro (`seek`), sem rodar callback: só `tl.set`, `tl.to`, `tl.fromTo`. Nada de `onUpdate`, `Math.random`, `Date` nem `repeat: -1`.
+   - `c.sel.sombra` é o degradê inteiro do rosto (`#sombra-rosto`). Apague e devolva por ele: a parte do alto (`#sombra-topo`) é do kit, que a mostra só com texto em cima do rosto.
