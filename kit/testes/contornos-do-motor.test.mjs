@@ -7,8 +7,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { binario } from '../scripts/lib/caminhos.mjs';
-import { COR_DO_QUADRO, filtroDoQuadro } from '../scripts/lib/ffmpeg.mjs';
-import { noQuadroDaLinha, montarTelas, montarEfeitos, SAIDA_DA_TELA_S } from '../scripts/lib/composicao.mjs';
+import { COR_DO_QUADRO, filtroDoQuadro, resumoDoVideo, quadrosDaImagem, sondar } from '../scripts/lib/ffmpeg.mjs';
+import { noQuadroDaLinha, montarTelas, montarEfeitos, montarComposicao, SAIDA_DA_TELA_S } from '../scripts/lib/composicao.mjs';
 import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
 import { RITMO } from '../scripts/lib/regras.mjs';
 
@@ -167,4 +167,66 @@ test('o molde esconde a tela no quadro calculado pelo estúdio', () => {
   const animacao = fs.readFileSync(path.join(AQUI, '..', 'molde', 'reel', 'animacao.js'), 'utf8');
   assert.ok(animacao.includes("{ visibility: 'hidden' }, t.some)"));
   assert.equal(animacao.includes('t.sai + 0.36'), false);
+});
+
+// ---------- corte exato no fim ----------
+
+// O que o take do Reel "Franquia em 5 segundos" dizia: imagem de 1575 quadros (52,5 s) e som até 52,6 s.
+const SONDA_DO_TAKE = {
+  format: { duration: '52.600000' },
+  streams: [
+    { codec_type: 'video', width: 1080, height: 1920, avg_frame_rate: '30/1', r_frame_rate: '30/1', duration: '52.500000', nb_frames: '1575' },
+    { codec_type: 'audio', codec_name: 'aac', channels: 2, sample_rate: '48000', duration: '52.600000' },
+  ],
+};
+// O HyperFrames grava ceil(duração x fps) quadros.
+const quadrosGravados = (duracao) => Math.ceil(duracao * 30);
+
+test('fim do vídeo: a duração que monta é a da imagem, em quadros inteiros, não a do som', () => {
+  const info = resumoDoVideo(SONDA_DO_TAKE);
+  assert.equal(info.duracao, 52.6, 'a duração do arquivo é a do som');
+  assert.equal(info.quadros, 1575);
+  assert.equal(info.duracao_imagem, 52.5);
+  // antes, montar com 52,6 gravava 3 quadros depois do fim do take
+  assert.equal(quadrosGravados(info.duracao), 1578);
+  const dados = cenasDeTeste([], [{ id: 'c01', fala: 'Fala inteira.', inicio: 0, fim: 52.5, faixa: 0, tela: null }]);
+  const marca = { nome: 'X', cores: { tinta: '#111111' } };
+  for (const quadros of [1575, 1523, 901, 1]) {
+    const m = montarComposicao({ dados, transcricao: { palavras: [] }, marca, duracao: quadros / 30 });
+    assert.equal(quadrosGravados(m.dadosReel.duracao), quadros, `${quadros} quadros`);
+  }
+});
+
+test('quadros da imagem: declarados, ou a duração da imagem vezes o fps (WebM e MKV não declaram)', () => {
+  assert.equal(quadrosDaImagem({ nb_frames: '90' }, 30, 3.1), 90);
+  assert.equal(quadrosDaImagem({ duration: '2.966667' }, 30, 3.1), 89);
+  assert.equal(quadrosDaImagem({}, 30, 3.0), 90, 'sem nada, a duração do arquivo');
+  assert.equal(quadrosDaImagem({}, 0, 3.0), 0);
+});
+
+test('montar e mixar cortam no último quadro do vídeo', () => {
+  const montar = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'montar.mjs'), 'utf8');
+  const trilha = fs.readFileSync(path.join(SCRIPTS, 'lib', 'trilha.mjs'), 'utf8');
+  assert.ok(montar.includes('montarComposicao({ dados, transcricao, marca, duracao: info.duracao_imagem'));
+  assert.ok(trilha.includes('resumoDoVideo(await sondar(semTrilha)).duracao_imagem'));
+});
+
+test('vídeo com o som mais comprido que a imagem: o resumo conta os quadros da imagem (ffprobe de verdade)', async (t) => {
+  const ff = binario('ffmpeg');
+  if (spawnSync(ff, ['-version']).status !== 0 || spawnSync(binario('ffprobe'), ['-version']).status !== 0) {
+    t.skip('ffmpeg ou ffprobe não está neste computador');
+    return;
+  }
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'fim-do-video-'));
+  try {
+    const arquivo = path.join(pasta, 'take.mp4');
+    const feito = spawnSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=64x64:r=30:d=1', '-f', 'lavfi', '-i', 'sine=f=440:d=1.1', '-c:v', 'mpeg4', '-c:a', 'aac', arquivo]);
+    assert.equal(feito.status, 0, String(feito.stderr));
+    const info = resumoDoVideo(await sondar(arquivo));
+    assert.equal(info.quadros, 30);
+    assert.equal(info.duracao_imagem, 1);
+    assert.ok(info.duracao > 1.05, `o arquivo dura ${info.duracao} s por causa do som`);
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
 });

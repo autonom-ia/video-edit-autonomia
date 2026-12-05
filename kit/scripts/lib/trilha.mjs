@@ -21,7 +21,8 @@ export async function contextoDaMixagem(projeto) {
   const voz = exigirArquivo(projeto.arq('voz.wav'));
   const cenas = lerJson(exigirArquivo(projeto.arq('cenas.json')));
   const transcricao = lerJson(projeto.arq('transcricao.json'), { palavras: [] });
-  const duracao = resumoDoVideo(await sondar(semTrilha)).duracao;
+  // A mixagem corta no último quadro do vídeo, não no fim do som do arquivo (Issue #51).
+  const duracao = resumoDoVideo(await sondar(semTrilha)).duracao_imagem;
   const viradas = (cenas.cenas || []).filter((c) => c.virada).map((c) => tempoDoGolpe(c)).filter((t) => t > 0.4 && t < duracao);
   const pausas = pausasDaFala(transcricao.palavras || []);
   const pastaTmp = projeto.arq('trilha', 'tmp');

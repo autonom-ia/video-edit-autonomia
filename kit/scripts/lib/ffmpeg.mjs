@@ -71,6 +71,16 @@ export function rotacaoDe(stream) {
   return rot;
 }
 
+// Quadros da imagem: o número que o arquivo declara ou, sem ele (WebM, MKV), a duração da imagem
+// (ou do arquivo) vezes o fps.
+export function quadrosDaImagem(stream, fps, duracaoDoArquivo = 0) {
+  const declarados = Number(stream.nb_frames);
+  if (Number.isInteger(declarados) && declarados > 0) return declarados;
+  const daImagem = Number(stream.duration);
+  const segundos = Number.isFinite(daImagem) && daImagem > 0 ? daImagem : duracaoDoArquivo;
+  return fps > 0 && segundos > 0 ? Math.round(segundos * fps) : 0;
+}
+
 export function resumoDoVideo(sonda) {
   const v = (sonda.streams || []).find((s) => s.codec_type === 'video');
   const a = (sonda.streams || []).find((s) => s.codec_type === 'audio');
@@ -83,13 +93,19 @@ export function resumoDoVideo(sonda) {
   const prim = String(v.color_primaries || '');
   const hdr = transf === 'smpte2084' || transf === 'arib-std-b67' || prim === 'bt2020';
   const duracao = Number((sonda.format && sonda.format.duration) || v.duration || 0);
+  const fps = fracao(v.avg_frame_rate || v.r_frame_rate);
+  const quadros = quadrosDaImagem(v, fps, duracao);
   return {
     largura,
     altura,
     rotacao,
-    fps: Math.round(fracao(v.avg_frame_rate || v.r_frame_rate) * 1000) / 1000,
+    fps: Math.round(fps * 1000) / 1000,
     fps_r: v.r_frame_rate || '',
     duracao: Math.round(duracao * 1000) / 1000,
+    // A imagem acaba no último quadro; a duração do arquivo é a do som, que sobra uns centésimos
+    // (AAC). Quem monta e mixa usa esta, em quadros inteiros (Issue #51).
+    quadros,
+    duracao_imagem: quadros && fps ? quadros / fps : Math.round(duracao * 1000) / 1000,
     hdr,
     codec_video: v.codec_name || '',
     pix_fmt: v.pix_fmt || '',

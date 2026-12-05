@@ -199,7 +199,8 @@ export default async function montar({ opcoes }) {
   else if (!rostoMedido(rosto.resumo)) avisosDoRosto.push(aviso('ROSTO_NAO_MEDIDO', { onde: 'montar', detalhe: `rosto em ${Math.round((rosto.resumo.presenca || 0) * 100)}% do vídeo: escolha legenda_rosto_y olhando os quadros` }));
   const legendaRostoY = legendaComRosto(dados, rosto?.resumo, avisosDoRosto);
   const zoomOrigem = origemDoZoom(rosto?.resumo);
-  const montagem = montarComposicao({ dados, transcricao, marca, duracao: info.duracao, livres: deArquivo.livres, midias: deArquivo.midias, recortes, medidas, legendaRostoY, zoomOrigem });
+  // O vídeo acaba no último quadro do take, não no fim do som dele (Issue #51).
+  const montagem = montarComposicao({ dados, transcricao, marca, duracao: info.duracao_imagem, livres: deArquivo.livres, midias: deArquivo.midias, recortes, medidas, legendaRostoY, zoomOrigem });
   const tagsDeEfeito = copiarEfeitos(montagem.efeitos.info, comp);
   const semMedida = montagem.efeitos.info.filter((e) => e.pessoa && e.pessoa.medida === false).map((e) => e.id);
   const avisosDoMontar = [...avisos, ...avisosDoRosto, ...(semMedida.length ? [aviso('EFEITO_SEM_MEDIDA', { cenas: semMedida })] : [])];
@@ -244,6 +245,6 @@ export default async function montar({ opcoes }) {
     resumo: `Vídeo montado: ${montagem.legendas.dados.length} legendas, ${(dados.telas || []).length} telas, ${montagem.sons.length} sons.`,
     avisos: avisosDoMontar,
     arquivos: { comp: projeto.rel('comp'), index: projeto.rel('comp', 'index.html'), sons: projeto.rel('comp', 'sons.json'), legendas: projeto.rel('comp', 'legendas.json') },
-    dados: { duracao_s: info.duracao, legendas: montagem.legendas.dados.length, telas: (dados.telas || []).length, sons: montagem.sons.length },
+    dados: { duracao_s: Math.round(info.duracao_imagem * 1000) / 1000, legendas: montagem.legendas.dados.length, telas: (dados.telas || []).length, sons: montagem.sons.length },
   };
 }

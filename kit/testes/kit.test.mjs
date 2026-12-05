@@ -228,7 +228,9 @@ test('composição de exemplo monta faixas, legendas, telas e sons', () => {
     ],
   };
   const r = montarComposicao({ dados, transcricao: transc, marca, duracao: 8.6 });
-  assert.equal(r.dadosReel.duracao, 8.6);
+  // 258 quadros: meio milésimo antes do fim, para o HyperFrames gravar exatamente 258 (Issue #51)
+  assert.equal(r.dadosReel.duracao, 8.5995);
+  assert.equal(Math.ceil(r.dadosReel.duracao * 30), 258);
   assert.ok(r.dadosReel.faixas.length >= 2);
   assert.ok(r.dadosReel.legendas.length >= 1);
   assert.equal(r.dadosReel.telas.length, 1);

@@ -406,7 +406,9 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
   const serie = montarSerie(dados, duracao);
   const sons = planejarSons({ dados, eventosFaixa, telasInfo: telas.info, zoomEv, cta: cta.dados, duracao, efeitosInfo: efeitos.info, serie: serie.dados });
   const dadosReel = {
-    duracao: r3(duracao),
+    // Em quadros inteiros: o HyperFrames grava ceil(duração x 30) quadros, e um milésimo a mais era
+    // um quadro depois do fim do take (Issue #51).
+    duracao: noQuadroDaLinha(duracao),
     faixas: eventosFaixa,
     zoom: zoomEv,
     // Centro do rosto medido no take: o zoom cresce dali. null: centro fixo do molde.
