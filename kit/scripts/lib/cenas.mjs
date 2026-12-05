@@ -2,7 +2,7 @@
 import { contarPalavras, normalizar, contemTermo } from './texto.mjs';
 import { RITMO, LIMITES_TELA, TITULO_GANCHO, FAIXA, ROSTO_NENHUM_MAX_PCT, LEGENDA_ROSTO_Y, EFEITOS_DE_CENA, SERIE, TELA_LIVRE } from './regras.mjs';
 import { aviso } from './saida.mjs';
-import { lerTelaDeArquivo, camadaDaTela, intervaloNoAr } from './telas-livres.mjs';
+import { lerTelaDeArquivo, camadaDaTela, intervaloNoAr, chamadasDeGesto } from './telas-livres.mjs';
 import { validarEfeito, fichaDoEfeito } from './efeitos.mjs';
 import { validarGestos } from './gestos.mjs';
 
@@ -174,22 +174,7 @@ export function validarTela(tela, onde, { pastaProjeto = null } = {}) {
   return problemas;
 }
 
-// Ids citados em ctx.gesto('id') ou ctx.gesto("id") no código de uma tela livre.
-export function gestosCitados(conteudo) {
-  const ids = new Set();
-  for (const abre of ["gesto('", 'gesto("']) {
-    const fecha = abre[abre.length - 1];
-    let i = conteudo.indexOf(abre);
-    while (i !== -1) {
-      const comeco = i + abre.length;
-      const fim = conteudo.indexOf(fecha, comeco);
-      if (fim === -1) break;
-      ids.add(conteudo.slice(comeco, fim));
-      i = conteudo.indexOf(abre, fim);
-    }
-  }
-  return [...ids];
-}
+export { gestosCitados } from './telas-livres.mjs';
 
 // Devolve {problemas: [...], avisos: [...]}. Problemas reprovam (exit 2); avisos só informam.
 // Apps que o aluno usa de verdade e cita na fala: nome, de onde veio a referência e por quê.
@@ -259,9 +244,13 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
   telas.forEach((t, i) => {
     if (t.tipo !== 'livre') return;
     const lido = lerTelaDeArquivo(t, pastaProjeto);
-    for (const id of gestosCitados(lido.conteudo || '')) {
+    const chamadas = chamadasDeGesto(lido.conteudo || '');
+    for (const id of chamadas.ids) {
       if (!idsGesto.has(id)) problemas.push({ onde: `telas[${i}] (${t.id || 'sem id'})`, problema: `a tela usa ctx.gesto('${id}'), mas não há gesto "${id}" na lista "gestos"` });
     }
+    // id montado no código (variável, conta): aqui não dá para conferir; no vídeo, id fora da
+    // lista para a animação com erro
+    if (chamadas.semId) avisos.push(aviso('GESTO_SEM_ID_ESCRITO', { tela: t.id, chamadas: chamadas.semId }));
   });
 
   let anterior = null;

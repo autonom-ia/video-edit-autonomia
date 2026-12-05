@@ -91,7 +91,7 @@ No caminho B, faça isto antes do F-04 (passo 5.3), para o aluno aprovar o plano
 1. `./estudio telas --projeto P` (de novo, com os tempos reais).
    - Tem efeito com recorte ou tela livre com `"camada": "atras"`? `./estudio recortar --projeto P`. Antes, avise: "Agora vou recortar você do fundo nas cenas com efeito. Leva alguns minutos." Na primeira vez ele baixa um modelo (~170 MB).
    - Tem tela livre com `"maos": true`? `./estudio maos --projeto P` (cerca de 1 minuto para cada 5 s de tela). `MAO_POUCO_VISTA`: olhe os quadros daquele trecho e ajuste o tempo da tela para quando a mão aparece.
-   - Tem efeito ou som que dispara num gesto (lista `gestos` no `cenas.json`)? `./estudio gestos --projeto P`. Abra cada tira `gestos/<id>.jpg` (o quadro contornado é o do gesto) e, se o gesto acontece ali, `./estudio gestos --projeto P --conferido todos`. `GESTO_NAO_MEDIDO`: olhe a tira do trecho, ache o quadro e rode `--instante <id>=<segundos>`. Nunca estime o instante nem pergunte segundos ao aluno. Veja `guias/tela-livre.md`.
+   - Tem efeito ou som que dispara num gesto (lista `gestos` no `cenas.json`)? `./estudio gestos --projeto P`. Abra cada tira `gestos/<id>.jpg` (o quadro contornado é o do gesto) e, se o gesto acontece ali, `./estudio gestos --projeto P --conferido todos` (sem isso a prévia e o render reprovam; com `--instante`, olhe a tira nova antes de conferir). `GESTO_NAO_MEDIDO`: olhe a tira do trecho, ache o quadro e rode `--instante <id>=<segundos>`. Nunca estime o instante nem pergunte segundos ao aluno. Veja `guias/tela-livre.md`.
 2. `./estudio montar --projeto P`.
 3. `./estudio quadros --projeto P --fonte comp --momentos cenas,transicoes`.
 4. Olhe a folha de quadros e os quadros um por um, procurando:

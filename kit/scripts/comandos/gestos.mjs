@@ -5,47 +5,56 @@
 // trecho), o gesto fica como "falhou" e o comando reprova pedindo o instante:
 //   ./estudio gestos --projeto P --instante estalo=15.7[,tapa=21.35]
 // Depois de olhar as tiras: ./estudio gestos --projeto P --conferido estalo,tapa (ou "todos").
-// Só mede o que falta ou ficou velho; --tudo mede de novo.
+// Só mede o que falta ou ficou velho; --tudo mede de novo (menos os instantes dados à mão, que
+// valem até o trecho do gesto ou o take mudarem).
 import fs from 'node:fs';
 import path from 'node:path';
 import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { conferirTabela } from './telas.mjs';
 import { falha, reprovado, aviso } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
-import { ffmpeg } from '../lib/ffmpeg.mjs';
+import { ffmpeg, sondar, resumoDoVideo } from '../lib/ffmpeg.mjs';
 import { GESTOS, MASTER } from '../lib/regras.mjs';
 import { assinaturaDoTake } from '../lib/recorte.mjs';
 import { medirMaos } from '../lib/maos.mjs';
 import {
   medirGesto, chaveDoPedido, lerGestos, gravarGestos, lerMaosDosGestos, gravarMaosDosGestos, trechoMedido, lerInstantes,
+  faixaDoInstante, trechosForaDoTake,
 } from '../lib/gestos.mjs';
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
+// Sobe quando o jeito de fazer a tira muda: a tira guardada de antes é refeita (a versão 1
+// contornava 1 quadro depois do gesto em 2 de cada 3 casos).
+const VERSAO_DA_TIRA = 2;
 const igual = (a, b) => Math.abs(a - b) < 1e-3;
 
 // Tira de quadros de um gesto: GESTOS.tiraQuadros antes e depois do quadro do gesto, lado a lado,
 // com o quadro do gesto contornado em laranja. Sem instante (falhou), a tira cobre o trecho do
 // roteiro em até 12 quadros espaçados, para achar o gesto a olho. Devolve os segundos de cada quadro.
-export function quadrosDaTira({ quadro, de, ate, fps }) {
+// ultimo: o último quadro que o take tem (a tira não passa dele).
+export function quadrosDaTira({ quadro, de, ate, fps, ultimo = Infinity }) {
   if (Number.isInteger(quadro)) {
     const primeiro = Math.max(0, quadro - GESTOS.tiraQuadros);
     const lista = [];
-    for (let q = primeiro; q <= quadro + GESTOS.tiraQuadros; q += 1) lista.push(q);
+    for (let q = primeiro; q <= Math.min(ultimo, quadro + GESTOS.tiraQuadros); q += 1) lista.push(q);
     return { lista, destaque: quadro - primeiro, passo: 1 };
   }
   const a = Math.round(de * fps);
-  const b = Math.round(ate * fps);
+  const b = Math.min(ultimo, Math.round(ate * fps));
   const passo = Math.max(1, Math.ceil((b - a + 1) / 12));
   const lista = [];
   for (let q = a; q <= b; q += passo) lista.push(q);
   return { lista, destaque: -1, passo };
 }
 
-async function gravarTira(take, saida, tira, fps) {
+export async function gravarTira(take, saida, tira, fps) {
   // o filtro desenha só com ffmpeg puro (sem texto, que nem todo ffmpeg traz): os segundos de cada
   // quadro vão no gestos.json (tira_segundos)
   const { lista, destaque, passo } = tira;
-  const inicio = lista[0] / fps;
+  // O corte começa meio quadro antes do primeiro: o ffmpeg só entrega quadros com tempo a partir
+  // do -ss, e o tempo arredondado em milésimos (20,867 para o quadro 626, que está em 20,8667)
+  // passaria do quadro e a tira começaria no seguinte, com o contorno 1 quadro depois do gesto.
+  const inicio = Math.max(0, (lista[0] - 0.5) / fps);
   const filtros = [];
   if (passo > 1) filtros.push(`select=not(mod(n\\,${passo}))`);
   filtros.push('scale=240:-2');
@@ -77,6 +86,12 @@ export default async function gestos({ opcoes }) {
   const take = exigirArquivo(projeto.arq('take.mp4'));
   const assinatura = assinaturaDoTake(take);
   const fps = MASTER.fps;
+  const duracaoDaImagem = resumoDoVideo(await sondar(take)).duracao_imagem;
+  const foraDoTake = trechosForaDoTake(pedidos, duracaoDaImagem, fps);
+  if (foraDoTake.length) reprovado('GESTO_FORA_DO_TAKE', { gestos: foraDoTake, duracao_s: duracaoDaImagem });
+  const ultimoQuadro = duracaoDaImagem > 0 ? Math.max(0, Math.round(duracaoDaImagem * fps) - 1) : Infinity;
+  // instante dado à mão continua valendo (mesmo com --tudo) enquanto o pedido não muda
+  const manualGuardado = (g, velho) => velho && velho.chave === chaveDoPedido(g) && velho.situacao === 'manual';
   const guardado = lerGestos(projeto.pasta);
   const antigos = guardado.take === assinatura ? guardado.gestos || {} : {};
   const cache = lerMaosDosGestos(projeto.pasta);
@@ -86,6 +101,7 @@ export default async function gestos({ opcoes }) {
   const precisaMedir = pedidos.filter((g) => {
     if (manuais.valores[g.id] !== undefined) return false;
     const velho = antigos[g.id];
+    if (manualGuardado(g, velho)) return false;
     if (!opcoes.tudo && velho && velho.chave === chaveDoPedido(g) && ['medido', 'manual'].includes(velho.situacao)) return false;
     const t = trechoMedido(g);
     const c = trechosGuardados[g.id];
@@ -118,12 +134,14 @@ export default async function gestos({ opcoes }) {
     const base = { gesto: g.gesto, de: g.de, ate: g.ate, mao: g.mao || 'qualquer', ...(g.direcao ? { direcao: g.direcao } : {}), ...(g.ponto ? { ponto: g.ponto } : {}), chave };
     const manual = manuais.valores[g.id];
     if (manual !== undefined) {
-      if (manual < g.de - 1e-6 || manual > g.ate + 1e-6) falha('GESTO_INSTANTE_INVALIDO', { valores: [`${g.id}=${manual}`], detalhe: `fora do trecho do gesto (${g.de} a ${g.ate} s)` });
+      // a tira de quadros mostra até a folga da medida: um quadro visto nela é aceito
+      const faixa = faixaDoInstante(g, duracaoDaImagem);
+      if (manual < faixa.de - 1e-6 || manual > faixa.ate + 1e-6) falha('GESTO_INSTANTE_INVALIDO', { valores: [`${g.id}=${manual}`], detalhe: `fora do trecho do gesto com a folga da tira (${faixa.de} a ${faixa.ate} s)` });
       const quadro = Math.round(manual * fps);
       resultado[g.id] = { ...base, situacao: 'manual', instante: r3(quadro / fps), quadro, conferido: false };
       continue;
     }
-    if (!opcoes.tudo && velho && velho.chave === chave && ['medido', 'manual'].includes(velho.situacao)) {
+    if (manualGuardado(g, velho) || (!opcoes.tudo && velho && velho.chave === chave && velho.situacao === 'medido')) {
       resultado[g.id] = velho;
       continue;
     }
@@ -140,12 +158,18 @@ export default async function gestos({ opcoes }) {
     const rel = `${GESTOS.pastaTiras}/${g.id}.jpg`;
     const arquivo = projeto.arq(GESTOS.pastaTiras, `${g.id}.jpg`);
     const velho = antigos[g.id];
-    const mesmaTira = velho && velho.tira === rel && velho.quadro === r.quadro && velho.chave === r.chave && velho.situacao === r.situacao && fs.existsSync(arquivo);
-    const tira = quadrosDaTira({ quadro: r.quadro, de: g.de, ate: g.ate, fps });
-    if (!mesmaTira) await gravarTira(take, arquivo, tira, fps);
+    const mesmaTira = velho && velho.tira === rel && velho.tira_versao === VERSAO_DA_TIRA && velho.quadro === r.quadro && velho.chave === r.chave && velho.situacao === r.situacao && fs.existsSync(arquivo);
+    const tira = quadrosDaTira({ quadro: r.quadro, de: g.de, ate: g.ate, fps, ultimo: ultimoQuadro });
+    if (!mesmaTira) {
+      await gravarTira(take, arquivo, tira, fps);
+      // tira nova precisa ser olhada de novo (inclusive a refeita por mudança de versão)
+      r.conferido = false;
+    }
     r.tira = rel;
+    r.tira_versao = VERSAO_DA_TIRA;
     r.tira_segundos = tira.lista.map((q) => r3(q / fps));
-    if (conferidos.includes(g.id) && r.situacao !== 'falhou') r.conferido = true;
+    // só confere a tira que já existia antes desta rodada (a que a pessoa olhou)
+    if (conferidos.includes(g.id) && r.situacao !== 'falhou' && mesmaTira) r.conferido = true;
   }
   gravarGestos(projeto.pasta, { take: assinatura, gestos: resultado });
 

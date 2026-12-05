@@ -287,8 +287,14 @@
         // mãos ("maos": true no cenas.json): quadros crus no take, e a mão na tela no tempo t
         maos: t.maos || [],
         // instante medido de um gesto do roteiro ("gestos" no cenas.json, ./estudio gestos), no
-        // tempo do vídeo; null se o id não existe (o montar reprova antes disso)
-        gesto: function (id) { var g = D.gestos || {}; return typeof g[id] === 'number' ? g[id] : null; },
+        // tempo do vídeo. Id fora da lista para com erro: devolver null faria o efeito disparar no
+        // começo do vídeo sem aviso (t >= null é sempre verdade). O montar reprova o id escrito
+        // no código antes disso; o erro pega o id montado em variável.
+        gesto: function (id) {
+          var g = D.gestos || {};
+          if (typeof g[id] !== 'number') throw new Error('ctx.gesto: não há instante medido para o gesto "' + id + '" na tela ' + t.id + '. Ponha o gesto na lista "gestos" do cenas.json, rode ./estudio gestos e monte de novo.');
+          return g[id];
+        },
         maoEm: function (tempo, qual, segurar) { return maoNaTela(daMao(qual), tempo, segurar, naTela); },
         // o elemento acompanha a mão: centro na palma (ou no ponto pedido), com giro e escala opcionais
         // Sem a mão no quadro, o elemento fica onde a mão foi vista por último (ou onde ela vai

@@ -7,14 +7,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   medirGesto, golpes, trocas, serieDaMao, sinaisDaMao, seguirDuasMaos, validarGestos, conferirGestos, chaveDoPedido,
-  sonsNosGestos, lerInstantes, trechoMedido,
+  sonsNosGestos, lerInstantes, trechoMedido, faixaDoInstante, trechosForaDoTake, travaDosGestos,
 } from '../scripts/lib/gestos.mjs';
 import { validarCenas, gestosCitados } from '../scripts/lib/cenas.mjs';
+import { chamadasDeGesto, gestosForaDaTela } from '../scripts/lib/telas-livres.mjs';
 import { planejarSons } from '../scripts/lib/composicao.mjs';
-import { quadrosDaTira } from '../scripts/comandos/gestos.mjs';
+import { quadrosDaTira, gravarTira } from '../scripts/comandos/gestos.mjs';
+import { ffmpegBin } from '../scripts/lib/ffmpeg.mjs';
 import { GESTOS } from '../scripts/lib/regras.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -259,9 +262,28 @@ test('cenas: gesto errado, trecho longo, mão, direção e ponto reprovam com ex
     { id: 'j', gesto: 'bate', de: 1, ate: 2, quando: 'logo' },
   ];
   const p = validarGestos(ruins).map((x) => x.problema);
-  for (const trecho of ['"gesto" precisa ser', 'o máximo é', '"ate" depois de "de"', '"mao" é', '"direcao" é', 'só de "puxa" e "bate"', '"ponto" é', 'id de gesto repetido', 'só pode ter letras', 'chave desconhecida']) {
+  for (const trecho of ['"gesto" precisa ser', 'o máximo é', '"ate" depois de "de"', '"mao" é', '"direcao" é', 'só de "puxa" e "bate"', '"ponto" é', 'id de gesto repetido', 'só pode ter letras', 'chave desconhecida', 'precisa de "direcao"']) {
     assert.ok(p.some((x) => x.includes(trecho)), `faltou: ${trecho}`);
   }
+});
+
+test('cenas: puxa e bate sem direção reprovam (a ida e a volta se confundem); com direção passam', () => {
+  const sem = validarGestos([{ id: 'a', gesto: 'puxa', de: 1, ate: 2 }, { id: 'b', gesto: 'bate', mao: 'esquerda', de: 3, ate: 4 }]).map((x) => x.problema);
+  assert.equal(sem.filter((x) => x.includes('precisa de "direcao"')).length, 2, JSON.stringify(sem));
+  assert.deepEqual(validarGestos([{ id: 'a', gesto: 'puxa', direcao: 'baixo', de: 1, ate: 2 }, { id: 'b', gesto: 'bate', direcao: 'direita', de: 3, ate: 4 }]), []);
+  // os outros gestos não têm direção
+  assert.deepEqual(validarGestos([{ id: 'c', gesto: 'estala', de: 1, ate: 2 }]), []);
+});
+
+test('bate com direção: a volta do movimento não vira o toque', () => {
+  // ida para a direita (mais rápida) e volta para a esquerda: o toque é a chegada da ida
+  const quadros = trilha(3, (t) => [mao(200 + 300 * suave((t - 1.0) / 0.25) - 300 * suave((t - 1.3) / 0.2), 1000)]);
+  const r = medirGesto(quadros, { id: 'b', gesto: 'bate', direcao: 'direita', de: 0.8, ate: 1.8 }, FPS);
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.ok(Math.abs(r.instante - 1.25) <= 2 / FPS + 1e-6, String(r.instante));
+  // a volta só para (não chega e volta): para a esquerda não há toque
+  const volta = medirGesto(quadros, { id: 'b', gesto: 'bate', direcao: 'esquerda', de: 0.8, ate: 1.8 }, FPS);
+  assert.equal(volta.ok, false, JSON.stringify(volta));
 });
 
 test('cenas: som com "em" e "gesto", gesto que não existe e "depois" sem gesto reprovam', () => {
@@ -290,6 +312,36 @@ window.__telaLivre['t01'] = function (tl, ctx) { var a = ctx.gesto('estalo'), b 
   assert.deepEqual(gestosCitados("ctx.gesto('a'); ctx.gesto(\"b\"); gesto('a')").sort(), ['a', 'b']);
 });
 
+test('ctx.gesto: aceita espaço e crase; id montado no código conta como chamada sem id', () => {
+  const r = chamadasDeGesto("ctx.gesto( 'x' ); ctx.gesto(`y`); ctx.gesto('z'); ctx.gesto (\n 'w'\n)");
+  assert.deepEqual(r.ids.sort(), ['w', 'x', 'y', 'z']);
+  assert.equal(r.semId, 0);
+  const dinamico = chamadasDeGesto('ids.forEach(function (id) { tl.to(el, {}, ctx.gesto(id)); }); ctx.gesto(`g${n}`); ctx.gesto(\'a\' + b)');
+  assert.deepEqual(dinamico.ids, []);
+  assert.equal(dinamico.semId, 3);
+  // "gesto (" num texto da tela, ctx.gestos e outro nome não contam
+  const texto = chamadasDeGesto('<p>Um gesto (simples)</p> ctx.gestos(1); meugesto("q"); ctx.gestoX("q")');
+  assert.deepEqual(texto, { ids: [], semId: 0 });
+});
+
+test('cenas: ctx.gesto com espaço ou crase de um id fora da lista reprova; id em variável avisa', () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-47-'));
+  try {
+    fs.mkdirSync(path.join(pasta, 'telas-livres'));
+    fs.writeFileSync(path.join(pasta, 'telas-livres', 't01.html'), `<div></div><script>window.__telaLivre = window.__telaLivre || {};
+window.__telaLivre['t01'] = function (tl, ctx) { var a = ctx.gesto( 'tapa' ), b = ctx.gesto(\`puxao\`); ['estalo'].forEach(function (id) { ctx.gesto(id); }); };</script>`);
+    const dados = cenas({ telas: [{ id: 't01', tipo: 'livre', campos: { arquivo: 'telas-livres/t01.html', descricao: 'clarão no estalo', entrada: 'propria' }, entra: 2, sai: 4 }] });
+    const r = validarCenas(dados, { pastaProjeto: pasta });
+    const p = r.problemas.map((x) => x.problema);
+    assert.ok(p.some((x) => x.includes("ctx.gesto('tapa')")), JSON.stringify(p));
+    assert.ok(p.some((x) => x.includes("ctx.gesto('puxao')")), JSON.stringify(p));
+    const semId = r.avisos.filter((a) => a.codigo === 'GESTO_SEM_ID_ESCRITO');
+    assert.equal(semId.length, 1, JSON.stringify(r.avisos));
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
 // ---------- medida guardada, sons e tira ----------
 
 test('medida velha: mudou o trecho, o take ou falhou sem instante, o gesto falta', () => {
@@ -314,6 +366,46 @@ test('som preso a um gesto bate no quadro medido, mesmo perto da chegada de uma 
   assert.ok(doGesto.some((s) => s.efeito === 'pop' && Math.abs(s.golpe - 2.5) < 1e-6), JSON.stringify(doGesto));
 });
 
+test('--instante: id= sem valor é erro, não 0 s', () => {
+  assert.deepEqual(lerInstantes('estalo='), { valores: {}, erros: ['estalo='] });
+  assert.deepEqual(lerInstantes('estalo= , tapa=2').erros, ['estalo=']);
+  assert.deepEqual(lerInstantes('tapa=0').valores, { tapa: 0 });
+});
+
+test('--instante: aceito até a folga que a tira mostra, sem passar do fim do take', () => {
+  assert.deepEqual(faixaDoInstante({ de: 2, ate: 3.2 }, 52.5), { de: 2 - GESTOS.folgaS, ate: 3.2 + GESTOS.folgaS });
+  assert.deepEqual(faixaDoInstante({ de: 0.1, ate: 52.4 }, 52.5), { de: 0, ate: 52.5 });
+  // a tira de 4 quadros para cada lado cabe na folga
+  assert.ok(GESTOS.tiraQuadros / FPS <= GESTOS.folgaS);
+});
+
+test('trecho de gesto que passa do fim do take reprova antes de medir', () => {
+  const pedidos = [{ id: 'a', gesto: 'estala', de: 50, ate: 52 }, { id: 'b', gesto: 'estala', de: 59.6, ate: 63.4 }, { id: 'c', gesto: 'estala', de: 51, ate: 52.51 }];
+  assert.deepEqual(trechosForaDoTake(pedidos, 52.5, FPS).map((x) => x.id), ['b']);
+  assert.deepEqual(trechosForaDoTake(pedidos, NaN, FPS), []);
+});
+
+test('prévia e render: gesto sem tira conferida, ou que mudou depois do montar, trava', () => {
+  const pedido = cenas().gestos[0];
+  const chave = chaveDoPedido(pedido);
+  const conferido = { take: 'abc', gestos: { estalo: { chave, situacao: 'medido', instante: 2.5, conferido: true } } };
+  assert.deepEqual(travaDosGestos(conferido, 'abc', [pedido], { estalo: 2.5 }), { faltando: [], semConferir: [], mudaram: [] });
+  const semConferir = { take: 'abc', gestos: { estalo: { chave, situacao: 'medido', instante: 2.5, conferido: false } } };
+  assert.deepEqual(travaDosGestos(semConferir, 'abc', [pedido], { estalo: 2.5 }).semConferir, ['estalo']);
+  // instante mudou depois do montar, ou composição sem registro dos gestos
+  assert.deepEqual(travaDosGestos(conferido, 'abc', [pedido], { estalo: 2.4 }).mudaram, ['estalo']);
+  assert.deepEqual(travaDosGestos(conferido, 'abc', [pedido], null).mudaram, ['estalo']);
+  assert.deepEqual(travaDosGestos(conferido, 'outro', [pedido], { estalo: 2.5 }).faltando, ['estalo']);
+});
+
+test('montar: gesto que a tela usa fora do tempo em que ela está no ar avisa', () => {
+  const telas = [{ id: 't01', tipo: 'livre', entra: 2, sai: 4 }, { id: 't02', tipo: 'livre', entra: 6, sai: 7 }];
+  const livres = { t01: "ctx.gesto('estalo'); ctx.gesto('tapa')", t02: "ctx.gesto('estalo')" };
+  const fora = gestosForaDaTela(telas, livres, { estalo: 2.5, tapa: 4.2 });
+  // tapa em 4,2 s ainda está na saída da t01 (sai + 0,36 s); estalo em 2,5 s está antes da t02
+  assert.deepEqual(fora.map((f) => `${f.tela}:${f.gesto}`), ['t02:estalo']);
+});
+
 test('--instante: id=segundos separados por vírgula; valor errado volta como erro', () => {
   assert.deepEqual(lerInstantes('estalo=15.7, tapa=21.35'), { valores: { estalo: 15.7, tapa: 21.35 }, erros: [] });
   // vírgula separa gestos: "15,7" vira o gesto "estalo=15" e um "7" solto, que volta como erro
@@ -333,9 +425,75 @@ test('tira de quadros: 4 quadros antes e depois, o do gesto no meio; sem instant
   assert.equal(trecho.destaque, -1);
   assert.ok(trecho.lista.length <= 12 && trecho.lista[0] === 777);
   assert.deepEqual(trechoMedido({ de: 0.2, ate: 1 }), { inicio: 0, fim: 1 + GESTOS.folgaS });
+  // a tira não passa do último quadro do take
+  const fim = quadrosDaTira({ quadro: 1574, fps: FPS, ultimo: 1575 });
+  assert.equal(fim.lista[fim.lista.length - 1], 1575);
+  assert.equal(fim.lista[fim.destaque], 1574);
 });
 
-test('motor: ctx.gesto devolve o instante medido; id desconhecido devolve null', () => {
+// Vídeo de teste em que cada quadro N tem uma barra branca na coluna 2N (fundo escuro). Na tira
+// (quadros com 240 px de largura, o dobro), a barra do quadro N fica perto da coluna 4N.
+function temFfmpeg() {
+  const r = spawnSync(ffmpegBin(), ['-hide_banner', '-version'], { encoding: 'utf8' });
+  return r.status === 0;
+}
+function videoNumerado(arquivo) {
+  const fonte = ['-f', 'lavfi', '-i', "nullsrc=s=120x64:r=30:d=2,format=yuv420p,geq=lum='if(between(X,2*N,2*N+1),235,16)':cb=128:cr=128"];
+  for (const codec of [['-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p'], ['-c:v', 'mpeg4', '-q:v', '2']]) {
+    const r = spawnSync(ffmpegBin(), ['-hide_banner', '-y', '-v', 'error', ...fonte, ...codec, arquivo], { encoding: 'utf8' });
+    if (r.status === 0 && fs.existsSync(arquivo)) return;
+  }
+  throw new Error('não consegui gerar o vídeo de teste');
+}
+// O quadro do vídeo que aparece em cada célula da tira: a coluna mais clara da célula.
+function quadrosNaTira(jpg, celulas) {
+  const r = spawnSync(ffmpegBin(), ['-hide_banner', '-v', 'error', '-i', jpg, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(r.status, 0, String(r.stderr));
+  const largura = 240 * celulas;
+  const altura = r.stdout.length / largura;
+  const achados = [];
+  for (let c = 0; c < celulas; c += 1) {
+    let melhor = -1;
+    let coluna = 0;
+    for (let x = 0; x < 240; x += 1) {
+      let soma = 0;
+      for (let y = 20; y < altura - 20; y += 1) soma += r.stdout[y * largura + c * 240 + x];
+      if (soma > melhor) {
+        melhor = soma;
+        coluna = x;
+      }
+    }
+    achados.push(Math.round((coluna - 1.5) / 4));
+  }
+  return achados;
+}
+
+test('tira de quadros no vídeo: cada célula é o quadro da lista e o contorno cai no quadro do gesto', { skip: !temFfmpeg() && 'sem ffmpeg nesta máquina' }, async () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-47-tira-'));
+  try {
+    const video = path.join(pasta, 'take.mp4');
+    videoNumerado(video);
+    // 30 e 32: o primeiro quadro da tira (26 e 28) tem o tempo arredondado para cima em milésimos
+    for (const quadro of [12, 30, 31, 32]) {
+      const tira = quadrosDaTira({ quadro, fps: FPS });
+      const jpg = path.join(pasta, `q${quadro}.jpg`);
+      await gravarTira(video, jpg, tira, FPS);
+      const vistos = quadrosNaTira(jpg, tira.lista.length);
+      assert.deepEqual(vistos, tira.lista, `quadro ${quadro}`);
+      assert.equal(vistos[tira.destaque], quadro);
+    }
+    // tira de falha (quadros espaçados), começando num quadro de tempo arredondado para cima
+    const falha = quadrosDaTira({ quadro: undefined, de: 26 / FPS, ate: 1.8, fps: FPS });
+    assert.ok(falha.passo > 1);
+    const jpg = path.join(pasta, 'falha.jpg');
+    await gravarTira(video, jpg, falha, FPS);
+    assert.deepEqual(quadrosNaTira(jpg, falha.lista.length), falha.lista);
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+test('motor: ctx.gesto devolve o instante medido; id desconhecido para com erro (não vira o começo do vídeo)', () => {
   const tela = { id: 't01', sel: '#tela-t01', tipo: 'livre', entrada: 0, entra: 0, sai: 2, itens: [], barra: null, faixa: 0, entradaPropria: true, camada: 'frente' };
   const D = { duracao: 10, faixas: [], zoom: [], zoomOrigem: null, legendas: [], telas: [tela], gancho: { fim: 0 }, cta: null, efeitos: [], serie: null, ease: 'none', maosBuraco: 0.2, gestos: { estalo: 15.7 } };
   const tl = new Proxy({}, { get: (_, nome) => (nome === 'then' ? undefined : () => tl) });
@@ -353,7 +511,7 @@ test('motor: ctx.gesto devolve o instante medido; id desconhecido devolve null',
   caixa.window.__telaLivre = { t01: (_tl, c) => { ctx = c; } };
   vm.runInNewContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
   assert.equal(ctx.gesto('estalo'), 15.7);
-  assert.equal(ctx.gesto('tapa'), null);
+  assert.throws(() => ctx.gesto('tapa'), (e) => e.message.includes('"tapa"') && e.message.includes('./estudio gestos'));
 });
 
 test('guias: quem monta sabe medir o gesto e o avaliador confere o efeito no gesto', () => {

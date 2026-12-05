@@ -188,6 +188,69 @@ export function intervaloNoAr(tela) {
   return { inicio: noQuadro(Math.max(0, tela.entra - RITMO.antecipacaoCardS)), fim: noQuadro(tela.sai + TELA_LIVRE.saidaS) };
 }
 
+// As chamadas de gesto(...) no código de uma tela livre (ctx.gesto('id'), com espaço, aspas
+// simples, duplas ou crase). Devolve { ids, semId }: ids escritos no código e quantas chamadas de
+// ctx.gesto têm o id montado no código (variável, conta, crase com ${...}), que o estúdio não
+// consegue conferir antes de montar. Leitura caractere a caractere, sem expressão regular.
+const LETRA_DE_NOME = (ch) => Boolean(ch) && ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch === '_' || ch === '$');
+const ESPACO = (ch) => ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r';
+export function chamadasDeGesto(conteudo) {
+  const texto = String(conteudo || '');
+  const ids = new Set();
+  let semId = 0;
+  const nome = 'gesto';
+  let i = texto.indexOf(nome);
+  while (i !== -1) {
+    const antes = texto[i - 1];
+    let j = i + nome.length;
+    if (!LETRA_DE_NOME(antes) && !LETRA_DE_NOME(texto[j])) {
+      while (ESPACO(texto[j])) j += 1;
+      if (texto[j] === '(') {
+        j += 1;
+        while (ESPACO(texto[j])) j += 1;
+        const aspa = texto[j];
+        let id = null;
+        if (aspa === "'" || aspa === '"' || aspa === '`') {
+          const fim = texto.indexOf(aspa, j + 1);
+          if (fim !== -1) {
+            let k = fim + 1;
+            while (ESPACO(texto[k])) k += 1;
+            const escrito = texto.slice(j + 1, fim);
+            if (texto[k] === ')' && !(aspa === '`' && escrito.includes('${'))) id = escrito;
+          }
+        }
+        if (id !== null) ids.add(id);
+        // só conta como chamada sem id a de um método (ctx.gesto(x)): "gesto (" num texto da tela não é
+        else if (antes === '.') semId += 1;
+      }
+    }
+    i = texto.indexOf(nome, i + nome.length);
+  }
+  return { ids: [...ids], semId };
+}
+
+// Ids citados em ctx.gesto('id') no código de uma tela livre.
+export function gestosCitados(conteudo) {
+  return chamadasDeGesto(conteudo).ids;
+}
+
+// Gestos que uma tela livre usa (ctx.gesto) e que acontecem com a tela fora do ar: o efeito
+// aconteceria com a tela invisível. livres: { idDaTela: código }; instantes: { idDoGesto: s }.
+// Devolve [{ tela, gesto, instante, no_ar: [inicio, fim] }].
+export function gestosForaDaTela(telas, livres, instantes) {
+  const fora = [];
+  for (const tela of telas || []) {
+    if (tela.tipo !== 'livre' || typeof tela.entra !== 'number' || typeof tela.sai !== 'number') continue;
+    const no = intervaloNoAr(tela);
+    for (const id of gestosCitados(livres[tela.id] || '')) {
+      const t = instantes[id];
+      if (typeof t !== 'number') continue;
+      if (t < no.inicio - 1e-3 || t > no.fim + 1e-3) fora.push({ tela: tela.id, gesto: id, instante: t, no_ar: [no.inicio, no.fim] });
+    }
+  }
+  return fora;
+}
+
 // Confere o HTML de uma tela livre. Devolve a lista de problemas (vazia = aprovado).
 // entradaPropria: a tela faz a própria chegada, então precisa registrar a animação.
 export function conferirFragmento(conteudo, idDaTela, { entradaPropria = false } = {}) {

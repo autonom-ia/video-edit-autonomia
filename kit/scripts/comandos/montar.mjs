@@ -10,8 +10,8 @@ import { montarComposicao, htmlDosSons, jsonParaScript } from '../lib/composicao
 import { estiloCss } from '../lib/amostra.mjs';
 import { escaparHtml, preencher } from '../lib/texto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree } from '../lib/telas-livres.mjs';
-import { MIDIA, RITMO, RECORTE, FAIXA, TELA_LIVRE } from '../lib/regras.mjs';
+import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree, gestosForaDaTela } from '../lib/telas-livres.mjs';
+import { MIDIA, RITMO, RECORTE, FAIXA, TELA_LIVRE, GESTOS } from '../lib/regras.mjs';
 import { lerRosto, legendaSugerida, conferirLegendaNoRosto, origemDoZoom, rostoMedido } from '../lib/rosto.mjs';
 import { arquivosDoEfeito } from '../lib/efeitos.mjs';
 import { conferirRecortes, assinaturaDoTake, medidasDaPessoa, cenaForaDoTake } from '../lib/recorte.mjs';
@@ -214,6 +214,8 @@ export default async function montar({ opcoes }) {
   const medidaDosGestos = pedidosDeGesto.length ? conferirGestos(lerGestos(projeto.pasta), assinaturaDoTake(take), pedidosDeGesto) : { instantes: {}, faltando: [], semConferir: [] };
   if (medidaDosGestos.faltando.length) reprovado('GESTOS_FALTANDO', { gestos: medidaDosGestos.faltando });
   const avisosDosGestos = medidaDosGestos.semConferir.length ? [aviso('GESTO_SEM_CONFERIR', { gestos: medidaDosGestos.semConferir })] : [];
+  const gestosSemTela = gestosForaDaTela(dados.telas, deArquivo.livres, medidaDosGestos.instantes);
+  if (gestosSemTela.length) avisosDosGestos.push(aviso('GESTO_FORA_DA_TELA', { gestos: gestosSemTela }));
   const medidas = medidasDaPessoa(projeto.arq(RECORTE.pasta), assinaturaDoTake(take));
   const rosto = lerRosto(projeto.arq('rosto.json'), assinaturaDoTake(take));
   const avisosDoRosto = [];
@@ -261,6 +263,8 @@ export default async function montar({ opcoes }) {
   escreverTexto(path.join(comp, 'index.html'), html);
   escreverJson(path.join(comp, 'sons.json'), montagem.sons);
   escreverJson(path.join(comp, 'legendas.json'), montagem.legendas.arquivo);
+  // os instantes de gesto com que esta composição foi montada: a prévia e o render conferem
+  escreverJson(path.join(comp, GESTOS.arquivo), medidaDosGestos.instantes);
   mudarEtapa(projeto, 'montagem');
   return {
     ok: true,

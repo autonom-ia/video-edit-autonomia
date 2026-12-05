@@ -403,6 +403,9 @@ export function validarGestos(lista) {
     else if (g.ate - g.de > GESTOS.trechoMaxS + 1e-6) problemas.push({ onde, problema: `trecho de ${(g.ate - g.de).toFixed(2)} s; o máximo é ${GESTOS.trechoMaxS} s. Trecho curto, em volta da fala do gesto, evita achar outro movimento` });
     if (g.mao !== undefined && !MAOS_DO_GESTO.includes(g.mao)) problemas.push({ onde, problema: `"mao" é ${MAOS_DO_GESTO.join(', ')} (esquerda e direita da tela)` });
     if (tipo && !tipo.movimento && (g.direcao !== undefined || g.ponto !== undefined)) problemas.push({ onde, problema: '"direcao" e "ponto" são só de "puxa" e "bate"' });
+    // Sem direção, a ida e a volta do mesmo movimento viram um golpe só e o quadro sai do lado
+    // errado (cerca de 10 quadros fora) com nota alta. A direção vem de olhar os quadros do trecho.
+    if (tipo && tipo.movimento && g.direcao === undefined) problemas.push({ onde, problema: `"${g.gesto}" precisa de "direcao" (${Object.keys(DIRECOES).join(', ')}: para onde a mão anda na tela no gesto). Sem ela, a ida e a volta do movimento se confundem e o quadro sai errado. Olhe os quadros do trecho (./estudio quadros) para dizer a direção e a mão` });
     if (g.direcao !== undefined && !Object.keys(DIRECOES).includes(g.direcao)) problemas.push({ onde, problema: `"direcao" é ${Object.keys(DIRECOES).join(', ')} (para onde a mão anda na tela)` });
     if (g.ponto !== undefined && !PONTOS_DO_GOLPE.includes(g.ponto)) problemas.push({ onde, problema: '"ponto" é "inicio" (quando o movimento começa) ou "fim" (quando ele para ou bate)' });
   });
@@ -412,6 +415,16 @@ export function validarGestos(lista) {
 // O que define a medida de um gesto: mudou qualquer um, a medida guardada está velha.
 export function chaveDoPedido(g) {
   return JSON.stringify([g.gesto, g.de, g.ate, g.mao || 'qualquer', g.direcao || null, g.ponto || null]);
+}
+
+// O que a prévia e o render exigem: todo gesto com instante e com a tira conferida, e a composição
+// montada com esses mesmos instantes. "usados" são os instantes que o último montar gravou
+// (comp/gestos.json); null quando não há registro. Devolve { faltando, semConferir, mudaram }.
+export function travaDosGestos(guardado, assinatura, pedidos, usados) {
+  const { instantes, faltando, semConferir } = conferirGestos(guardado, assinatura, pedidos);
+  const daComp = usados && typeof usados === 'object' ? usados : {};
+  const mudaram = Object.keys(instantes).filter((id) => !(typeof daComp[id] === 'number' && Math.abs(daComp[id] - instantes[id]) < 1e-3));
+  return { faltando, semConferir, mudaram };
 }
 
 // Confere o gestos.json contra o take e o roteiro. Devolve:
@@ -458,7 +471,9 @@ export function lerInstantes(texto) {
     if (!p) continue;
     const i = p.indexOf('=');
     const id = i > 0 ? p.slice(0, i).trim() : '';
-    const valor = i > 0 ? Number(p.slice(i + 1).trim()) : NaN;
+    const textoDoValor = i > 0 ? p.slice(i + 1).trim() : '';
+    // Number('') é 0: "estalo=" sem valor seria 0 s
+    const valor = textoDoValor ? Number(textoDoValor) : NaN;
     if (!id || !Number.isFinite(valor) || valor < 0) erros.push(p);
     else valores[id] = valor;
   }
@@ -480,6 +495,20 @@ export function lerMaosDosGestos(pastaProjeto) {
 
 export function gravarMaosDosGestos(pastaProjeto, dados) {
   escreverJson(path.join(pastaProjeto, GESTOS.arquivoDasMaos), dados);
+}
+
+// Onde um instante dado à mão (--instante) pode cair: o trecho do roteiro com a folga da medida
+// dos dois lados (a tira de quadros mostra até ela), sem passar do fim da imagem do take.
+export function faixaDoInstante(g, duracaoDaImagem) {
+  const fim = Number.isFinite(duracaoDaImagem) && duracaoDaImagem > 0 ? duracaoDaImagem : Infinity;
+  return { de: Math.max(0, Math.round((g.de - GESTOS.folgaS) * 1000) / 1000), ate: Math.min(fim, Math.round((g.ate + GESTOS.folgaS) * 1000) / 1000) };
+}
+
+// Gestos cujo trecho passa do fim da imagem do take (meio quadro de tolerância). Devolve
+// [{ id, de, ate }]; o comando reprova em vez de medir um trecho que não existe.
+export function trechosForaDoTake(pedidos, duracaoDaImagem, fps) {
+  if (!(Number.isFinite(duracaoDaImagem) && duracaoDaImagem > 0)) return [];
+  return (pedidos || []).filter((g) => num(g.ate) && g.ate > duracaoDaImagem + 0.5 / fps).map((g) => ({ id: g.id, de: g.de, ate: g.ate }));
 }
 
 // O trecho do take que a medida das mãos cobre para um gesto: o do roteiro com folga dos dois lados.
