@@ -8,12 +8,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  FONTE_SWIFT, OPCOES_SWIFT, MOTORES, motorDoProjeto, escolherMotor, pedidoQueVale, troncoForaDasCenas, relatoDoTronco, lerTrechosDoTronco, troncoNaCena, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe,
+  FONTE_SWIFT, OPCOES_SWIFT, MOTORES, motorDoProjeto, escolherMotor, pedidoQueVale, macIndisponivel, motorParaGuardar, troncoForaDasCenas, relatoDoTronco, lerTrechosDoTronco, troncoNaCena, troncoDaCena, jeitoMudou, passoDaPlaca, placaServe,
   reduzirAlfa, argumentosDeLeitura, argumentosDeGravacao, encadear, erroDaFila, versaoDoPrograma, caminhoDoPrograma,
   temFerramentasDaApple, pastaDasFerramentas, tentarDeNovo,
 } from '../scripts/lib/recorte-mac.mjs';
 import { RECORTE_MAC, MASTER } from '../scripts/lib/regras.mjs';
 import { pessoaNoAlfa, AMOSTRA_ALFA, filtroDaTira, tiraDoTrecho, TIRA } from '../scripts/lib/recorte.mjs';
+import { ffmpegBin } from '../scripts/lib/ffmpeg.mjs';
 
 test('motor: o recorte do Mac é opção; sem pedir, é o de sempre em todo computador', () => {
   // sem pedir, nem o Mac com as ferramentas usa o recorte do Mac (orelha e cabelo ainda piscam mais)
@@ -50,6 +51,25 @@ test('--motor mac onde o Mac não está disponível não apaga o recorte do Mac 
   // --motor padrao vale sempre
   assert.equal(pedidoQueVale({ pedido: 'padrao', motor: 'padrao' }), 'padrao');
   assert.equal(pedidoQueVale({ pedido: '', motor: 'padrao' }), '');
+});
+
+test('--motor mac onde o Mac não está: avisa sempre, mesmo com tudo pronto, e não grava o Mac', () => {
+  // o aviso não depende de haver cena a fazer (com tudo pronto, a rodada respondia ok calada)
+  assert.equal(macIndisponivel({ escolha: 'mac', motivo: 'sistema' }), 'sistema');
+  assert.equal(macIndisponivel({ escolha: 'mac', motivo: 'sem_ferramentas' }), 'sem_ferramentas');
+  assert.equal(macIndisponivel({ escolha: 'mac', motivo: '' }), '');
+  assert.equal(macIndisponivel({ escolha: 'padrao', motivo: 'pedido' }), '');
+  assert.equal(macIndisponivel({ escolha: '', motivo: '' }), '');
+  // pedir o Mac num computador sem ele não grava 'mac' no manifesto (era o defeito da revisão)
+  assert.equal(motorParaGuardar({ escolha: 'mac', motivo: 'sem_ferramentas', guardado: undefined }), '');
+  assert.equal(motorParaGuardar({ escolha: 'mac', motivo: 'sistema', guardado: undefined }), '');
+  // o Mac está aqui: fica guardado (também quando o Swift não compilou: o estúdio tenta de novo depois)
+  assert.equal(motorParaGuardar({ escolha: 'mac', motivo: '', guardado: undefined }), 'mac');
+  // a escolha feita antes num Mac não some por abrir o projeto num computador sem ele
+  assert.equal(motorParaGuardar({ escolha: 'mac', motivo: 'sistema', guardado: 'mac' }), 'mac');
+  // --motor padrao apaga; sem escolha, nada
+  assert.equal(motorParaGuardar({ escolha: 'padrao', motivo: 'pedido', guardado: 'mac' }), '');
+  assert.equal(motorParaGuardar({ escolha: '', motivo: '', guardado: undefined }), '');
 });
 
 test('tronco fora: trecho que não cai em nenhuma cena recortada é avisado', () => {
@@ -223,6 +243,14 @@ test('fila de programas: a saída de um entra no próximo, e a falha diz onde fo
 
   const sumiu = await encadear([{ nome: 'nao-existe', comando: path.join(os.tmpdir(), 'programa-que-nao-existe-49'), argumentos: [] }]);
   assert.equal(sumiu.ok, false);
+  assert.equal(sumiu.tempoEsgotado, false);
+
+  // tempo esgotado: a falha diz que foi o tempo (antes saía só "saiu com -1")
+  const lenta = await encadear([{ nome: 'lenta', comando: node, argumentos: ['-e', 'setTimeout(() => {}, 30000)'] }], { timeoutMs: 300 });
+  assert.equal(lenta.ok, false);
+  assert.equal(lenta.tempoEsgotado, true);
+  assert.ok(erroDaFila(lenta).includes('tempo esgotado'), erroDaFila(lenta));
+  assert.ok(!erroDaFila(ruim).includes('tempo esgotado'));
 });
 
 test('o programa do Mac vem com o estúdio e o cache muda quando ele muda', () => {
@@ -270,6 +298,42 @@ test('tira de perto: 6 quadros do meio da cena, cabeça e tronco dentro do quadr
   const comTrilha = filtroDaTira({ topo: 460, esquerda: 400, direita: 730, trilha: [{ t: 0, topo: 460, esquerda: 400, direita: 730 }, { t: 4, topo: 600, esquerda: 500, direita: 830 }] }, 240);
   assert.ok(comTrilha.cabeca.x > t.cabeca.x);
   assert.ok(tiraDoTrecho(path.join('p', 'recorte'), 'c03').endsWith(path.join('recorte', 'c03-tira.jpg')));
+});
+
+// A tira serve para achar piscada de UM quadro: os 6 quadros têm de ser seguidos e distintos de
+// verdade. O WebM guarda o tempo em milissegundos (0, 33, 67…); sem dar tempo exato de 30 fps depois
+// do trim, o fundo a 30 fps caía em 66,67 ms e o overlay repetia o quadro anterior (saía 12,13,13,15…).
+const ffmpegComVp9 = (() => {
+  const r = spawnSync(ffmpegBin(), ['-hide_banner', '-encoders'], { encoding: 'utf8' });
+  return r.status === 0 && String(r.stdout).includes('libvpx-vp9');
+})();
+test('tira de perto de verdade: 6 quadros seguidos e distintos, na cabeça e no tronco', { skip: !ffmpegComVp9 && 'sem ffmpeg com VP9' }, () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'recorte-tira-'));
+  try {
+    const L = 360;
+    const A = 640;
+    const n = 30;
+    const video = path.join(pasta, 'numerado.webm');
+    // cada quadro inteiro num tom de cinza que diz o número dele (20 + 7 × quadro), em WebM VP9 com alfa
+    // como o recorte grava
+    execFileSync(ffmpegBin(), ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=black:s=${L}x${A}:r=${MASTER.fps}:d=1,format=gray,geq=lum='20+N*7'`, '-c:v', 'libvpx-vp9', '-lossless', '1', '-pix_fmt', 'yuva420p', video]);
+    const t = filtroDaTira({ topo: 100, esquerda: 120, direita: 240 }, n, { largura: L, altura: A, fps: MASTER.fps });
+    const img = execFileSync(ffmpegBin(), ['-v', 'error', '-c:v', 'libvpx-vp9', '-i', video, '-filter_complex', t.filtro, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']);
+    const W = t.largura;
+    const H = img.length / W;
+    assert.equal(H, 2 * t.alturaCabeca + 2 * TIRA.separacao + t.alturaTronco);
+    const quadro = (x, y) => Math.round((img[Math.round(y) * W + Math.round(x)] - 20) / 7);
+    const esperado = Array.from({ length: t.quadros }, (_, k) => t.inicio + k);
+    const sep = TIRA.separacao;
+    const wc = (W - (TIRA.colunas - 1) * sep) / TIRA.colunas;
+    const cabeca = esperado.map((_, k) => quadro((k % TIRA.colunas) * (wc + sep) + wc / 2, Math.floor(k / TIRA.colunas) * (t.alturaCabeca + sep) + t.alturaCabeca / 2));
+    const wt = (W - (t.quadros - 1) * sep) / t.quadros;
+    const tronco = esperado.map((_, k) => quadro(k * (wt + sep) + wt / 2, H - t.alturaTronco / 2));
+    assert.deepEqual(cabeca, esperado, `cabeça ${cabeca}`);
+    assert.deepEqual(tronco, esperado, `tronco ${tronco}`);
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
 });
 
 // ---------------------------------------------------------------- programa de verdade (só Mac)

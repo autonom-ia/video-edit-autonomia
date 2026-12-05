@@ -97,21 +97,38 @@ func mascaraDoVision(_ pb: CVPixelBuffer, _ l: Int, _ a: Int) -> [UInt8] {
   return out
 }
 
-// Movimento de cada ponto do quadro "de" até o quadro "para" (em pixels): de(p) ~ para(p + fluxo).
+// Movimento de cada ponto do quadro "de" até cada quadro de "paras" (em pixels): de(p) ~ para(p + fluxo).
 // A revisão 1 do Vision leva centésimos de segundo; a 2 levava segundos por par.
-func fluxo(_ de: CVPixelBuffer, _ para: CVPixelBuffer, _ l: Int, _ a: Int) -> (x: [Float], y: [Float]) {
-  let r = VNGenerateOpticalFlowRequest(targetedCVPixelBuffer: para, options: [:])
-  r.revision = VNGenerateOpticalFlowRequestRevision1
-  r.computationAccuracy = .medium
-  r.outputPixelFormat = kCVPixelFormatType_TwoComponent32Float
-  do {
-    try VNImageRequestHandler(cvPixelBuffer: de, options: [:]).perform([r])
-  } catch {
-    falhar("o movimento do macOS falhou: \(error.localizedDescription)")
+// Os pedidos ao Vision vão um de cada vez, nesta thread: cada pedido de movimento cria uma VNSession,
+// e o Vision guarda as sessões numa lista que não aguenta duas threads ao mesmo tempo. Com os 4 em
+// paralelo (concurrentPerform), de vez em quando o programa caía com SIGABRT (NSMutableArray
+// removeObjectsAtIndexes, PR #54). Os 4 num perform só também não serve: o resultado de um pedido
+// virava ponteiro solto (SIGSEGV). Só a leitura do resultado, que é memória do CoreVideo, vai em paralelo.
+func fluxos(_ de: CVPixelBuffer, _ paras: [CVPixelBuffer], _ l: Int, _ a: Int) -> [(x: [Float], y: [Float])] {
+  if paras.isEmpty { return [] }
+  let saidas = paras.map { para -> CVPixelBuffer? in
+    let r = VNGenerateOpticalFlowRequest(targetedCVPixelBuffer: para, options: [:])
+    r.revision = VNGenerateOpticalFlowRequestRevision1
+    r.computationAccuracy = .medium
+    r.outputPixelFormat = kCVPixelFormatType_TwoComponent32Float
+    do {
+      try VNImageRequestHandler(cvPixelBuffer: de, options: [:]).perform([r])
+    } catch {
+      falhar("o movimento do macOS falhou: \(error.localizedDescription)")
+    }
+    return r.results?.first?.pixelBuffer
   }
+  var resultado = [(x: [Float], y: [Float])](repeating: ([], []), count: saidas.count)
+  resultado.withUnsafeMutableBufferPointer { destino in
+    DispatchQueue.concurrentPerform(iterations: saidas.count) { k in destino[k] = lerFluxo(saidas[k], l, a) }
+  }
+  return resultado
+}
+
+func lerFluxo(_ saida: CVPixelBuffer?, _ l: Int, _ a: Int) -> (x: [Float], y: [Float]) {
   var fx = [Float](repeating: 0, count: l * a)
   var fy = [Float](repeating: 0, count: l * a)
-  guard let o = r.results?.first?.pixelBuffer else { return (fx, fy) }
+  guard let o = saida else { return (fx, fy) }
   CVPixelBufferLockBaseAddress(o, .readOnly)
   defer { CVPixelBufferUnlockBaseAddress(o, .readOnly) }
   let ol = CVPixelBufferGetWidth(o)
@@ -584,7 +601,7 @@ func firmar(_ t: Int, _ brutos: [Int: Bruto]) -> Firme {
   let b = brutos[t]!
   var soma = b.mascara
   var peso = [Float](repeating: 1, count: N)
-  // vizinhos que valem (sem corte de cena no meio) e o movimento até cada um, os quatro ao mesmo tempo
+  // vizinhos que valem (sem corte de cena no meio) e o movimento até cada um (o Vision, um de cada vez)
   var vizinhos: [(Bruto, Float)] = []
   for (passo, p) in [(-2, Float(0.35)), (-1, 0.8), (1, 0.8), (2, 0.35)] {
     guard let b2 = brutos[t + passo] else { continue }
@@ -592,12 +609,9 @@ func firmar(_ t: Int, _ brutos: [Int: Bruto]) -> Firme {
     for i in 0..<(L2 * A2) { dif += abs(b.cinza[i] - b2.cinza[i]) }
     if dif / Float(L2 * A2) <= 9 { vizinhos.append((b2, p)) }
   }
-  var fluxos = [(x: [Float], y: [Float])](repeating: ([], []), count: vizinhos.count)
-  fluxos.withUnsafeMutableBufferPointer { saida in
-    DispatchQueue.concurrentPerform(iterations: vizinhos.count) { k in saida[k] = fluxo(b.meio, vizinhos[k].0.meio, L2, A2) }
-  }
+  let movimentos = fluxos(b.meio, vizinhos.map { $0.0.meio }, L2, A2)
   for (k, (b2, p)) in vizinhos.enumerated() {
-    let (fx, fy) = fluxos[k]
+    let (fx, fy) = movimentos[k]
     var erro = [Float](repeating: 0, count: L2 * A2)
     b2.cinza.withUnsafeBufferPointer { c2 in
       erro.withUnsafeMutableBufferPointer { erro in

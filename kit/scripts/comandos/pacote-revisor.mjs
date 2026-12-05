@@ -118,8 +118,11 @@ export default async function pacoteRevisor({ opcoes }) {
     let prontos = [];
     try {
       if (cenas && fs.existsSync(take)) prontos = conferirRecortes(projeto.pasta, cenas.cenas || [], assinaturaDoTake(take)).prontos;
-    } catch {
-      avisos.push(aviso('PACOTE_INCOMPLETO', { falta: 'recorte/manifesto.json (rode ./estudio recortar)' }));
+    } catch (erro) {
+      // só o manifesto quebrado vira "rode o recortar"; outro erro (take ilegível, permissão) vai com
+      // a causa, para não sumir
+      if (erro && erro.codigo === 'ARQUIVO_INVALIDO') avisos.push(aviso('PACOTE_INCOMPLETO', { falta: 'recorte/manifesto.json (rode ./estudio recortar)' }));
+      else avisos.push(aviso('PACOTE_INCOMPLETO', { falta: 'tiras do recorte', detalhe: `${(erro && erro.message) || String(erro)}${erro && erro.dados ? ` ${JSON.stringify(erro.dados)}` : ''}` }));
     }
     for (const t of prontos) copiarSeExiste(tiraDoTrecho(pastaRecorte, t.id), path.join(pasta, `tira-recorte-${t.id}.jpg`), null, 'tira do recorte');
     // A conferência da boca contra a voz (feita na prévia): o avaliador olha o que a medida não pega.
