@@ -397,7 +397,9 @@
 
   // ---------- sombra de contato na mão ----------
 
-  var OSSOS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
+  // A sombra fica na palma e no começo dos dedos (até a segunda junta): na ponta dos dedos, que
+  // borra no gesto, a forma pelos pontos passa da mão de verdade e a sombra mancharia o objeto.
+  var OSSOS_DA_SOMBRA = [[0, 1, 2], [0, 5, 6], [9, 10], [13, 14], [0, 17, 18]];
   // Onde vai a sombra: o meio (x, y) e os raios. Sem x e y, embaixo do objeto apoiado na palma.
   var lugarDaSombra = function (m, op) {
     op = op || {};
@@ -405,8 +407,8 @@
     var rx = op.raio || 0.55 * l;
     return { x: op.x === undefined ? p[0] : op.x, y: op.y === undefined ? p[1] : op.y, rx: rx, ry: op.raioY || 0.32 * rx, rad: op.rad || 0, forca: op.forca === undefined ? 1 : op.forca };
   };
-  // Desenha a sombra no canvas g, só onde está a mão (a forma dela pelos 21 pontos): ela escurece a
-  // pele embaixo do objeto, não a roupa. m: a mão, na mesma moldura do canvas.
+  // Desenha a sombra no canvas g, só onde está a mão (a palma e o começo dos dedos, pelos pontos):
+  // ela escurece a pele embaixo do objeto, não a roupa. m: a mão, na mesma moldura do canvas.
   var sombraNaMao = function (g, m, op) {
     if (!m) return null;
     var s = lugarDaSombra(m, op);
@@ -423,8 +425,8 @@
       // só onde está a mão
       var P = m.pontos, larg = larguraDaMao(m);
       h.globalCompositeOperation = 'destination-in'; h.filter = 'blur(3px)';
-      h.fillStyle = '#fff'; h.strokeStyle = '#fff'; h.lineCap = 'round'; h.lineJoin = 'round'; h.lineWidth = larg * 0.3;
-      h.beginPath(); OSSOS.forEach(function (o) { h.moveTo(P[o[0]][0], P[o[0]][1]); for (var i = 1; i < o.length; i++) h.lineTo(P[o[i]][0], P[o[i]][1]); }); h.stroke();
+      h.fillStyle = '#fff'; h.strokeStyle = '#fff'; h.lineCap = 'round'; h.lineJoin = 'round'; h.lineWidth = larg * 0.22;
+      h.beginPath(); OSSOS_DA_SOMBRA.forEach(function (o) { h.moveTo(P[o[0]][0], P[o[0]][1]); for (var i = 1; i < o.length; i++) h.lineTo(P[o[i]][0], P[o[i]][1]); }); h.stroke();
       h.beginPath(); [0, 1, 5, 9, 13, 17].forEach(function (i, k) { if (k) h.lineTo(P[i][0], P[i][1]); else h.moveTo(P[i][0], P[i][1]); }); h.closePath(); h.fill(); h.stroke();
       h.globalCompositeOperation = 'source-over'; h.filter = 'none';
     }
