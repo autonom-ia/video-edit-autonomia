@@ -247,6 +247,25 @@ export const TELA_LIVRE = Object.freeze({
 // presencaMinima: abaixo disto, o comando avisa que a mão quase não apareceu no trecho.
 export const MAOS = Object.freeze({ arquivo: 'maos.json', buracoS: 0.2, presencaMinima: 0.5 });
 
+// Mão na frente do objeto (tela livre com "mao_na_frente"): o vídeo só da mão, o recorte da pessoa
+// multiplicado pela máscara da mão, desenhada pelos pontos em meia resolução (540 x 960).
+// forma: medidas em partes da largura da palma (junta do indicador à do mindinho). Raio do dedo e
+// do polegar, folga da palma, raio e comprimento do punho, rampa da borda e o maior vão fechado
+// preenchido (em partes da largura ao quadrado). Conferidas no take do Reel "Franquia em 5 segundos"
+// contra a máscara por cor da pele que aquele Reel usou (kit/testes/mao-na-frente.test.mjs).
+// guiado: o filtro que encosta a borda da máscara na borda da imagem (sem regra de cor).
+// someS: depois do buraco das mãos, a mão perdida some nesse tempo, em vez de sumir de uma vez.
+export const MAO_NA_FRENTE = Object.freeze({
+  lados: Object.freeze(['ambas', 'maior', 'esquerda', 'direita']),
+  largura: 540,
+  altura: 960,
+  someS: 0.1,
+  sufixo: '-mao',
+  forma: Object.freeze({ dedo: 0.13, polegar: 0.17, palma: 0.15, punho: 0.4, punhoComprimento: 0.35, borda: 0.05, vaoMaximo: 0.3 }),
+  // a borda encosta na imagem (filtro guiado): janela de 2 x 6 + 1 px na máscara de 540 x 960
+  guiado: Object.freeze({ raio: 6, eps: 0.002 }),
+});
+
 // Plugins do GSAP que a tela livre pode usar. O montar copia só os que a tela cita.
 export const PLUGINS_GSAP = Object.freeze([
   'CustomEase', 'CustomBounce', 'CustomWiggle', 'DrawSVGPlugin', 'EasePack', 'Flip', 'MorphSVGPlugin',
