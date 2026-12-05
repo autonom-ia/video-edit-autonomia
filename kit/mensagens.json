@@ -377,7 +377,35 @@
   },
   "RECORTE_FALHOU": {
     "texto": "Não consegui recortar a pessoa do fundo.",
-    "acao": "Veja dados.detalhe. Na primeira vez o recorte baixa um modelo (~170 MB) e precisa de internet. Tente de novo; se repetir, troque o efeito por um que não precise de recorte."
+    "acao": "Veja dados.detalhe. Na primeira vez o recorte de sempre baixa um modelo (~170 MB) e precisa de internet. Tente de novo. No Mac, se o erro vier do recorte do Mac, rode de novo com --motor padrao. Se repetir, troque o efeito por um que não precise de recorte."
+  },
+  "RECORTE_CAMERA_MEXEU": {
+    "texto": "O fundo do vídeo muda de um momento para outro (câmera na mão ou luz mudando). O recorte saiu firme, mas a borda usa só a cor da pessoa.",
+    "acao": "Siga normalmente. Confira orelha, cabelo e barra da camiseta na tira de quadros (régua do revisor). Na próxima gravação, sugira apoiar o celular em algo firme (guia de gravação)."
+  },
+  "RECORTE_MAC_INDISPONIVEL": {
+    "texto": "Usei o recorte de sempre nas cenas que faltavam: o recorte firme do Mac não está disponível neste computador. Os recortes do Mac já prontos continuam valendo.",
+    "acao": "Siga normalmente, sem pedir nada ao aluno: o recorte de sempre funciona. Confira orelha, cabelo e barra da camiseta na tira de quadros. dados.motivo: sem_ferramentas (faltam as ferramentas de programador da Apple; não peça para instalar, e rodar de novo com --motor mac não muda nada), sistema (não é Mac; --motor mac não muda nada), nao_compilou (o Swift não compilou; o estúdio tenta de novo sozinho depois de algumas horas ou quando as ferramentas da Apple mudam, e na hora com --motor mac. Se dados.detalhe falar da licença do Xcode, ela é aceita abrindo o Xcode uma vez; se repetir, avise quem mantém o estúdio com dados.detalhe)."
+  },
+  "RECORTE_FUNDO_FALHOU": {
+    "texto": "Não consegui olhar o fundo do vídeo inteiro. O recorte saiu firme, mas a borda usa só a cor da pessoa.",
+    "acao": "Siga normalmente. Confira orelha, cabelo e barra da camiseta na tira de quadros. Se repetir em outros vídeos, avise quem mantém o estúdio com dados.detalhe."
+  },
+  "RECORTE_TRONCO_SEM_MAC": {
+    "texto": "O conserto da camiseta só existe no recorte firme do Mac (--motor mac); aqui ele não foi feito.",
+    "acao": "Não diga que consertou. No Mac, rode de novo com --motor mac --tronco (veja guias/camadas.md: o recorte do Mac ainda pisca mais na orelha e no cabelo). Fora dele, confira a tira: se a camiseta ainda fura, troque o efeito daquele trecho por um que não recorte a pessoa, ou siga e conte ao aluno na prévia."
+  },
+  "RECORTE_TRONCO_FORA": {
+    "texto": "Um trecho do --tronco não cai em nenhuma cena recortada; ele não consertou nada.",
+    "acao": "Não diga que consertou. dados.tronco traz os trechos que ficaram de fora e dados.cenas o tempo de cada cena recortada (segundos do take). Confira os segundos e rode de novo com um trecho dentro da cena."
+  },
+  "RECORTE_TRONCO_SEM_CONSERTO": {
+    "texto": "O conserto da camiseta foi pedido nesta cena, mas não mudou nenhum quadro.",
+    "acao": "Não diga que consertou. Acontece quando o furo dura mais que 7 quadros (cerca de 0,2 s) de cada lado, ou quando nada falta ali. Olhe a prévia: se a camiseta ainda fura, troque o efeito daquele trecho por um que não recorte a pessoa, ou siga e conte ao aluno na prévia."
+  },
+  "RECORTE_TIRA_FALHOU": {
+    "texto": "O recorte da cena ficou pronto, mas não consegui gravar a tira de perto para conferir.",
+    "acao": "Siga normalmente; a cena vale. Confira orelha, cabelo e camiseta na prévia em vez da tira. Se repetir, avise quem mantém o estúdio com dados.detalhe."
   },
   "RECORTE_FALTANDO": {
     "texto": "Falta o recorte da pessoa (ou ele está velho) para um efeito que precisa dele.",
