@@ -179,6 +179,10 @@
     "texto": "Não consegui fazer as imagens de exemplo das cenas. A página mostra só a fala e o texto da tela.",
     "acao": "Siga com a página assim. Se quiser as imagens, rode ./estudio amostras --tipo estilo --projeto P e depois a página de novo."
   },
+  "KIT_ARQUIVO_FALTANDO": {
+    "texto": "Falta um arquivo que vem junto com o estúdio.",
+    "acao": "Veja dados.arquivo. Ele faz parte do estúdio (não é o montador): reinstale o estúdio com a ação atualizar do instalador, ou baixe o estúdio de novo."
+  },
   "KIT_INCOMPLETO": {
     "texto": "Uma parte do estúdio não está funcionando.",
     "acao": "Veja dados.itens com ok falso e rode o passo do instalador correspondente (skill consertar)."

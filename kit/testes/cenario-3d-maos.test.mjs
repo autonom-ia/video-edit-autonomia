@@ -7,7 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { validarCenas } from '../scripts/lib/cenas.mjs';
-import { montarTelas } from '../scripts/lib/composicao.mjs';
+import { montarTelas, montarEfeitos } from '../scripts/lib/composicao.mjs';
 import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
 import { intervaloNoAr, camadaDaTela, pedeMaos, citaThree, conferirFragmento } from '../scripts/lib/telas-livres.mjs';
 import { trechosDasMaos, quadrosPorTrecho, presencaDaMao, conferirMaos } from '../scripts/lib/maos.mjs';
@@ -15,7 +15,7 @@ import { paginaDaTelaLivre } from '../scripts/comandos/telas.mjs';
 import { marcadoresDoMolde } from '../scripts/comandos/montar.mjs';
 import { TELA_LIVRE } from '../scripts/lib/regras.mjs';
 import { daRaiz } from '../scripts/lib/caminhos.mjs';
-import { lerContagem } from '../scripts/lib/ffmpeg.mjs';
+import { lerContagem, resumoDoVideo } from '../scripts/lib/ffmpeg.mjs';
 import { reguaDoPacote } from '../scripts/lib/pacote.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -423,6 +423,96 @@ test('maoEm: a mesma mão achada duas vezes no quadro conta uma vez (a direita n
   const { ctx } = animacaoComTela(telaComMaos(quadros));
   assert.ok(ctx.maoEm(25 / 30, 'direita'), 'a direita segue a mão');
   assert.equal(ctx.maoEm(25 / 30, 'esquerda'), null, 'não aparece uma segunda mão');
+});
+
+// ---------- take com o som mais longo que a imagem ----------
+
+// ffprobe de um take de celular de verdade (Franquia, 04/12): 1575 quadros a 30 fps (52,5 s de
+// imagem) e 52,6 s de som; a duração do arquivo é a do som.
+const SONDA_SOM_MAIS_LONGO = {
+  streams: [
+    { codec_type: 'video', width: 1080, height: 1920, avg_frame_rate: '30/1', r_frame_rate: '30/1', duration: '52.500000', nb_frames: '1575' },
+    { codec_type: 'audio', codec_name: 'aac', channels: 1, sample_rate: '48000', duration: '52.600000' },
+  ],
+  format: { duration: '52.600000' },
+};
+
+test('take com som mais longo: a imagem vai até 52,5 s, e o recorte da tela atrás para no último quadro', () => {
+  const info = resumoDoVideo(SONDA_SOM_MAIS_LONGO);
+  assert.equal(info.duracao, 52.6, 'a duração do arquivo continua a do som (mix, legenda, sons)');
+  assert.equal(info.duracao_imagem, 52.5);
+  // tela atrás que fica no ar até o fim do take (o caso que travava o recortar)
+  const telas = [livre('m9', { camada: 'atras' }, 50.5, 52.4)];
+  const [m9] = trechosDoRecorte([], [], telas, info.duracao_imagem);
+  assert.equal(m9.fim, 52.5);
+  assert.ok(Math.round(m9.fim * 30) <= 1575, 'nenhum quadro pedido depois do último do take');
+  // com a duração do arquivo, pedia 3 quadros que o take não tem (64 de 67)
+  assert.ok(trechosDoRecorte([], [], telas, info.duracao)[0].fim > 52.5);
+  // cena com efeito que termina no fim do som também para no último quadro da imagem
+  const cenas = [{ id: 'c09', fala: 'x', inicio: 51, fim: 52.6, faixa: 0, tela: null, efeito: { nome: 'revista', porque: 'x' } }];
+  assert.equal(trechosDoRecorte(cenas, [], [], info.duracao_imagem)[0].fim, 52.5);
+  // sem nb_frames (webm) vale a duração da trilha de imagem; sem as duas, a do arquivo
+  const semQuadros = { ...SONDA_SOM_MAIS_LONGO, streams: [{ ...SONDA_SOM_MAIS_LONGO.streams[0], nb_frames: undefined }, SONDA_SOM_MAIS_LONGO.streams[1]] };
+  assert.equal(resumoDoVideo(semQuadros).duracao_imagem, 52.5);
+  const semNada = { ...SONDA_SOM_MAIS_LONGO, streams: [{ ...SONDA_SOM_MAIS_LONGO.streams[0], nb_frames: undefined, duration: undefined }] };
+  assert.equal(resumoDoVideo(semNada).duracao_imagem, 52.6);
+});
+
+test('composição: o vídeo do recorte usa o trecho que o recortar cortou, não refaz a conta', () => {
+  const telas = [livre('m9', { camada: 'atras' }, 50.5, 52.4)];
+  const dados = { ...cenasCom(telas), cenas: [{ id: 'c01', fala: 'x', inicio: 0, fim: 52.6, faixa: 0, tela: null }] };
+  const [trecho] = trechosDoRecorte([], [], telas, 52.5);
+  const r = montarTelas(dados, null, { livres: { m9: fragmento('m9') }, duracao: 52.6, recortes: { m9: { pessoa: {}, inicio: trecho.inicio, fim: trecho.fim } } });
+  const dur = Math.round((trecho.fim - trecho.inicio) * 1000) / 1000;
+  assert.ok(r.htmlRecortes.includes(`data-duration="${dur}"`), r.htmlRecortes);
+  // cena com efeito: o mesmo
+  const cenas = [{ id: 'c09', fala: 'x', inicio: 51, fim: 52.6, faixa: 0, tela: null, efeito: { nome: 'revista', porque: 'x' } }];
+  const ef = montarEfeitos({ cenas }, { recortes: { c09: { pessoa: {}, inicio: 51, fim: 52.5 } } });
+  assert.ok(ef.htmlRecortes.includes('data-duration="1.5"'), ef.htmlRecortes);
+});
+
+test('maoEm: uma mão sozinha primeiro, depois só a outra; esquerda e direita ficam com a dona certa', () => {
+  const quadros = [];
+  // a esquerda aparece sozinha até 0,5 s; depois só a direita, longe dela
+  for (let k = 0; k <= 15; k += 1) quadros.push({ t: k / 30, maos: [mao(250, 1500)] });
+  for (let k = 16; k <= 60; k += 1) quadros.push({ t: k / 30, maos: [mao(850, 1500)] });
+  const { ctx } = animacaoComTela({ ...telaComMaos(quadros), sai: 2 });
+  for (const t of [0.6, 1.0, 1.5, 1.9]) assert.ok(ctx.maoEm(t, 'direita') && Math.abs(ctx.maoEm(t, 'direita').x - 850) < 1e-6, `direita em ${t}`);
+  // depois dos 0,2 s em que a esquerda ainda vale (D.maosBuraco)
+  for (const t of [0.8, 1.0, 1.5, 1.9]) {
+    assert.equal(ctx.maoEm(t, 'esquerda'), null, `esquerda em ${t} não vira a direita`);
+    assert.equal(ctx.maoEm(t), null, `a maior (a esquerda, vista primeiro) em ${t} não pula de mão`);
+    assert.ok(Math.abs(ctx.maoEm(t, 'esquerda', true).x - 250) < 1e-6, 'segura a esquerda onde ela estava');
+  }
+  assert.ok(Math.abs(ctx.maoEm(0.3, 'esquerda').x - 250) < 1e-6);
+  assert.equal(ctx.maoEm(0.3, 'direita'), null);
+});
+
+test('maoEm: mão que volta longe de onde estava só é aceita depois de alguns quadros seguidos', () => {
+  const quadros = [];
+  for (let k = 0; k <= 10; k += 1) quadros.push({ t: k / 30, maos: [mao(200, 1500), mao(800, 1500)] });
+  // a esquerda some; um borrão de um quadro longe dela não é a esquerda
+  for (let k = 11; k <= 40; k += 1) quadros.push({ t: k / 30, maos: k === 30 ? [mao(800, 1500), mao(200, 700)] : [mao(800, 1500)] });
+  // depois ela volta, bem mais para cima, e fica
+  for (let k = 41; k <= 60; k += 1) quadros.push({ t: k / 30, maos: [mao(200, 700), mao(800, 1500)] });
+  const { ctx } = animacaoComTela({ ...telaComMaos(quadros), sai: 2 });
+  assert.equal(ctx.maoEm(30 / 30, 'esquerda'), null, 'um quadro só não leva a esquerda');
+  assert.ok(Math.abs(ctx.maoEm(30 / 30, 'direita').x - 800) < 1e-6, 'a direita continua a direita');
+  assert.ok(Math.abs(ctx.maoEm(50 / 30, 'esquerda').y - 700) < 1e-6, 'a esquerda volta a ser seguida');
+  assert.ok(Math.abs(ctx.maoEm(50 / 30, 'direita').x - 800) < 1e-6);
+});
+
+test('seguirMao: ponto fora de 0 a 20 vale a palma e não para o desenho', () => {
+  const quadros = [{ t: 0, maos: [mao(300, 1400)] }];
+  const { ctx, ir, sets } = animacaoComTela(telaComMaos(quadros));
+  ctx.seguirMao('#a', { ponto: 'indicador' });
+  ctx.seguirMao('#b', { ponto: 21 });
+  ctx.seguirMao('#c', { ponto: 8 });
+  ir(0);
+  const de = (alvo) => sets.find((x) => x.alvo === alvo);
+  assert.deepEqual([de('#a').x, de('#a').y], [300, 1400]);
+  assert.deepEqual([de('#b').x, de('#b').y], [300, 1400]);
+  assert.deepEqual([de('#c').x, de('#c').y], [300, 1350]);
 });
 
 // ---------- guias ----------

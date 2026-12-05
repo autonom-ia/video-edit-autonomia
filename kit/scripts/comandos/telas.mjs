@@ -60,7 +60,8 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
     maoEm: function () { return mao; },
     seguirMao: function (alvo, op) {
       op = op || {};
-      var p = op.ponto === undefined || op.ponto === 'palma' ? [mao.x, mao.y] : mao.pontos[op.ponto];
+      var valido = typeof op.ponto === 'number' && op.ponto >= 0 && op.ponto <= 20 && Math.floor(op.ponto) === op.ponto;
+      var p = valido ? mao.pontos[op.ponto] : [mao.x, mao.y];
       desenhos.push(function () { gsap.set(alvo, { left: 0, top: 0, xPercent: -50, yPercent: -50, x: p[0] + (op.dx || 0), y: p[1] + (op.dy || 0), scale: 1, rotation: op.girar ? mao.angulo : 0 }); });
     },
   });

@@ -59,7 +59,15 @@
   var desenharEm = function (t) {
     desenhos.forEach(function (d) { if (t >= d.de - 1e-6 && t <= d.ate + 1e-6) d.fn(t); });
   };
-  window.addEventListener('hf-seek', function (ev) { desenharEm(Number(ev.detail && ev.detail.time) || 0); });
+  // A linha do tempo vai ao tempo antes do desenho: o desenho lê o zoom, a câmera e a chegada da
+  // tela do quadro certo, mesmo que o HyperFrames avise o hf-seek antes de mover a linha do tempo.
+  // No render ela já está lá (o HyperFrames move a linha do tempo primeiro), e isto não muda nada.
+  window.addEventListener('hf-seek', function (ev) {
+    var t = Number(ev.detail && ev.detail.time) || 0;
+    var agora = desenhos.length && typeof tl.totalTime === 'function' ? tl.totalTime() : t;
+    if (typeof agora === 'number' && Math.abs(agora - t) > 1e-6) tl.totalTime(t, true);
+    desenharEm(t);
+  });
   tl.eventCallback('onUpdate', function () { if (desenhos.length) desenharEm(tl.time()); });
 
   // Ponto do take (1080 x 1920) -> ponto dentro da tela agora, com o zoom e a câmera do momento.
@@ -81,13 +89,25 @@
 
   // Mãos medidas pelo ./estudio maos: quadros [{ t, maos: [{ palma, tamanho, angulo, pontos }] }].
   // qual: 'maior' (a mais perto da câmera, o padrão), 'esquerda' ou 'direita' (da tela).
-  // A escolha vale só no começo; depois cada mão é seguida de quadro em quadro (a palma mais perto
-  // de onde ela estava). Uma palma longe demais é a outra mão: o quadro fica sem esta mão (ela
-  // sumiu, borrou ou virou de um jeito que o detector não vê) em vez de o objeto pular de mão.
+  // As duas mãos são seguidas juntas, de quadro em quadro, e cada uma tem um dono fixo:
+  // - com as duas no quadro, a da esquerda da tela é a esquerda e a outra é a direita;
+  // - com uma só, ela fica com a mão que estava perto; longe das duas, vai para a mão ainda não vista
+  //   (se está do lado dela) ou, se as duas já foram vistas, só depois de alguns quadros seguidos no
+  //   mesmo lugar (um borrão de um quadro não leva o objeto embora).
+  // 'maior' é a mão maior no primeiro quadro com mão; depois é sempre essa mesma.
+  // Assim a outra mão nunca toma o lugar da seguida quando esta some (borrou, virou a palma para
+  // cima): o quadro fica sem esta mão, em vez de o objeto pular de mão.
   var distancia = function (a, b) { return Math.hypot(a.palma[0] - b.palma[0], a.palma[1] - b.palma[1]); };
-  // quanto a mesma mão pode andar desde a última vez que foi vista (px do take)
-  var alcance = function (anterior, dt) { return Math.max(200, 2.5 * anterior.m.tamanho) + 600 * dt; };
+  // quanto a mesma mão anda entre dois quadros seguidos (px do take)
+  var passo = function (anterior) { return Math.max(200, 2.5 * anterior.m.tamanho); };
+  // quanto ela pode ter andado sem ser vista: cresce com o tempo, mas com teto, para nunca cobrir a
+  // distância até a outra mão
+  var ALCANCE_EXTRA_MAX = 250;
+  var alcance = function (anterior, dt) { return passo(anterior) + Math.min(ALCANCE_EXTRA_MAX, 600 * Math.max(0, dt)); };
+  var perto = function (anterior, m) { return Boolean(anterior) && distancia(anterior.m, m) <= passo(anterior); };
   var cabe = function (anterior, m, t) { return !anterior || distancia(anterior.m, m) <= alcance(anterior, t - anterior.t); };
+  // quadros seguidos, perto um do outro, para uma mão que reaparece longe virar dona de novo
+  var CONFIRMAR = 3;
   // A mesma mão achada duas vezes no quadro (uma caixa pequena dentro da grande) conta uma vez só:
   // fica a maior. Mesma regra do kit/py/maos.py (MESMA_MAO), para maos.json medidos antes dela.
   var caixaDaMao = function (m) {
@@ -108,45 +128,80 @@
     ordem.forEach(function (m) { if (!ficam.some(function (f) { return mesmaMao(f, m); })) ficam.push(m); });
     return ficam;
   };
-  var seguirAsMaos = function (quadros, qual) {
-    var crua = [];
-    quadros = (quadros || []).map(function (q) { return { t: q.t, maos: semRepetidas(q.maos) }; });
-    if (qual === 'esquerda' || qual === 'direita') {
-      // as duas são seguidas juntas: uma mão sozinha no quadro fica com a dona mais perto
-      var ult = { esquerda: null, direita: null };
-      (quadros || []).forEach(function (q) {
-        var lista = (q.maos || []).slice().sort(function (a, b) { return a.palma[0] - b.palma[0]; });
-        var dono = {};
-        if (lista.length >= 2) { dono.esquerda = lista[0]; dono.direita = lista[lista.length - 1]; }
-        else if (lista.length === 1) {
-          var m = lista[0];
-          var de = ult.esquerda ? distancia(ult.esquerda.m, m) : Infinity;
-          var dd = ult.direita ? distancia(ult.direita.m, m) : Infinity;
-          if (de === Infinity && dd === Infinity) dono[m.palma[0] < 540 ? 'esquerda' : 'direita'] = m;
-          else dono[de <= dd ? 'esquerda' : 'direita'] = m;
-        }
-        ['esquerda', 'direita'].forEach(function (lado) {
-          var m = dono[lado];
-          if (m && cabe(ult[lado], m, q.t)) ult[lado] = { t: q.t, m: m };
-          else return;
-          if (lado === qual) crua.push({ t: q.t, m: m });
-        });
+  var OUTRO = { esquerda: 'direita', direita: 'esquerda' };
+  // Segue as duas mãos e devolve, por quadro, { t, esquerda: mão|null, direita: mão|null }.
+  var seguirDuas = function (quadros) {
+    var ult = { esquerda: null, direita: null };
+    // mão que reaparece longe de onde estava, ainda sem dono: [{ t, m }] por lado
+    var espera = { esquerda: [], direita: [] };
+    var saida = [];
+    // Uma mão longe de onde esta estava vira dela depois de CONFIRMAR quadros seguidos, perto um do
+    // outro. Os quadros da espera também ganham a mão (a série sai de todos os quadros de uma vez).
+    var confirmar = function (lado, q, m) {
+      var lista = espera[lado];
+      var ultima = lista[lista.length - 1];
+      if (ultima && q.t - ultima.t <= 0.1 + 1e-6 && distancia(ultima.m, m) <= passo(ultima)) lista.push({ t: q.t, m: m });
+      else espera[lado] = lista = [{ t: q.t, m: m }];
+      if (lista.length < CONFIRMAR) return false;
+      lista.forEach(function (x) {
+        saida.forEach(function (s) { if (s.t === x.t && !s[lado] && s[OUTRO[lado]] !== x.m) s[lado] = x.m; });
       });
-      return crua;
-    }
-    var anterior = null;
+      espera[lado] = [];
+      return true;
+    };
     (quadros || []).forEach(function (q) {
-      var lista = q.maos || [];
-      if (!lista.length) return;
-      var melhor = lista[0];
-      for (var i = 1; i < lista.length; i++) {
-        var m = lista[i];
-        if (anterior ? distancia(m, anterior.m) < distancia(melhor, anterior.m) : m.tamanho > melhor.tamanho) melhor = m;
+      var lista = (q.maos || []).slice().sort(function (a, b) { return a.palma[0] - b.palma[0]; });
+      var dono = { esquerda: null, direita: null };
+      if (lista.length >= 2) {
+        // as duas no quadro: a da esquerda da tela é a esquerda
+        var e = lista[0], d = lista[lista.length - 1];
+        if (cabe(ult.esquerda, e, q.t) || confirmar('esquerda', q, e)) dono.esquerda = e;
+        if (cabe(ult.direita, d, q.t) || confirmar('direita', q, d)) dono.direita = d;
+      } else if (lista.length === 1) {
+        var m = lista[0];
+        var pe = perto(ult.esquerda, m), pd = perto(ult.direita, m);
+        var lado = null;
+        if (pe && pd) lado = distancia(ult.esquerda.m, m) <= distancia(ult.direita.m, m) ? 'esquerda' : 'direita';
+        else if (pe || pd) lado = pe ? 'esquerda' : 'direita';
+        else if (!ult.esquerda && !ult.direita) lado = m.palma[0] < 540 ? 'esquerda' : 'direita';
+        else if (!ult.esquerda || !ult.direita) {
+          // uma já vista, a outra não: do lado da não vista é ela; do lado da vista, é a vista que andou
+          var vista = ult.esquerda ? 'esquerda' : 'direita';
+          var doLadoDaOutra = vista === 'esquerda' ? m.palma[0] > ult.esquerda.m.palma[0] : m.palma[0] < ult.direita.m.palma[0];
+          if (doLadoDaOutra) lado = OUTRO[vista];
+          else if (cabe(ult[vista], m, q.t) || confirmar(vista, q, m)) lado = vista;
+        } else {
+          var ce = cabe(ult.esquerda, m, q.t), cd = cabe(ult.direita, m, q.t);
+          if (ce && cd) lado = distancia(ult.esquerda.m, m) <= distancia(ult.direita.m, m) ? 'esquerda' : 'direita';
+          else if (ce || cd) lado = ce ? 'esquerda' : 'direita';
+          else {
+            // longe das duas: é uma delas que andou sem ser vista; vale a do lado em que ela está
+            var candidato = m.palma[0] < (ult.esquerda.m.palma[0] + ult.direita.m.palma[0]) / 2 ? 'esquerda' : 'direita';
+            if (confirmar(candidato, q, m)) lado = candidato;
+          }
+        }
+        if (lado) dono[lado] = m;
       }
-      if (!cabe(anterior, melhor, q.t)) return;
-      anterior = { t: q.t, m: melhor };
-      crua.push(anterior);
+      ['esquerda', 'direita'].forEach(function (l) { if (dono[l]) { ult[l] = { t: q.t, m: dono[l] }; espera[l] = []; } });
+      saida.push({ t: q.t, esquerda: dono.esquerda, direita: dono.direita });
     });
+    return saida;
+  };
+  var seguirAsMaos = function (quadros, qual) {
+    quadros = (quadros || []).map(function (q) { return { t: q.t, maos: semRepetidas(q.maos) }; });
+    var donos = seguirDuas(quadros);
+    var lado = qual === 'esquerda' || qual === 'direita' ? qual : null;
+    if (!lado) {
+      // 'maior': a maior no primeiro quadro com mão, e depois sempre ela
+      for (var i = 0; i < donos.length && !lado; i++) {
+        var e = donos[i].esquerda, d = donos[i].direita;
+        if (e && d) lado = d.tamanho > e.tamanho ? 'direita' : 'esquerda';
+        else if (e || d) lado = e ? 'esquerda' : 'direita';
+      }
+      if (!lado) return [];
+    }
+    var crua = [];
+    donos.forEach(function (x) { if (x[lado]) crua.push({ t: x.t, m: x[lado] }); });
     return crua;
   };
   // Série suavizada (média de até 5 quadros vizinhos, pesos 1-2-3-2-1) da mão escolhida.
@@ -188,6 +243,9 @@
   };
   // A mesma mão, na tela agora (com zoom e câmera), pela conta naTela da tela. Use dentro de ctx.desenhar.
   // segurar: sem a mão no quadro, devolve onde ela foi vista por último (ou onde vai aparecer).
+  // Ponto pedido no seguirMao: 'palma' (ou nada) é o meio da palma; um número de 0 a 20 é um dos 21
+  // pontos do MediaPipe. Qualquer outro valor vale a palma (um erro de digitação não para o desenho).
+  var pontoValido = function (ponto) { return typeof ponto === 'number' && ponto >= 0 && ponto <= 20 && Math.floor(ponto) === ponto; };
   var maoNaTela = function (serie, t, segurar, naTela) {
     var m = maoNoTake(serie, t);
     if (!m && segurar && serie.length) {
@@ -241,7 +299,7 @@
             if (!s.length) return;
             var m = maoNaTela(s, tempo, true, naTela);
             var base = naTela(0, 0).escala * s[0].tamanho;
-            var p = op.ponto === undefined || op.ponto === 'palma' ? [m.x, m.y] : m.pontos[op.ponto];
+            var p = pontoValido(op.ponto) && m.pontos[op.ponto] ? m.pontos[op.ponto] : [m.x, m.y];
             gsap.set(alvo, { left: 0, top: 0, xPercent: -50, yPercent: -50, x: p[0] + (op.dx || 0), y: p[1] + (op.dy || 0), scale: op.escala ? m.tamanho / base : 1, rotation: op.girar ? m.angulo : 0 });
           } });
         },

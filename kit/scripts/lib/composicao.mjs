@@ -6,7 +6,7 @@ import { gruposDeLegenda, tempoDosGrupos, legendaY, corDaLegenda } from './legen
 import { htmlDaTela, htmlDaMidia, itensDaTela } from './telas.mjs';
 import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho } from './cenas.mjs';
 import { fichaDoEfeito } from './efeitos.mjs';
-import { pessoaDaCena } from './recorte.mjs';
+import { pessoaDaCena, ultimoQuadro } from './recorte.mjs';
 import { camadaDaTela, intervaloNoAr, pedeMaos } from './telas-livres.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
 
@@ -153,6 +153,13 @@ const MIDIA_SOBRA_S = 0.4;
 // Lane do Studio para os recortes das telas atrás da pessoa.
 const TRILHA_RECORTE_TELA = 300;
 
+// O trecho de um recorte pronto: o que o manifesto guardou (inicio e fim, já no último quadro do
+// take); recorte sem essa anotação usa o trecho calculado aqui, com a mesma conta do recorte.mjs.
+function trechoDoRecorte(recorte, calculado) {
+  const ok = recorte && Number.isFinite(recorte.inicio) && Number.isFinite(recorte.fim) && recorte.fim > recorte.inicio;
+  return ok ? { inicio: recorte.inicio, fim: recorte.fim } : calculado;
+}
+
 // livres: { id: HTML da tela livre }. midias: { id: { src, tipo: 'video' | 'imagem' } }.
 // recortes: { id: {...} } dos recortes prontos (cenas e telas atrás da pessoa).
 // maos: { id: [quadros] } das telas livres que seguem a mão (./estudio maos).
@@ -178,10 +185,11 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
     // o cenário fica atrás da pessoa: o recorte dela (do quadro em que a tela aparece até sumir) vai por cima
     let recorte = null;
     if (camadaDaTela(tela) === 'atras' && recortes[tela.id]) {
+      // o trecho que o recortar cortou (o manifesto): o vídeo do recorte tem exatamente esses quadros
       const no = intervaloNoAr(tela);
-      const fim = Math.min(no.fim, Math.floor(duracao * 30 + 1e-6) / 30);
+      const { inicio, fim } = trechoDoRecorte(recortes[tela.id], { inicio: no.inicio, fim: Math.min(no.fim, ultimoQuadro(duracao)) });
       recorte = `#rec-${tela.id}`;
-      videosRecorte.push(`<video id="rec-${escaparHtml(tela.id)}" class="clip recorte" src="assets/recorte/${escaparHtml(tela.id)}.webm" data-start="${r3(no.inicio)}" data-duration="${r3(fim - no.inicio)}" data-track-index="${TRILHA_RECORTE_TELA + k}" muted playsinline></video>`);
+      videosRecorte.push(`<video id="rec-${escaparHtml(tela.id)}" class="clip recorte" src="assets/recorte/${escaparHtml(tela.id)}.webm" data-start="${r3(inicio)}" data-duration="${r3(fim - inicio)}" data-track-index="${TRILHA_RECORTE_TELA + k}" muted playsinline></video>`);
     }
     const n = itensDaTela(tela);
     const folga = Math.max(0.3, tela.sai - entrada - 0.9);
@@ -245,8 +253,9 @@ export function montarEfeitos(dados, { recortes = {}, marca = null, medidas = []
     frente.push(`<div id="ef-${id}-frente" class="${classe} ef-frente" data-layout-ignore></div>`);
     const temRecorte = ficha.recorte && recortes[c.id];
     if (temRecorte) {
-      const inicio = r3(Math.round(c.inicio * 30) / 30);
-      const dur = r3(Math.round(c.fim * 30) / 30 - inicio);
+      const trecho = trechoDoRecorte(recortes[c.id], { inicio: Math.round(c.inicio * 30) / 30, fim: Math.round(c.fim * 30) / 30 });
+      const inicio = r3(trecho.inicio);
+      const dur = r3(trecho.fim - trecho.inicio);
       videos.push(`<video id="rec-${id}" class="clip recorte" src="assets/recorte/${id}.webm" data-start="${inicio}" data-duration="${dur}" data-track-index="${TRILHA_RECORTE + info.length}" muted playsinline></video>`);
     }
     info.push({

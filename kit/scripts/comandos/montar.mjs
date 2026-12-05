@@ -97,8 +97,9 @@ function copiarOuLigar(origem, destino) {
 
 // Recortes prontos das cenas que pedem recorte e das telas atrás da pessoa. Faltando ou velho:
 // reprova com a ação de recortar.
-function copiarRecortes(projeto, dados, take, assets, duracao) {
-  const { faltando, prontos } = conferirRecortes(projeto.pasta, dados.cenas, assinaturaDoTake(take), dados.telas, duracao);
+// duracaoDaImagem: até onde vai a imagem do take, a mesma do recortar (o som pode passar dela).
+function copiarRecortes(projeto, dados, take, assets, duracaoDaImagem) {
+  const { faltando, prontos } = conferirRecortes(projeto.pasta, dados.cenas, assinaturaDoTake(take), dados.telas, duracaoDaImagem);
   if (faltando.length) reprovado('RECORTE_FALTANDO', { cenas: faltando });
   const destino = path.join(assets, RECORTE.pasta);
   fs.rmSync(destino, { recursive: true, force: true });
@@ -107,7 +108,8 @@ function copiarRecortes(projeto, dados, take, assets, duracao) {
     copiarOuLigar(r.video, path.join(destino, `${r.id}.webm`));
     copiarOuLigar(r.foto, path.join(destino, `${r.id}.png`));
     copiarOuLigar(r.fundo, path.join(destino, `${r.id}-fundo.png`));
-    recortes[r.id] = { pessoa: r.pessoa };
+    // inicio e fim do trecho recortado: a composição usa estes, sem refazer a conta
+    recortes[r.id] = { pessoa: r.pessoa, inicio: r.inicio, fim: r.fim };
   }
   return recortes;
 }
@@ -197,12 +199,12 @@ export default async function montar({ opcoes }) {
   // three.js só quando uma tela livre cita THREE: vai junto com o estúdio, sem internet
   if (deArquivo.three) {
     const arquivo = daRaiz(TELA_LIVRE.three.arquivo);
-    if (!fs.existsSync(arquivo)) falha('MONTADOR_FALTANDO', { detalhe: 'three.js' });
+    if (!fs.existsSync(arquivo)) falha('KIT_ARQUIVO_FALTANDO', { arquivo: TELA_LIVRE.three.arquivo, detalhe: 'three.js' });
     fs.copyFileSync(arquivo, path.join(assets, 'three.min.js'));
     scriptsDePlugin.push('    <script src="assets/three.min.js"></script>');
   }
 
-  const recortes = copiarRecortes(projeto, dados, take, assets, info.duracao);
+  const recortes = copiarRecortes(projeto, dados, take, assets, info.duracao_imagem);
   const medidaDasMaos = trechosDasMaos(dados.telas).length ? conferirMaos(lerMaos(projeto.pasta), assinaturaDoTake(take), dados.telas) : { faltando: [], prontos: {} };
   if (medidaDasMaos.faltando.length) reprovado('MAOS_FALTANDO', { telas: medidaDasMaos.faltando });
   const medidas = medidasDaPessoa(projeto.arq(RECORTE.pasta), assinaturaDoTake(take));

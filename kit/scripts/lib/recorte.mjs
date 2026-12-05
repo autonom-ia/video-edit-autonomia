@@ -19,21 +19,31 @@ export function noQuadro(t) {
 
 // Trechos a recortar: { id, inicio, fim } no quadro, um por cena com efeito que pede recorte e um
 // por tela livre com "camada": "atras" (o cenário fica atrás da pessoa, do quadro em que a tela
-// aparece até ela sumir; nunca depois do último quadro do take).
+// aparece até ela sumir). Nenhum trecho passa do último quadro do take.
 // extras: ids de cenas para recortar mesmo sem efeito (./estudio recortar --cenas c03,c05), para testar.
+// duracaoDaImagem: até onde vai a imagem do take (resumoDoVideo(...).duracao_imagem), não a duração
+// do arquivo: no take de celular o som passa um pouco da imagem, e pedir quadros até o fim do som
+// fazia o recortar reprovar com RECORTE_DESALINHADO para sempre.
 // A duração é arredondada em ms aqui também (como no resumoDoVideo): o recortar e o montar chegam
 // ao mesmo último quadro mesmo que um passe a duração crua do ffprobe e o outro a arredondada.
-export function trechosDoRecorte(cenas, extras = [], telas = [], duracaoDoTake = Infinity) {
+// O fim que sai daqui é o mesmo que o manifesto guarda e que a composição usa no vídeo do recorte.
+export function trechosDoRecorte(cenas, extras = [], telas = [], duracaoDaImagem = Infinity) {
+  const ultimo = ultimoQuadro(duracaoDaImagem);
   const ids = new Set(cenasComRecorte(cenas).map((c) => c.id));
   for (const id of extras) ids.add(id);
-  const dasCenas = (cenas || []).filter((c) => ids.has(c.id)).map((c) => ({ id: c.id, inicio: noQuadro(c.inicio), fim: noQuadro(c.fim) }));
-  const duracaoEmMs = Number.isFinite(duracaoDoTake) ? Math.round(duracaoDoTake * 1000) / 1000 : duracaoDoTake;
-  const ultimo = Math.floor(duracaoEmMs * MASTER.fps + 1e-6) / MASTER.fps;
+  const dasCenas = (cenas || []).filter((c) => ids.has(c.id)).map((c) => ({ id: c.id, inicio: noQuadro(c.inicio), fim: Math.min(noQuadro(c.fim), ultimo) }));
   const dasTelas = (telas || []).filter((t) => camadaDaTela(t) === 'atras').map((t) => {
     const no = intervaloNoAr(t);
     return { id: t.id, inicio: no.inicio, fim: Math.min(no.fim, ultimo) };
   });
   return [...dasCenas, ...dasTelas];
+}
+
+// O tempo logo depois do último quadro do take (no quadro), com a duração arredondada em ms.
+export function ultimoQuadro(duracaoDaImagem) {
+  if (!Number.isFinite(duracaoDaImagem)) return Infinity;
+  const emMs = Math.round(duracaoDaImagem * 1000) / 1000;
+  return Math.floor(emMs * MASTER.fps + 1e-6) / MASTER.fps;
 }
 
 // Assinatura do take: tamanho + SHA-256 do começo, do meio e do fim (rápido mesmo em arquivo grande).
@@ -158,12 +168,13 @@ export function lerManifesto(pastaRecorte) {
 }
 
 // Confere os recortes contra as cenas. Devolve { faltando: [ids], prontos: [{id, inicio, fim, video, foto}] }.
-export function conferirRecortes(pastaProjeto, cenas, assinatura, telas = [], duracaoDoTake = Infinity) {
+// duracaoDaImagem: a mesma do recortar (resumoDoVideo(...).duracao_imagem).
+export function conferirRecortes(pastaProjeto, cenas, assinatura, telas = [], duracaoDaImagem = Infinity) {
   const pasta = path.join(pastaProjeto, RECORTE.pasta);
   const manifesto = lerManifesto(pasta);
   const faltando = [];
   const prontos = [];
-  for (const t of trechosDoRecorte(cenas, [], telas, duracaoDoTake)) {
+  for (const t of trechosDoRecorte(cenas, [], telas, duracaoDaImagem)) {
     const arq = arquivosDoTrecho(pasta, t.id);
     const anotado = (manifesto.trechos || {})[t.id];
     const igual = anotado && Math.abs(anotado.inicio - t.inicio) < 1e-3 && Math.abs(anotado.fim - t.fim) < 1e-3;
