@@ -335,6 +335,22 @@ test('demora demais: para e avisa que gerar de novo continua o mesmo pedido', as
   assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
 });
 
+test('arquivo pronto que não é imagem, ou grande demais, não entra no projeto', async () => {
+  const pasta = pastaLigada('elevenlabs', CHAVE_EL);
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'elevenlabs', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const pronta = () => json({ id: 'g', status: 'completed', content_url: 'https://storage.googleapis.com/x/g.png', content_mime_type: 'image/png' });
+  const html = internetSimulada([json({ id: 'g', status: 'pending' }), pronta(), arquivo('<html>', 'text/html')]);
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: html.fetchar, ...rapido }));
+  assert.equal(e.codigo, 'IA_PAGA_RESULTADO_ESTRANHO');
+  const grande = new Response('x', { status: 200, headers: { 'content-type': 'image/png', 'content-length': String(60 * 1024 * 1024) } });
+  const g2 = internetSimulada([pronta(), grande]);
+  const e2 = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: g2.fetchar, ...rapido }));
+  assert.equal(e2.codigo, 'IA_PAGA_RESULTADO_ESTRANHO');
+  assert.equal(fs.existsSync(projeto.arq('midia')), false);
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado', 'já foi pago: gerar de novo baixa outra vez, sem novo envio');
+});
+
 // ---------- geração com a ElevenLabs (simulada) ----------
 
 test('gerar vídeo na ElevenLabs: vertical, sem áudio, chave no xi-api-key, vídeo e foto do quadro na pasta midia', async () => {

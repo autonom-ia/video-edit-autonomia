@@ -81,6 +81,8 @@ export async function baixarArquivo(fetchar, url, tipo) {
   }
   if (!resposta.ok) falha('IA_PAGA_RESULTADO_ESTRANHO', { status: resposta.status, detalhe: 'o arquivo pronto não baixou' });
   const tipoConteudo = String(resposta.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const tamanho = Number(resposta.headers.get('content-length'));
+  if (Number.isFinite(tamanho) && tamanho > LIMITE_DO_ARQUIVO[tipo]) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `o arquivo pronto passou de ${Math.round(LIMITE_DO_ARQUIVO[tipo] / 1048576)} MB` });
   const esperado = tipo === 'video' ? 'video/' : 'image/';
   if (!tipoConteudo.startsWith(esperado)) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `veio ${tipoConteudo || 'um arquivo sem tipo'}, esperava ${esperado}` });
   const bytes = Buffer.from(await resposta.arrayBuffer());

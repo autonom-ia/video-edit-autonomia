@@ -485,7 +485,7 @@
   },
   "IA_PAGA_CHAVE_RECUSADA": {
     "texto": "A plataforma não aceitou a sua chave. Nada foi cobrado.",
-    "acao": "Peça para o aluno criar uma chave nova na conta dele e colar no arquivo (rode ia-paga ligar de novo para abrir). Na ElevenLabs, a chave precisa da permissão de imagem e vídeo."
+    "acao": "Peça para o aluno criar uma chave nova na conta dele. Rode ia-paga esquecer-chave e depois ia-paga ligar com a resposta que ele já deu: o arquivo abre vazio para colar a chave nova. Na ElevenLabs, a chave precisa da permissão de imagem e vídeo."
   },
   "IA_PAGA_SEM_CREDITO": {
     "texto": "A sua conta na plataforma está sem saldo ou sem o plano que permite isso.",
