@@ -245,6 +245,7 @@ export default async function montar({ opcoes }) {
 
   escreverTexto(path.join(comp, 'estilo.css'), estiloCss(marca, (rel) => fontesUsadas.get(rel) || rel));
   fs.copyFileSync(path.join(KIT, 'molde', 'reel', 'maos.js'), path.join(comp, 'maos.js'));
+  fs.copyFileSync(path.join(KIT, 'molde', 'reel', 'preso.js'), path.join(comp, 'preso.js'));
   fs.copyFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), path.join(comp, 'animacao.js'));
   fs.copyFileSync(path.join(KIT, 'molde', 'reel', 'hyperframes.json'), path.join(comp, 'hyperframes.json'));
   const molde = fs.readFileSync(path.join(KIT, 'molde', 'reel', 'index.tpl.html'), 'utf8');

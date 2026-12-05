@@ -262,9 +262,19 @@ export function gestosForaDaTela(telas, livres, instantes) {
   return fora;
 }
 
+// O objeto preso na mão (Issue #48) segue as mãos medidas: sem elas, ele fica parado.
+const PEDEM_MAOS = ['prender', 'papel', 'corda', 'sombraNaMao'];
+
+// As funções do objeto preso na mão que o fragmento chama (ctx.papel(...) e afins).
+export function presoCitado(conteudo) {
+  return PEDEM_MAOS.filter((nome) => String(conteudo || '').includes(`.${nome}(`));
+}
+
 // Confere o HTML de uma tela livre. Devolve a lista de problemas (vazia = aprovado).
 // entradaPropria: a tela faz a própria chegada, então precisa registrar a animação.
-export function conferirFragmento(conteudo, idDaTela, { entradaPropria = false } = {}) {
+// temMaos: false quando a tela não pede as mãos ("maos": true ou "mao_na_frente"); sem dizer, não
+// confere.
+export function conferirFragmento(conteudo, idDaTela, { entradaPropria = false, temMaos } = {}) {
   const problemas = [];
   for (const [trecho, porque] of NAO_DETERMINISTICO) {
     if (conteudo.includes(trecho)) problemas.push(`não pode usar ${porque}`);
@@ -280,6 +290,8 @@ export function conferirFragmento(conteudo, idDaTela, { entradaPropria = false }
     if (vazados.length) problemas.push(`CSS que vaza para o resto do vídeo: ${vazados.slice(0, 5).join(', ')}. Comece cada regra por #tela-${idDaTela}`);
   }
   if (conteudo.includes('data-start')) problemas.push('não use data-start dentro da tela livre: o tempo vem de "entra" e "sai" no cenas.json');
+  const presos = temMaos === false ? presoCitado(conteudo) : [];
+  if (presos.length) problemas.push(`usa ${presos.map((n) => `ctx.${n}`).join(', ')} (objeto preso na mão), que segue as mãos medidas: ponha "maos": true (ou "mao_na_frente") nesta tela do cenas.json e rode ./estudio maos. Sem isso o objeto fica parado`);
   return problemas;
 }
 
@@ -296,5 +308,5 @@ export function lerTelaDeArquivo(tela, pastaProjeto) {
   }
   if (path.extname(caminho).toLowerCase() !== '.html') return { problemas: [`a tela livre precisa ser um arquivo .html (veio "${rel}")`], conteudo: null, caminho };
   const conteudo = fs.readFileSync(caminho, 'utf8');
-  return { problemas: conferirFragmento(conteudo, tela.id, { entradaPropria: (tela.campos || {}).entrada === 'propria' }), conteudo, caminho };
+  return { problemas: conferirFragmento(conteudo, tela.id, { entradaPropria: (tela.campos || {}).entrada === 'propria', temMaos: pedeMaos(tela) }), conteudo, caminho };
 }

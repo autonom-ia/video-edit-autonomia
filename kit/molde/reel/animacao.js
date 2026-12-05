@@ -56,9 +56,23 @@
   // Na prévia que toca (sem hf-seek a cada quadro), o onUpdate da linha do tempo faz o mesmo.
   var SAIDA = D.saidaTela || 0.36;
   var desenhos = [];
-  // Um desenho que dá erro não para os outros nem o quadro: o erro vai para o console (uma vez por
-  // desenho) e o desenho segue tentando nos quadros seguintes (o resultado só depende de t).
+  // Canvas da camada por cima da mão (ctx.sombraNaMao): aparece só com a tela no ar e começa
+  // limpo a cada quadro, antes dos desenhos. Ele fica fora do elemento da tela, então copia a
+  // opacidade dela: na chegada e na saída padrão, a sombra some junto com o objeto.
+  var sobres = [];
+  var opacidadeDe = function (el) {
+    if (!el || typeof gsap === 'undefined' || typeof gsap.getProperty !== 'function') return 1;
+    var o = Number(gsap.getProperty(el, 'opacity'));
+    return isFinite(o) ? Math.max(0, Math.min(1, o)) : 1;
+  };
   var desenharEm = function (t) {
+    sobres.forEach(function (s) {
+      var noAr = t >= s.de - 1e-6 && t <= s.ate + 1e-6;
+      s.el.style.visibility = noAr ? 'visible' : 'hidden';
+      if (noAr) { s.el.style.opacity = String(opacidadeDe(s.tela)); var g = s.el.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, s.el.width, s.el.height); }
+    });
+    // Um desenho que dá erro não para os outros nem o quadro: o erro vai para o console (uma vez por
+    // desenho) e o desenho segue tentando nos quadros seguintes (o resultado só depende de t).
     desenhos.forEach(function (d) {
       if (t < d.de - 1e-6 || t > d.ate + 1e-6) return;
       try { d.fn(t); } catch (erro) {
@@ -116,6 +130,30 @@
     return { x: c.x, y: c.y, tamanho: m.tamanho * c.escala, angulo: m.angulo, pontos: m.pontos.map(function (p) { var q = naTela(p[0], p[1]); return [q.x, q.y]; }) };
   };
 
+  // Objeto preso na mão (Issue #48): as contas ficam no preso.js, em pixels do take; aqui o resultado
+  // vai para a moldura da tela (a mesma do ctx.maoEm), com o zoom e a câmera do momento.
+  var PRESO = window.__presoNaMao;
+  var junta = function (a, b) { var r = {}, k; for (k in a || {}) r[k] = a[k]; for (k in b || {}) r[k] = b[k]; return r; };
+  // take -> tela é só escala e deslocamento: { k, ox, oy }
+  var baseDe = function (naTela) { var o = naTela(0, 0); return { k: o.escala, ox: o.x, oy: o.y }; };
+  var poseNaTela = function (pose, naTela) { if (!pose) return pose; var q = naTela(pose.x, pose.y); return junta(pose, { x: q.x, y: q.y }); };
+  var presoNaTela = function (contas, naTela, op0) {
+    op0 = op0 || {};
+    return {
+      // posição, giro e velocidade do ponto preso, no tempo t
+      em: function (t) {
+        var p = contas.preso(t, op0);
+        if (!p) return null;
+        var q = naTela(p.x, p.y), k = q.escala;
+        return { x: q.x, y: q.y, rad: p.rad, angulo: p.rad * 180 / Math.PI, vx: p.vx * k, vy: p.vy * k, vrad: p.vrad, velocidade: p.velocidade * k, largura: p.largura * k, visivel: p.visivel };
+      },
+      balanco: function (t, op) { return contas.balanco(t, junta({ ponto: op0.ponto }, op)); },
+      soltar: function (t, tSolta, op) { return poseNaTela(contas.soltar(t, tSolta, junta({ ponto: op0.ponto }, op)), naTela); },
+      giro: function (t, gestos, op) { return contas.giro(t, gestos, junta({ ponto: op0.ponto }, op)); },
+      sentido: function (tg) { return contas.sentido(tg, { ponto: op0.ponto }); },
+    };
+  };
+
   // telas: entram ~4 quadros antes da palavra, de 94% com leve desfoque
   D.telas.forEach(function (t) {
     tl.set(t.sel, { visibility: 'visible' }, t.entrada);
@@ -136,6 +174,26 @@
       var naTela = naTelaDe(document.querySelector(t.sel));
       var serie = {};
       var daMao = function (qual) { var q = qual || 'maior'; if (!serie[q]) serie[q] = serieDaMao(t.maos, q); return serie[q]; };
+      // as contas de cada mão são uma só por tela: o balanço já feito fica guardado, mesmo que a tela
+      // chame ctx.prender, ctx.papel ou ctx.corda de novo (até dentro do ctx.desenhar)
+      var contas = {};
+      var contasDe = function (qual) { var q = qual || 'maior'; if (!contas[q]) contas[q] = PRESO.criar(daMao(q), { buraco: D.maosBuraco }); return contas[q]; };
+      var sobre = null;
+      // o canvas por cima da mão desta tela: na camada logo acima do vídeo da mão (no molde,
+      // #telas-sobre-mao); sem ela, por cima da própria tela
+      var canvasSobre = function () {
+        if (sobre) return sobre;
+        var camadaSobre = document.getElementById('telas-sobre-mao');
+        var pai = camadaSobre || document.querySelector(t.sel);
+        if (!pai || typeof document.createElement !== 'function') return null;
+        var c = document.createElement('canvas');
+        c.width = 1080; c.height = 1920; c.className = 'sobre-a-mao'; c.id = 'sobre-' + t.id;
+        c.style.position = 'absolute'; c.style.left = '0px'; c.style.top = '0px'; c.style.width = '1080px'; c.style.height = '1920px'; c.style.pointerEvents = 'none';
+        pai.appendChild(c);
+        sobre = c;
+        sobres.push({ el: c, de: noAr.de, ate: noAr.ate, tela: camadaSobre ? document.querySelector(t.sel) : null });
+        return c;
+      };
       // Uma tela livre que dá erro (ctx.gesto com id fora da lista, por exemplo) perde só a
       // animação própria dela: o resto do vídeo (as outras telas, a legenda, o zoom) continua e a
       // linha do tempo é registrada. O erro vai para o console do navegador.
@@ -161,6 +219,49 @@
           return g[id];
         },
         maoEm: function (tempo, qual, segurar) { return maoNaTela(daMao(qual), tempo, segurar, naTela); },
+        // Objeto preso a um ponto da mão: ctx.prender({ qual, ponto }).em(t) devolve posição, giro e
+        // velocidade; .balanco, .soltar e .giro fazem o que pende, cai e gira (preso.js).
+        prender: function (op) { op = op || {}; return presoNaTela(contasDe(op.qual), naTela, op); },
+        // Papel preso pelas duas mãos, que rasga de cima para baixo e fica pendurado (preso.js).
+        papel: function (op) {
+          op = op || {};
+          var p = PRESO.papel({ esquerda: contasDe(op.esquerda || 'esquerda'), direita: contasDe(op.direita || 'direita') }, op);
+          return {
+            em: function (tempo) { var e = p.em(tempo); return junta(e, { pose: poseNaTela(e.pose, naTela), esquerda: poseNaTela(e.esquerda, naTela), direita: poseNaTela(e.direita, naTela) }); },
+            desenhar: function (g, tempo, folha, op2) { return p.desenhar(g, tempo, folha, baseDe(naTela), op2); },
+            // true quando faltou mão medida no trecho e o papel usou a mão de reserva (preso.js)
+            completou: p.completou,
+          };
+        },
+        // Corda que passa entre os dedos, com a ponta pendurada do outro lado (preso.js).
+        corda: function (op) {
+          op = op || {};
+          var c = PRESO.corda(contasDe(op.qual), op);
+          var em = function (tempo) {
+            var r = c.em(tempo);
+            if (!r) return null;
+            var nt = function (p) { var q = naTela(p[0], p[1]); return [q.x, q.y]; };
+            return junta(r, { pontos: r.pontos.map(nt), pinca: nt(r.pinca), ponta: nt(r.ponta) });
+          };
+          return { em: em, desenhar: function (g, tempo, op2) { var r = em(tempo); if (r) PRESO.desenharCorda(g, r.pontos, op2); return r; } };
+        },
+        // Sombra de contato na mão, numa camada por cima dela (só a pele escurece, não a roupa).
+        // op: qual, ponto, x e y (o pé do objeto, na moldura da tela), raio, raioY, rad, forca.
+        sombraNaMao: function (tempo, op) {
+          op = op || {};
+          var c = canvasSobre();
+          if (!c) return null;
+          var s = daMao(op.qual);
+          if (!s.length) return null;
+          // x, y e raio vêm na moldura da tela (a do ctx.prender); a camada por cima da mão fica
+          // dentro do zoom, então passam para a moldura dela
+          var naCamada = naTelaDe(c), b1 = baseDe(naTela), b2 = baseDe(naCamada), k = b2.k / b1.k, op2 = junta(op, {});
+          if (op.x !== undefined) op2.x = b2.ox + (op.x - b1.ox) * k;
+          if (op.y !== undefined) op2.y = b2.oy + (op.y - b1.oy) * k;
+          if (op.raio !== undefined) op2.raio = op.raio * k;
+          if (op.raioY !== undefined) op2.raioY = op.raioY * k;
+          return PRESO.sombraNaMao(c.getContext('2d'), maoNaTela(s, tempo, true, naCamada), op2);
+        },
         // o elemento acompanha a mão: centro na palma (ou no ponto pedido), com giro e escala opcionais
         // Sem a mão no quadro, o elemento fica onde a mão foi vista por último (ou onde ela vai
         // aparecer). Sem nenhuma mão medida no trecho, ele fica onde o CSS pôs.
