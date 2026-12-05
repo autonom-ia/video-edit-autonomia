@@ -29,7 +29,13 @@ export const ACOMPANHAMENTO = Object.freeze({ intervaloMs: 5000, limiteMs: { ima
 // Estados do pedido: orcado -> enviando -> enviado -> pronto (ou falhou). "enviando" que sobra quer
 // dizer que a internet caiu no meio do envio e não dá para saber se a plataforma recebeu.
 // Orçar de novo com o mesmo nome vale quando nada foi cobrado com certeza, e pede um OK novo.
+// Depois de um envio incerto, só com naoChegou (o aluno olhou na conta e o pedido não está lá).
 export const PODE_ORCAR_DE_NOVO = Object.freeze(['orcado', 'falhou', 'enviando']);
+
+// Recusa clara da plataforma no envio: nada foi aceito, o orçamento continua valendo.
+// Qualquer outra coisa (sem internet, erro 5xx de quem fica no meio do caminho, resposta sem
+// número) pode ter chegado à fila depois: o envio fica incerto e nunca é repetido sozinho.
+const RECUSAS_CLARAS = Object.freeze(['IA_PAGA_CHAVE_RECUSADA', 'IA_PAGA_SEM_CREDITO', 'IA_PAGA_RECUSADA', 'IA_PAGA_OCUPADA', 'IA_PAGA_PEDIDO_RECUSADO']);
 
 const textoDoAluno = (r) => (typeof r === 'string' ? r.trim() : '');
 
@@ -96,13 +102,14 @@ function midiaComONome(projeto, nome) {
 }
 
 // Passo 1: orçamento. Não usa a internet.
-export function orcar(projeto, { pasta, idPlataforma, tipo, idModelo, descricao, duracao, nome, agora = Date.now() }) {
+export function orcar(projeto, { pasta, idPlataforma, tipo, idModelo, descricao, duracao, nome, naoChegou = false, agora = Date.now() }) {
   const config = lerConfig(pasta);
   if (!plataforma(idPlataforma)) falha('ARGUMENTO_INVALIDO', { argumento: '--plataforma', valor: String(idPlataforma), opcoes: Object.keys(ADAPTADORES) });
   if (!estaLigada(config, idPlataforma)) falha('IA_PAGA_DESLIGADA', { plataforma: idPlataforma });
   const n = nomeDoPedido(nome);
   const existente = fs.existsSync(arquivoDoPedido(projeto, n)) ? lerPedido(projeto, n) : null;
   if (existente && !PODE_ORCAR_DE_NOVO.includes(existente.estado)) falha('ARGUMENTO_INVALIDO', { argumento: '--nome', valor: n, opcoes: ['outro nome: este pedido já foi enviado'] });
+  if (existente && existente.estado === 'enviando' && naoChegou !== true) falha('IA_PAGA_ENVIO_INCERTO', { pedido: n, plataforma: existente.plataforma });
   const ocupado = midiaComONome(projeto, n);
   if (ocupado) falha('ARGUMENTO_INVALIDO', { argumento: '--nome', valor: n, opcoes: [`outro nome: a pasta midia já tem ${ocupado}`] });
   const m = montarPedido({ idPlataforma, tipo, idModelo, descricao, duracao });
@@ -125,10 +132,44 @@ export function orcar(projeto, { pasta, idPlataforma, tipo, idModelo, descricao,
     envio: null,
     arquivo: null,
   };
+  // O envio incerto de antes fica no registro, com a palavra de que não chegou.
+  const anteriores = existente && Array.isArray(existente.envios_incertos) ? existente.envios_incertos : [];
+  if (existente && existente.estado === 'enviando') anteriores.push({ resposta: existente.resposta, orcado_em: existente.orcado_em, nao_chegou_em: new Date(agora).toISOString() });
+  if (anteriores.length) pedido.envios_incertos = anteriores;
+  fs.rmSync(arquivoDaTrava(projeto, n), { force: true });
   return salvarPedido(projeto, pedido);
 }
 
 const esperarPadrao = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function arquivoDaTrava(projeto, nome) {
+  return projeto.arq(PASTA_DOS_PEDIDOS, `${nome}.trava`);
+}
+
+// Trava do envio: dois gerar ao mesmo tempo (o assistente repetiu o comando com o primeiro ainda
+// rodando) nunca enviam duas vezes. Devolve a função que solta a trava.
+function travarEnvio(projeto, nome) {
+  const arquivo = arquivoDaTrava(projeto, nome);
+  fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+  let fd;
+  try {
+    fd = fs.openSync(arquivo, 'wx');
+  } catch (erro) {
+    if (erro && erro.code === 'EEXIST') falha('IA_PAGA_EM_ANDAMENTO', { pedido: nome });
+    throw erro;
+  }
+  fs.writeSync(fd, `${process.pid}\n`);
+  fs.closeSync(fd);
+  return () => fs.rmSync(arquivo, { force: true });
+}
+
+// Nome livre na pasta midia: se apareceu um arquivo com o nome depois do orçamento, o pago não
+// passa por cima dele (vira <nome>-2, <nome>-3...).
+function nomeLivreNaMidia(projeto, nome) {
+  if (!midiaComONome(projeto, nome)) return nome;
+  for (let k = 2; k < 100; k += 1) if (!midiaComONome(projeto, `${nome}-${k}`)) return `${nome}-${k}`;
+  return `${nome}-${Date.now()}`;
+}
 
 function extensaoDaImagem(tipoConteudo) {
   if (tipoConteudo === 'image/png') return '.png';
@@ -141,6 +182,39 @@ function falhaDaGeracao(r) {
   if (r.motivo === 'moderated') falha('IA_PAGA_BLOQUEADA', dados);
   if (r.motivo === 'charging_failed') falha('IA_PAGA_SEM_CREDITO', dados);
   falha('IA_PAGA_FALHOU', dados);
+}
+
+// Envio do pedido orçado, com a trava. Devolve o pedido "enviado".
+async function enviarComTrava(projeto, pedido, { n, texto, chave, adaptador, fetchar, agora }) {
+  if (agora() > Date.parse(pedido.vale_ate)) falha('IA_PAGA_PEDIDO_VENCIDO', { pedido: n, vale_ate: pedido.vale_ate });
+  // O pedido é refeito do catálogo: o que vai para a plataforma e o custo são os do orçamento.
+  const m = montarPedido({ idPlataforma: pedido.plataforma, tipo: pedido.tipo, idModelo: pedido.modelo, descricao: pedido.descricao, duracao: pedido.duracao });
+  if (m.prompt !== pedido.texto_enviado || m.custo.usd !== pedido.custo.usd) falha('IA_PAGA_PEDIDO_MUDOU', { pedido: n });
+  const ocupado = midiaComONome(projeto, n);
+  if (ocupado) falha('ARGUMENTO_INVALIDO', { argumento: '--nome', valor: n, opcoes: [`orçar com outro nome: a pasta midia já tem ${ocupado}`] });
+  const soltar = travarEnvio(projeto, n);
+  try {
+    // Relido com a trava: outro gerar pode ter enviado enquanto este esperava.
+    const relido = lerPedido(projeto, n);
+    if (relido.estado !== 'orcado') falha('IA_PAGA_EM_ANDAMENTO', { pedido: n });
+    // Grava as palavras do aluno antes de enviar: o registro do OK existe mesmo se a internet cair.
+    let atual = salvarPedido(projeto, { ...relido, estado: 'enviando', resposta: { texto, quando: new Date(agora()).toISOString() } });
+    let envio;
+    try {
+      envio = await adaptador.enviar({ fetchar, chave, modelo: m.modelo, corpo: m.corpo, tipo: m.tipo });
+    } catch (erro) {
+      if (erro instanceof KitErro && RECUSAS_CLARAS.includes(erro.codigo)) {
+        salvarPedido(projeto, { ...atual, estado: 'orcado' });
+        throw erro;
+      }
+      const detalhe = erro instanceof KitErro ? String((erro.dados && erro.dados.detalhe) || '') : esconder(erro && erro.message, chave);
+      falha('IA_PAGA_ENVIO_INCERTO', { pedido: n, plataforma: pedido.plataforma, detalhe });
+    }
+    atual = salvarPedido(projeto, { ...atual, estado: 'enviado', envio: { ...envio, enviado_em: new Date(agora()).toISOString() } });
+    return atual;
+  } finally {
+    soltar();
+  }
 }
 
 // Passo 2: geração. Só com a plataforma ligada, a chave no computador, o pedido orçado e válido e
@@ -163,41 +237,28 @@ export async function gerar(projeto, { pasta, nome, resposta }, deps = {}) {
   if (!texto) falha('IA_PAGA_SEM_RESPOSTA', { pedido: n });
   const chave = lerChave(pasta, pedido.plataforma);
   if (!chave) falha('IA_PAGA_SEM_CHAVE', { plataforma: pedido.plataforma });
-
-  // O pedido é refeito do catálogo: o que vai para a plataforma e o custo são os do orçamento.
-  const m = montarPedido({ idPlataforma: pedido.plataforma, tipo: pedido.tipo, idModelo: pedido.modelo, descricao: pedido.descricao, duracao: pedido.duracao });
-  if (m.prompt !== pedido.texto_enviado || m.custo.usd !== pedido.custo.usd) falha('IA_PAGA_PEDIDO_MUDOU', { pedido: n });
   const adaptador = ADAPTADORES[pedido.plataforma];
 
   let atual = pedido;
-  if (atual.estado === 'orcado') {
-    if (agora() > Date.parse(atual.vale_ate)) falha('IA_PAGA_PEDIDO_VENCIDO', { pedido: n, vale_ate: atual.vale_ate });
-    // Grava as palavras do aluno antes de enviar: o registro do OK existe mesmo se a internet cair.
-    atual = salvarPedido(projeto, { ...atual, estado: 'enviando', resposta: { texto, quando: new Date(agora()).toISOString() } });
-    let envio;
-    try {
-      envio = await adaptador.enviar({ fetchar, chave, modelo: m.modelo, corpo: m.corpo, tipo: m.tipo });
-    } catch (erro) {
-      // A plataforma respondeu que não aceitou: nada foi feito, o orçamento continua valendo.
-      // Sem resposta (internet caiu, resposta sem número): fica "enviando" e o próximo gerar para.
-      const recusou = erro instanceof KitErro && erro.codigo !== 'IA_PAGA_SEM_INTERNET' && erro.codigo !== 'IA_PAGA_RESULTADO_ESTRANHO';
-      if (recusou) salvarPedido(projeto, { ...atual, estado: 'orcado' });
-      else {
-        const detalhe = erro instanceof KitErro ? String((erro.dados && erro.dados.detalhe) || '') : esconder(erro && erro.message, chave);
-        falha('IA_PAGA_ENVIO_INCERTO', { pedido: n, plataforma: pedido.plataforma, detalhe });
-      }
-      throw erro;
-    }
-    atual = salvarPedido(projeto, { ...atual, estado: 'enviado', envio: { ...envio, enviado_em: new Date(agora()).toISOString() } });
-  }
+  if (atual.estado === 'orcado') atual = await enviarComTrava(projeto, atual, { n, texto, chave, adaptador, fetchar, agora });
 
+  // Daqui em diante o pedido já foi aceito (e pode ter sido cobrado): nada de refazer o pedido.
   const inicio = agora();
   let r;
-  for (;;) {
-    r = await adaptador.acompanhar({ fetchar, chave, envio: atual.envio, tipo: atual.tipo });
-    if (r.estado !== 'esperando') break;
-    if (agora() - inicio > acompanhamento.limiteMs[atual.tipo]) falha('IA_PAGA_DEMOROU', { pedido: n });
-    await esperar(acompanhamento.intervaloMs);
+  try {
+    for (;;) {
+      r = await adaptador.acompanhar({ fetchar, chave, envio: atual.envio, tipo: atual.tipo });
+      if (r.estado !== 'esperando') break;
+      if (agora() - inicio > acompanhamento.limiteMs[atual.tipo]) falha('IA_PAGA_DEMOROU', { pedido: n });
+      await esperar(acompanhamento.intervaloMs);
+    }
+  } catch (erro) {
+    // Resposta definitiva de que esse pedido não tem resultado (não achado, recusado): vira "falhou",
+    // e o aluno pode orçar de novo. Chave, saldo, fila cheia, 5xx e internet: continua "enviado".
+    if (erro instanceof KitErro && erro.codigo === 'IA_PAGA_PEDIDO_RECUSADO') {
+      salvarPedido(projeto, { ...atual, estado: 'falhou', falha: { motivo: 'resultado_recusado', detalhe: String((erro.dados && erro.dados.detalhe) || ''), quando: new Date(agora()).toISOString() } });
+    }
+    throw erro;
   }
   if (r.estado === 'falhou') {
     salvarPedido(projeto, { ...atual, estado: 'falhou', falha: { motivo: r.motivo || '', detalhe: esconder(r.detalhe, chave), quando: new Date(agora()).toISOString() } });
@@ -207,17 +268,18 @@ export async function gerar(projeto, { pasta, nome, resposta }, deps = {}) {
   const { bytes, tipoConteudo } = await baixarArquivo(fetchar, r.midia.url, atual.tipo);
   const pastaMidia = projeto.arq(MIDIA.pasta);
   fs.mkdirSync(pastaMidia, { recursive: true });
+  const livre = nomeLivreNaMidia(projeto, n);
   let arquivos;
   if (atual.tipo === 'imagem') {
-    const destino = path.join(pastaMidia, `${n}${extensaoDaImagem(tipoConteudo)}`);
+    const destino = path.join(pastaMidia, `${livre}${extensaoDaImagem(tipoConteudo)}`);
     fs.writeFileSync(destino, bytes);
     arquivos = { imagem: `${MIDIA.pasta}/${path.basename(destino)}` };
   } else {
     const original = projeto.arq(PASTA_DOS_PEDIDOS, `${n}-original.mp4`);
     fs.writeFileSync(original, bytes);
     const prepararVideo = deps.prepararVideo || (await import('./video.mjs')).prepararVideo;
-    await prepararVideo(original, path.join(pastaMidia, `${n}.mp4`), path.join(pastaMidia, `${n}.jpg`));
-    arquivos = { video: `${MIDIA.pasta}/${n}.mp4`, imagem: `${MIDIA.pasta}/${n}.jpg` };
+    await prepararVideo(original, path.join(pastaMidia, `${livre}.mp4`), path.join(pastaMidia, `${livre}.jpg`));
+    arquivos = { video: `${MIDIA.pasta}/${livre}.mp4`, imagem: `${MIDIA.pasta}/${livre}.jpg` };
   }
   return salvarPedido(projeto, { ...atual, estado: 'pronto', arquivo: arquivos, pronto_em: new Date(agora()).toISOString() });
 }

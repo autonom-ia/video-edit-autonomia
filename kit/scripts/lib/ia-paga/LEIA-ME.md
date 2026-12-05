@@ -21,7 +21,12 @@ O comando é `./estudio ia-paga` (`kit/scripts/comandos/ia-paga.mjs`). Os testes
 1. `ligar` grava as palavras do aluno e abre o arquivo da chave. Ele cola, salva e fecha. A chave nunca passa pela conversa.
 2. `orcar` monta o pedido (só a descrição do lugar, em texto), calcula o custo e grava. Não usa a internet. Vale 2 horas.
 3. `gerar` refaz o pedido a partir do catálogo, confere que bate com o orçamento, grava as palavras do aluno, envia, acompanha, baixa e põe em `midia/`.
-4. Estados: `orcado` → `enviando` → `enviado` → `pronto` (ou `falhou`). Internet que cai depois do envio: `gerar` de novo continua o mesmo pedido, sem pagar duas vezes. Internet que cai no meio do envio: o pedido fica `enviando`, o `gerar` para e pede um orçamento novo, com OK novo, depois de o aluno olhar na conta se o pedido chegou.
+4. Estados: `orcado` → `enviando` → `enviado` → `pronto` (ou `falhou`).
+   - Recusa clara da plataforma no envio (chave, saldo, fila cheia, pedido inválido): volta a `orcado`, nada foi aceito.
+   - Internet que cai, erro 5xx ou resposta sem número no envio: fica `enviando` (incerto). O `gerar` não manda de novo. O aluno olha na conta; se o pedido não está lá, `orcar` com o mesmo nome e `--nao-chegou` (o envio incerto fica no registro) e um OK novo.
+   - Internet que cai depois do envio: `gerar` de novo só acompanha o mesmo pedido, sem refazer nem pagar outra vez, mesmo que o catálogo tenha mudado.
+   - Uma trava (`projetos/<P>/ia-paga/<nome>.trava`) impede dois `gerar` de enviar o mesmo pedido ao mesmo tempo.
+   - Se aparecer na pasta `midia` um arquivo com o nome do pedido depois do orçamento, o `gerar` para antes de enviar.
 
 ## Quando o preço muda
 

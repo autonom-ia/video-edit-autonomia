@@ -5,6 +5,7 @@
 // ./estudio ia-paga ligar --plataforma fal|elevenlabs --resposta "<palavras do aluno>"
 // ./estudio ia-paga conferir --plataforma P          (confere a chave sem gastar; usa a internet)
 // ./estudio ia-paga orcar --projeto P --plataforma X --tipo imagem|video --descricao "<o lugar>" --nome oficina [--duracao 5] [--modelo id]
+//     [--nao-chegou: depois de um envio incerto, quando o aluno olhou na conta e o pedido não está lá]
 // ./estudio ia-paga gerar --projeto P --pedido oficina --resposta "<palavras do aluno sobre o custo>"
 // ./estudio ia-paga desligar --plataforma X | --todas
 // ./estudio ia-paga esquecer-chave --plataforma X
@@ -109,6 +110,7 @@ function acaoOrcar(pasta, opcoes) {
     descricao: exigir(opcoes, 'descricao'),
     duracao: opcoes.duracao,
     nome: exigir(opcoes, 'nome'),
+    naoChegou: opcoes['nao-chegou'] === true,
   });
   const p = PLATAFORMAS[pedido.plataforma];
   return {

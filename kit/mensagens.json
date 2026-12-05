@@ -537,7 +537,11 @@
   },
   "IA_PAGA_ENVIO_INCERTO": {
     "texto": "A internet caiu na hora de enviar, e não sei se a plataforma recebeu o pedido.",
-    "acao": "Peça para o aluno olhar na conta da plataforma se o pedido aparece. Se aparece, espere: não peça de novo. Se não aparece, faça um orçamento novo com o mesmo nome e espere o OK dele."
+    "acao": "Não rode o gerar de novo. Peça para o aluno olhar na conta da plataforma (na lista de pedidos ou de uso) se o pedido aparece. Se aparece, espere e avise no suporte: não peça de novo. Se não aparece, rode ia-paga orcar com o mesmo nome e --nao-chegou, mostre o custo (F-11) e espere o OK novo dele."
+  },
+  "IA_PAGA_EM_ANDAMENTO": {
+    "texto": "Esse cenário já está sendo pedido. Não vou pedir de novo.",
+    "acao": "Não rode outro gerar. Espere o que está rodando terminar e use o resultado dele. Se nada estiver rodando e o pedido continuar parado, rode ia-paga gerar uma vez: ele continua o mesmo pedido, sem pagar de novo."
   },
   "IA_PAGA_DEMOROU": {
     "texto": "A plataforma ainda está fazendo o cenário.",

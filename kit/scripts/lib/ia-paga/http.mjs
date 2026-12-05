@@ -70,6 +70,30 @@ export function erroDaPlataforma(status, json, texto, chave) {
   falha('IA_PAGA_PEDIDO_RECUSADO', dados);
 }
 
+// Lê o corpo aos pedaços e para quando passa do limite, mesmo sem o tamanho no cabeçalho.
+async function lerComLimite(resposta, limite) {
+  const grande = () => falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `o arquivo pronto passou de ${Math.round(limite / 1048576)} MB` });
+  if (!resposta.body || typeof resposta.body.getReader !== 'function') {
+    const tudo = Buffer.from(await resposta.arrayBuffer());
+    if (tudo.length > limite) grande();
+    return tudo;
+  }
+  const leitor = resposta.body.getReader();
+  const partes = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    total += value.length;
+    if (total > limite) {
+      await leitor.cancel();
+      grande();
+    }
+    partes.push(Buffer.from(value));
+  }
+  return Buffer.concat(partes);
+}
+
 // Baixa o arquivo pronto (sem a chave). Devolve { bytes, tipoConteudo }.
 export async function baixarArquivo(fetchar, url, tipo) {
   if (!enderecoSeguro(url)) falha('IA_PAGA_ENDERECO_ESTRANHO', { endereco: esconder(url) });
@@ -85,8 +109,7 @@ export async function baixarArquivo(fetchar, url, tipo) {
   if (Number.isFinite(tamanho) && tamanho > LIMITE_DO_ARQUIVO[tipo]) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `o arquivo pronto passou de ${Math.round(LIMITE_DO_ARQUIVO[tipo] / 1048576)} MB` });
   const esperado = tipo === 'video' ? 'video/' : 'image/';
   if (!tipoConteudo.startsWith(esperado)) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `veio ${tipoConteudo || 'um arquivo sem tipo'}, esperava ${esperado}` });
-  const bytes = Buffer.from(await resposta.arrayBuffer());
+  const bytes = await lerComLimite(resposta, LIMITE_DO_ARQUIVO[tipo]);
   if (!bytes.length) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: 'o arquivo pronto veio vazio' });
-  if (bytes.length > LIMITE_DO_ARQUIVO[tipo]) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `o arquivo pronto passou de ${Math.round(LIMITE_DO_ARQUIVO[tipo] / 1048576)} MB` });
   return { bytes, tipoConteudo };
 }

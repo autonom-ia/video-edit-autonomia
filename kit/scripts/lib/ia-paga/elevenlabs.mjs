@@ -8,6 +8,8 @@
 //   GET https://api.elevenlabs.io/v1/flows/image/{generation_id}
 //   https://elevenlabs.io/docs/api-reference/flows/image/get
 //   status pending | generating | completed (content_url, content_mime_type) | failed (failure_reason, error_message)
+//   content_url é "A signed URL to download the generated media from" e vence em cerca de 1 hora:
+//   baixa sem a chave; se vencer, o gerar de novo só consulta a mesma geração (sem pedido novo) e recebe outro endereço.
 // - vídeo: POST https://api.elevenlabs.io/v1/flows/video e GET .../v1/flows/video/{generation_id}
 //   https://elevenlabs.io/docs/api-reference/flows/video/create (veo-3.1-fast-generate-001: aspect_ratio "9:16",
 //   duration_secs 4 | 6 | 8, resolution "1080p", generate_audio, negative_prompt)

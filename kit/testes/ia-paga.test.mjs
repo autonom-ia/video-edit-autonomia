@@ -280,9 +280,71 @@ test('internet cai no envio: o pedido fica incerto e o estúdio não manda de no
   assert.equal(e.codigo, 'IA_PAGA_ENVIO_INCERTO');
   const outra = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: semInternet }));
   assert.equal(outra.codigo, 'IA_PAGA_ENVIO_INCERTO');
-  const novo = orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const semConferir = await codigoDe(Promise.resolve().then(() => orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' })));
+  assert.equal(semConferir.codigo, 'IA_PAGA_ENVIO_INCERTO', 'só orça de novo depois de o aluno olhar na conta');
+  const novo = orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina', naoChegou: true });
   assert.equal(novo.estado, 'orcado', 'orçamento novo com o mesmo nome, e o aluno confirma de novo');
   assert.equal(novo.resposta, null);
+  assert.equal(novo.envios_incertos.length, 1, 'o envio incerto de antes fica no registro');
+  assert.equal(novo.envios_incertos[0].resposta.texto, 'sim');
+});
+
+test('erro 5xx no envio pode ter chegado à fila: fica incerto, nunca volta a orçado sozinho', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const { fetchar } = internetSimulada([json({ detail: 'gateway timeout' }, 504)]);
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar, ...rapido }));
+  assert.equal(e.codigo, 'IA_PAGA_ENVIO_INCERTO');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviando');
+});
+
+test('dois gerar ao mesmo tempo: o segundo para sem enviar', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  fs.writeFileSync(projeto.arq('ia-paga', 'oficina.trava'), '123\n');
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: semInternet }));
+  assert.equal(e.codigo, 'IA_PAGA_EM_ANDAMENTO');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'orcado');
+});
+
+test('arquivo com o mesmo nome aparece na pasta midia depois do orçamento: para antes de pagar', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  fs.mkdirSync(projeto.arq('midia'), { recursive: true });
+  fs.writeFileSync(projeto.arq('midia', 'oficina.jpg'), 'foto do aluno');
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: semInternet }));
+  assert.equal(e.codigo, 'ARGUMENTO_INVALIDO');
+  assert.equal(fs.readFileSync(projeto.arq('midia', 'oficina.jpg'), 'utf8'), 'foto do aluno');
+});
+
+test('pedido já enviado não é refeito do catálogo: retoma mesmo que o preço do catálogo tenha mudado', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const fila = 'https://queue.fal.run/fal-ai/flux/requests/r';
+  const primeira = internetSimulada([json({ request_id: 'r', status_url: `${fila}/status`, response_url: fila }), new Error('caiu')]);
+  await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: primeira.fetchar, ...rapido }));
+  const arq = projeto.arq('ia-paga', 'oficina.json');
+  const p = JSON.parse(fs.readFileSync(arq, 'utf8'));
+  fs.writeFileSync(arq, JSON.stringify({ ...p, custo: { ...p.custo, usd: 0.05 } }));
+  const segunda = internetSimulada([json({ status: 'COMPLETED' }), json({ images: [{ url: 'https://v3.fal.media/files/x.jpg' }] }), arquivo(Buffer.from('jpg'), 'image/jpeg')]);
+  const pronto = await gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: segunda.fetchar, ...rapido });
+  assert.equal(pronto.estado, 'pronto');
+});
+
+test('resultado recusado de vez no acompanhamento: o pedido vira falhou e o nome volta a poder ser orçado', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const fila = 'https://queue.fal.run/fal-ai/flux/requests/r';
+  const { fetchar } = internetSimulada([json({ request_id: 'r', status_url: `${fila}/status`, response_url: fila }), json({ status: 'COMPLETED' }), json({ detail: 'model error' }, 422)]);
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar, ...rapido }));
+  assert.equal(e.codigo, 'IA_PAGA_PEDIDO_RECUSADO');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'falhou');
+  assert.equal(orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' }).estado, 'orcado');
 });
 
 test('internet cai depois do envio: gerar de novo continua o mesmo pedido, sem enviar outro', async () => {
@@ -347,6 +409,20 @@ test('arquivo pronto que não é imagem, ou grande demais, não entra no projeto
   const g2 = internetSimulada([pronta(), grande]);
   const e2 = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: g2.fetchar, ...rapido }));
   assert.equal(e2.codigo, 'IA_PAGA_RESULTADO_ESTRANHO');
+  // Sem o tamanho no cabeçalho: para no meio da leitura, sem carregar tudo.
+  let lidos = 0;
+  const pedaco = new Uint8Array(8 * 1024 * 1024);
+  const corrente = new ReadableStream({
+    pull(c) {
+      lidos += 1;
+      if (lidos > 20) c.close();
+      else c.enqueue(pedaco);
+    },
+  });
+  const g3 = internetSimulada([pronta(), new Response(corrente, { status: 200, headers: { 'content-type': 'image/png' } })]);
+  const e3 = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: g3.fetchar, ...rapido }));
+  assert.equal(e3.codigo, 'IA_PAGA_RESULTADO_ESTRANHO');
+  assert.ok(lidos < 20, 'parou antes de ler tudo');
   assert.equal(fs.existsSync(projeto.arq('midia')), false);
   assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado', 'já foi pago: gerar de novo baixa outra vez, sem novo envio');
 });
