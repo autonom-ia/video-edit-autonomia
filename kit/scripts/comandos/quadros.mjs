@@ -6,7 +6,7 @@ import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { escolha } from '../lib/args.mjs';
 import { lerJson } from '../lib/json.mjs';
 import { falha } from '../lib/saida.mjs';
-import { ffmpeg, ffmpegOk, sondar, resumoDoVideo } from '../lib/ffmpeg.mjs';
+import { ffmpeg, ffmpegOk, sondar, resumoDoVideo, filtroDoQuadro } from '../lib/ffmpeg.mjs';
 import { fotografar } from '../lib/hyperframes.mjs';
 import { fotografarHtml, folhaDeQuadros } from '../lib/chrome.mjs';
 import { arred } from '../lib/texto.mjs';
@@ -85,7 +85,7 @@ export default async function quadros({ opcoes }) {
     const lista = momentos(cenas, duracao, tipoMomentos);
     for (const [i, m] of lista.entries()) {
       const c = path.join(brutos, `q-${String(i).padStart(3, '0')}.png`);
-      const r = await ffmpeg(['-y', '-ss', String(m.t), '-i', video, '-frames:v', '1', c]);
+      const r = await ffmpeg(['-y', '-ss', String(m.t), '-i', video, '-frames:v', '1', '-vf', filtroDoQuadro(), c]);
       if (r.codigo === 0 && fs.existsSync(c)) fotos.push({ ...m, arquivo: c });
     }
   }

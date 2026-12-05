@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { ffmpegOk, sondar, contarQuadros } from '../lib/ffmpeg.mjs';
+import { ffmpegOk, sondar, contarQuadros, filtroDoQuadro } from '../lib/ffmpeg.mjs';
 import { hyperframes } from '../lib/hyperframes.mjs';
 import { falha } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
@@ -141,7 +141,7 @@ export default async function recortar({ opcoes }) {
       escreverJson(path.join(pasta, MANIFESTO), manifesto);
       const filtro = `[1:v]trim=start_frame=${p.de}:end_frame=${p.ate},setpts=PTS-STARTPTS,alphaextract,scale=${LARGURA}:${ALTURA}:flags=bicubic[a];[0:v][a]alphamerge,format=yuva420p`;
       await gravarNoLugar(arq.video, (saida) => ffmpegOk(['-y', '-i', p.grande, '-c:v', 'libvpx-vp9', '-i', mascara, '-filter_complex', filtro, '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-deadline', 'realtime', '-cpu-used', '8', '-row-mt', '1', '-crf', String(RECORTE.crf), '-b:v', '0', '-an', saida]));
-      await gravarNoLugar(arq.foto, (saida) => ffmpegOk(['-y', '-i', p.grande, '-frames:v', '1', saida]));
+      await gravarNoLugar(arq.foto, (saida) => ffmpegOk(['-y', '-i', p.grande, '-frames:v', '1', '-vf', filtroDoQuadro(), saida]));
       // o primeiro quadro com a pessoa vazada (transparente), um pouco alargada para não sobrar borda
       await gravarNoLugar(arq.fundo, (saida) => ffmpegOk(['-y', '-i', arq.foto, '-c:v', 'libvpx-vp9', '-i', arq.video, '-filter_complex', '[1:v]trim=end_frame=1,alphaextract,dilation,dilation,dilation,negate[a];[0:v][a]alphamerge', '-frames:v', '1', saida]));
       const pessoa = await medirTrilha(arq.video, temp, p.id);

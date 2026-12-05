@@ -18,6 +18,19 @@ export async function ffmpegOk(argumentos, codigo = 'FFMPEG_FALHOU', opcoes = {}
   return r;
 }
 
+// Cor de todo quadro tirado de um vídeo (Issue #51). O vídeo do estúdio é bt709 (alta definição).
+// Sem esta conversão, o ffmpeg trata como bt601 o arquivo que não diz a própria cor e, no JPG, erra
+// sempre: o quadro sai com o verde e o vermelho puxados. A foto em JPG é lida como bt601 de faixa
+// cheia, por isso a saída vai assim. Em PNG (RGB) só a entrada conta.
+export const COR_DO_QUADRO = 'in_color_matrix=bt709:out_color_matrix=bt601:out_range=pc';
+
+// Filtro de quem tira quadro de vídeo: os filtros da cena (fps, recorte, tamanho...) e, por último,
+// a conversão de cor. Toda extração de quadro passa por aqui.
+export function filtroDoQuadro(filtros = '') {
+  const antes = String(filtros || '').trim();
+  return `${antes ? `${antes},` : ''}scale=${COR_DO_QUADRO}`;
+}
+
 export async function sondar(arquivo) {
   const r = await rodar(ffprobeBin(), ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', arquivo], { timeoutMs: 120000 });
   if (r.naoAchou) falha('FERRAMENTA_FALTANDO', { ferramenta: 'ffprobe' });
