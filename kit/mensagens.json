@@ -321,7 +321,15 @@
   },
   "RECORTE_FALHOU": {
     "texto": "Não consegui recortar a pessoa do fundo.",
-    "acao": "Veja dados.detalhe. Na primeira vez o recorte baixa um modelo (~170 MB) e precisa de internet. Tente de novo; se repetir, troque o efeito por um que não precise de recorte."
+    "acao": "Veja dados.detalhe. Na primeira vez o recorte de sempre baixa um modelo (~170 MB) e precisa de internet. Tente de novo. No Mac, se o erro vier do recorte do Mac, rode de novo com --motor padrao. Se repetir, troque o efeito por um que não precise de recorte."
+  },
+  "RECORTE_CAMERA_MEXEU": {
+    "texto": "O fundo do vídeo muda de um momento para outro (câmera na mão ou luz mudando). O recorte saiu firme, mas a borda usa só a cor da pessoa.",
+    "acao": "Siga normalmente. Confira orelha, cabelo e barra da camiseta na tira de quadros (régua do revisor). Na próxima gravação, sugira apoiar o celular em algo firme (guia de gravação)."
+  },
+  "RECORTE_MAC_INDISPONIVEL": {
+    "texto": "Usei o recorte de sempre. O recorte firme do Mac precisa das ferramentas de programador da Apple, que não estão neste computador.",
+    "acao": "Siga normalmente, sem pedir nada ao aluno: o recorte de sempre funciona. Confira orelha, cabelo e barra da camiseta na tira de quadros. Se dados.motivo for nao_compilou, avise quem mantém o estúdio com dados.detalhe."
   },
   "RECORTE_FALTANDO": {
     "texto": "Falta o recorte da pessoa (ou ele está velho) para um efeito que precisa dele.",

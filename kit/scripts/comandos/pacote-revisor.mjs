@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PASTAS } from '../lib/caminhos.mjs';
-import { CARROSSEL } from '../lib/regras.mjs';
+import { CARROSSEL, RECORTE } from '../lib/regras.mjs';
 import { abrirProjeto, lerEstado, salvarEstado, lerBriefing, ehCarrossel } from '../lib/projeto.mjs';
 import { escolha, inteiro } from '../lib/args.mjs';
 import { lerJson, escreverJson, escreverTexto } from '../lib/json.mjs';
@@ -10,6 +10,7 @@ import { aviso } from '../lib/saida.mjs';
 import { carrosselDesenhado, exigirCarrossel, guardarRodada } from '../lib/peca-do-carrossel.mjs';
 import { folhaDeQuadros } from '../lib/chrome.mjs';
 import { reguaDoPacote, regrasDoPacote, roteiroDoPacote } from '../lib/pacote.mjs';
+import { lerManifesto, tiraDoTrecho } from '../lib/recorte.mjs';
 
 function copiarSeExiste(origem, destino, avisos, nome) {
   if (fs.existsSync(origem)) {
@@ -109,6 +110,11 @@ export default async function pacoteRevisor({ opcoes }) {
     if (t) escreverTexto(path.join(pasta, 'transcricao.txt'), `${t.palavras.map((p) => p.texto).join(' ')}\n`);
     copiarSeExiste(projeto.arq('qa', 'ouvido', 'sheet.png'), path.join(pasta, 'ouvido-folha.png'), null, 'sheet');
     copiarSeExiste(projeto.arq('qa', 'relatorio.md'), path.join(pasta, 'conferencia-tecnica.md'), null, 'qa');
+    // a tira de perto de cada cena com a pessoa recortada (orelha, cabelo, camiseta)
+    const pastaRecorte = projeto.arq(RECORTE.pasta);
+    for (const id of Object.keys(lerManifesto(pastaRecorte).trechos || {}).sort()) {
+      copiarSeExiste(tiraDoTrecho(pastaRecorte, id), path.join(pasta, `tira-recorte-${id}.jpg`), null, 'tira do recorte');
+    }
   }
   if (tipo !== 'premissa') {
     const estado = lerEstado(projeto);
