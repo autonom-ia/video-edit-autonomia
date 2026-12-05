@@ -30,7 +30,9 @@ export default async function maos({ opcoes }) {
 
   const inicio = Date.now();
   progresso(`Medindo as mãos em ${fazer.length} tela(s)...`);
-  const temporario = projeto.arq(`${MAOS.arquivo}.medida.tmp`);
+  // a medida crua vai num arquivo .json à parte: o maos.py grava em <nome>.tmp e troca, então o
+  // nome não pode terminar em .tmp (a troca seria do arquivo por ele mesmo)
+  const temporario = projeto.arq('maos.medida.json');
   try {
     const r = await medirMaos(take, temporario, fazer);
     if (!r.medida) falha('MAOS_FALHOU', { detalhe: r.erro });
