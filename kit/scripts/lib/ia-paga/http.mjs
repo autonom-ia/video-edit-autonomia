@@ -1,0 +1,90 @@
+// IA paga (Issue #52): a conversa com a plataforma. Só aqui o estúdio fala com a internet em nome
+// do aluno, e só depois do OK dele (quem chama confere isso antes).
+//
+// Regras de segurança:
+// - a chave só vai para os endereços oficiais da plataforma (hostsDaChave), sempre em https;
+// - o arquivo pronto é baixado sem a chave;
+// - nada que volta da plataforma vai para a tela sem passar por esconder().
+import { falha } from '../saida.mjs';
+import { esconder } from './chave.mjs';
+
+export const TEMPO_LIMITE_MS = Object.freeze({ pedido: 60_000, download: 5 * 60_000 });
+export const LIMITE_DO_ARQUIVO = Object.freeze({ imagem: 50 * 1024 * 1024, video: 400 * 1024 * 1024 });
+
+export function enderecoSeguro(url, hosts) {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === 'https:' && (!hosts || hosts.includes(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
+function comTempoLimite(ms) {
+  return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
+}
+
+// Pede e lê a resposta como JSON. Erro de rede vira IA_PAGA_SEM_INTERNET; resposta de erro da
+// plataforma vira o código certo (erroDaPlataforma).
+export async function pedirJson(fetchar, url, { metodo = 'GET', cabecalhos = {}, corpo, chave, hosts, timeoutMs = TEMPO_LIMITE_MS.pedido } = {}) {
+  if (!enderecoSeguro(url, hosts)) falha('IA_PAGA_ENDERECO_ESTRANHO', { endereco: esconder(url, chave) });
+  let resposta;
+  try {
+    resposta = await fetchar(url, {
+      method: metodo,
+      headers: cabecalhos,
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      redirect: 'error',
+      signal: comTempoLimite(timeoutMs),
+    });
+  } catch (erro) {
+    falha('IA_PAGA_SEM_INTERNET', { detalhe: esconder(erro && erro.message, chave) });
+  }
+  const texto = await resposta.text();
+  let json = null;
+  try {
+    json = texto ? JSON.parse(texto) : null;
+  } catch {
+    json = null;
+  }
+  if (!resposta.ok) erroDaPlataforma(resposta.status, json, texto, chave);
+  return json;
+}
+
+// Texto curto do erro que a plataforma mandou, sem a chave.
+export function detalheDoErro(json, texto, chave) {
+  if (json && typeof json === 'object') {
+    const d = json.detail !== undefined ? json.detail : json.error !== undefined ? json.error : json.message;
+    if (d !== undefined) return esconder(typeof d === 'string' ? d : JSON.stringify(d), chave);
+  }
+  return esconder(texto, chave);
+}
+
+export function erroDaPlataforma(status, json, texto, chave) {
+  const dados = { status, detalhe: detalheDoErro(json, texto, chave) };
+  if (status === 401) falha('IA_PAGA_CHAVE_RECUSADA', dados);
+  if (status === 402) falha('IA_PAGA_SEM_CREDITO', dados);
+  if (status === 403) falha('IA_PAGA_RECUSADA', dados);
+  if (status === 429) falha('IA_PAGA_OCUPADA', dados);
+  if (status >= 500) falha('IA_PAGA_FORA_DO_AR', dados);
+  falha('IA_PAGA_PEDIDO_RECUSADO', dados);
+}
+
+// Baixa o arquivo pronto (sem a chave). Devolve { bytes, tipoConteudo }.
+export async function baixarArquivo(fetchar, url, tipo) {
+  if (!enderecoSeguro(url)) falha('IA_PAGA_ENDERECO_ESTRANHO', { endereco: esconder(url) });
+  let resposta;
+  try {
+    resposta = await fetchar(url, { method: 'GET', redirect: 'follow', signal: comTempoLimite(TEMPO_LIMITE_MS.download) });
+  } catch (erro) {
+    falha('IA_PAGA_SEM_INTERNET', { detalhe: esconder(erro && erro.message) });
+  }
+  if (!resposta.ok) falha('IA_PAGA_RESULTADO_ESTRANHO', { status: resposta.status, detalhe: 'o arquivo pronto não baixou' });
+  const tipoConteudo = String(resposta.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const esperado = tipo === 'video' ? 'video/' : 'image/';
+  if (!tipoConteudo.startsWith(esperado)) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `veio ${tipoConteudo || 'um arquivo sem tipo'}, esperava ${esperado}` });
+  const bytes = Buffer.from(await resposta.arrayBuffer());
+  if (!bytes.length) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: 'o arquivo pronto veio vazio' });
+  if (bytes.length > LIMITE_DO_ARQUIVO[tipo]) falha('IA_PAGA_RESULTADO_ESTRANHO', { detalhe: `o arquivo pronto passou de ${Math.round(LIMITE_DO_ARQUIVO[tipo] / 1048576)} MB` });
+  return { bytes, tipoConteudo };
+}
