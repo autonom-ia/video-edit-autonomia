@@ -89,7 +89,8 @@ No caminho B, faça isto antes do F-04 (passo 5.3), para o aluno aprovar o plano
 
 ### 7. Telas, montagem e conferência dos quadros
 1. `./estudio telas --projeto P` (de novo, com os tempos reais).
-   - Tem efeito com recorte? `./estudio recortar --projeto P`. Antes, avise: "Agora vou recortar você do fundo nas cenas com efeito. Leva alguns minutos." Na primeira vez ele baixa um modelo (~170 MB).
+   - Tem efeito com recorte ou tela livre com `"camada": "atras"`? `./estudio recortar --projeto P`. Antes, avise: "Agora vou recortar você do fundo nas cenas com efeito. Leva alguns minutos." Na primeira vez ele baixa um modelo (~170 MB).
+   - Tem tela livre com `"maos": true`? `./estudio maos --projeto P` (cerca de 1 minuto para cada 5 s de tela). `MAO_POUCO_VISTA`: olhe os quadros daquele trecho e ajuste o tempo da tela para quando a mão aparece.
 2. `./estudio montar --projeto P`.
 3. `./estudio quadros --projeto P --fonte comp --momentos cenas,transicoes`.
 4. Olhe a folha de quadros e os quadros um por um, procurando:

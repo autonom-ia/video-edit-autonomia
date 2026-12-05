@@ -179,6 +179,10 @@
     "texto": "Não consegui fazer as imagens de exemplo das cenas. A página mostra só a fala e o texto da tela.",
     "acao": "Siga com a página assim. Se quiser as imagens, rode ./estudio amostras --tipo estilo --projeto P e depois a página de novo."
   },
+  "KIT_ARQUIVO_FALTANDO": {
+    "texto": "Falta um arquivo que vem junto com o estúdio.",
+    "acao": "Veja dados.arquivo. Ele faz parte do estúdio (não é o montador): reinstale o estúdio com a ação atualizar do instalador, ou baixe o estúdio de novo."
+  },
   "KIT_INCOMPLETO": {
     "texto": "Uma parte do estúdio não está funcionando.",
     "acao": "Veja dados.itens com ok falso e rode o passo do instalador correspondente (skill consertar)."
@@ -206,6 +210,18 @@
   "LOGO_SEM_CORES": {
     "texto": "Não consegui tirar as cores desse logo.",
     "acao": "Ofereça as 3 paletas prontas ou peça as cores da marca."
+  },
+  "MAOS_FALHOU": {
+    "texto": "Não consegui medir as suas mãos no vídeo.",
+    "acao": "Veja dados.detalhe. Rode ./estudio maos --projeto <P> de novo; se repetir, tire \"maos\": true da tela e anime o objeto sem seguir a mão."
+  },
+  "MAOS_FALTANDO": {
+    "texto": "Falta a medida das mãos (ou ela está velha) para uma tela que segue a mão.",
+    "acao": "Rode ./estudio maos --projeto <P> (leva cerca de 1 minuto para cada 5 s de tela) e monte de novo."
+  },
+  "MAO_POUCO_VISTA": {
+    "texto": "A sua mão quase não aparece no trecho de uma tela que segue a mão.",
+    "acao": "Veja dados.tela e dados.presenca. Olhe os quadros: se a mão sai do vídeo ou borra, o objeto fica parado no último lugar. Ajuste o tempo da tela para o trecho em que a mão aparece, ou peça ao aluno para gravar de novo com as mãos dentro do vídeo e luz forte."
   },
   "MARCA_REPROVADA": {
     "texto": "Apareceu no vídeo um nome, cor ou palavra que não pode. Vou trocar.",
@@ -390,6 +406,10 @@
   "TELA_DEPOIS_DO_FIM": {
     "texto": "Uma tela do plano passa do fim do vídeo.",
     "acao": "Veja dados.problemas. Ajuste \"sai\" da tela para antes do fim do vídeo e monte de novo."
+  },
+  "TELA_FORA_DO_TAKE": {
+    "texto": "Uma tela atrás da pessoa começa depois do fim do vídeo gravado: não há o que recortar.",
+    "acao": "Veja dados.tela. Corrija o \"entra\" e o \"sai\" dessa tela no cenas.json para dentro do vídeo e recorte outra vez."
   },
   "TELA_ESTOUROU": {
     "texto": "Um texto ficou grande demais para a tela. Vou encurtar.",

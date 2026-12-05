@@ -10,11 +10,12 @@ import { montarComposicao, htmlDosSons, jsonParaScript } from '../lib/composicao
 import { estiloCss } from '../lib/amostra.mjs';
 import { escaparHtml, preencher } from '../lib/texto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia } from '../lib/telas-livres.mjs';
-import { MIDIA, RITMO, RECORTE, FAIXA } from '../lib/regras.mjs';
+import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree } from '../lib/telas-livres.mjs';
+import { MIDIA, RITMO, RECORTE, FAIXA, TELA_LIVRE } from '../lib/regras.mjs';
 import { lerRosto, legendaSugerida, conferirLegendaNoRosto, origemDoZoom, rostoMedido } from '../lib/rosto.mjs';
 import { arquivosDoEfeito } from '../lib/efeitos.mjs';
 import { conferirRecortes, assinaturaDoTake, medidasDaPessoa, cenaForaDoTake } from '../lib/recorte.mjs';
+import { conferirMaos, lerMaos, trechosDasMaos } from '../lib/maos.mjs';
 
 // Tela que passa do fim do vídeo, ou gravação mais curta que o tempo da tela (congelaria).
 export function conferirDuracoes(telas, duracaoVideo, duracaoDasMidias) {
@@ -67,19 +68,21 @@ function telasDeArquivo(dados, projeto) {
   const livres = {};
   const midias = {};
   const plugins = new Set();
+  let three = false;
   for (const tela of dados.telas || []) {
     if (tela.tipo !== 'livre' && tela.tipo !== 'midia') continue;
     const lido = lerTelaDeArquivo(tela, projeto.pasta);
     if (tela.tipo === 'livre') {
       livres[tela.id] = lido.conteudo || '';
       pluginsCitados(livres[tela.id]).forEach((nome) => plugins.add(nome));
+      if (citaThree(livres[tela.id])) three = true;
     } else {
       const relativo = path.relative(projeto.arq(MIDIA.pasta), lido.caminho).split(path.sep).join('/');
       const dentroDaMidia = !relativo.startsWith('..');
       midias[tela.id] = { src: dentroDaMidia ? `assets/midia/${relativo}` : '', tipo: tipoDeMidia(lido.caminho), fora: !dentroDaMidia, arquivo: tela.campos.arquivo };
     }
   }
-  return { livres, midias, plugins: [...plugins] };
+  return { livres, midias, plugins: [...plugins], three };
 }
 
 function copiarOuLigar(origem, destino) {
@@ -92,9 +95,11 @@ function copiarOuLigar(origem, destino) {
   }
 }
 
-// Recortes prontos das cenas que pedem recorte. Faltando ou velho: reprova com a ação de recortar.
-function copiarRecortes(projeto, dados, take, assets) {
-  const { faltando, prontos } = conferirRecortes(projeto.pasta, dados.cenas, assinaturaDoTake(take));
+// Recortes prontos das cenas que pedem recorte e das telas atrás da pessoa. Faltando ou velho:
+// reprova com a ação de recortar.
+// duracaoDaImagem: até onde vai a imagem do take, a mesma do recortar (o som pode passar dela).
+function copiarRecortes(projeto, dados, take, assets, duracaoDaImagem) {
+  const { faltando, prontos } = conferirRecortes(projeto.pasta, dados.cenas, assinaturaDoTake(take), dados.telas, duracaoDaImagem);
   if (faltando.length) reprovado('RECORTE_FALTANDO', { cenas: faltando });
   const destino = path.join(assets, RECORTE.pasta);
   fs.rmSync(destino, { recursive: true, force: true });
@@ -103,7 +108,8 @@ function copiarRecortes(projeto, dados, take, assets) {
     copiarOuLigar(r.video, path.join(destino, `${r.id}.webm`));
     copiarOuLigar(r.foto, path.join(destino, `${r.id}.png`));
     copiarOuLigar(r.fundo, path.join(destino, `${r.id}-fundo.png`));
-    recortes[r.id] = { pessoa: r.pessoa };
+    // inicio e fim do trecho recortado: a composição usa estes, sem refazer a conta
+    recortes[r.id] = { pessoa: r.pessoa, inicio: r.inicio, fim: r.fim };
   }
   return recortes;
 }
@@ -190,8 +196,17 @@ export default async function montar({ opcoes }) {
     fs.copyFileSync(arquivo, path.join(assets, 'gsap', `${nome}.min.js`));
     scriptsDePlugin.push(`    <script src="assets/gsap/${nome}.min.js"></script>`);
   }
+  // three.js só quando uma tela livre cita THREE: vai junto com o estúdio, sem internet
+  if (deArquivo.three) {
+    const arquivo = daRaiz(TELA_LIVRE.three.arquivo);
+    if (!fs.existsSync(arquivo)) falha('KIT_ARQUIVO_FALTANDO', { arquivo: TELA_LIVRE.three.arquivo, detalhe: 'three.js' });
+    fs.copyFileSync(arquivo, path.join(assets, 'three.min.js'));
+    scriptsDePlugin.push('    <script src="assets/three.min.js"></script>');
+  }
 
-  const recortes = copiarRecortes(projeto, dados, take, assets);
+  const recortes = copiarRecortes(projeto, dados, take, assets, info.duracao_imagem);
+  const medidaDasMaos = trechosDasMaos(dados.telas).length ? conferirMaos(lerMaos(projeto.pasta), assinaturaDoTake(take), dados.telas) : { faltando: [], prontos: {} };
+  if (medidaDasMaos.faltando.length) reprovado('MAOS_FALTANDO', { telas: medidaDasMaos.faltando });
   const medidas = medidasDaPessoa(projeto.arq(RECORTE.pasta), assinaturaDoTake(take));
   const rosto = lerRosto(projeto.arq('rosto.json'), assinaturaDoTake(take));
   const avisosDoRosto = [];
@@ -199,7 +214,7 @@ export default async function montar({ opcoes }) {
   else if (!rostoMedido(rosto.resumo)) avisosDoRosto.push(aviso('ROSTO_NAO_MEDIDO', { onde: 'montar', detalhe: `rosto em ${Math.round((rosto.resumo.presenca || 0) * 100)}% do vídeo: escolha legenda_rosto_y olhando os quadros` }));
   const legendaRostoY = legendaComRosto(dados, rosto?.resumo, avisosDoRosto);
   const zoomOrigem = origemDoZoom(rosto?.resumo);
-  const montagem = montarComposicao({ dados, transcricao, marca, duracao: info.duracao, livres: deArquivo.livres, midias: deArquivo.midias, recortes, medidas, legendaRostoY, zoomOrigem });
+  const montagem = montarComposicao({ dados, transcricao, marca, duracao: info.duracao, livres: deArquivo.livres, midias: deArquivo.midias, recortes, maos: medidaDasMaos.prontos, medidas, legendaRostoY, zoomOrigem });
   const tagsDeEfeito = copiarEfeitos(montagem.efeitos.info, comp);
   const semMedida = montagem.efeitos.info.filter((e) => e.pessoa && e.pessoa.medida === false).map((e) => e.id);
   const avisosDoMontar = [...avisos, ...avisosDoRosto, ...(semMedida.length ? [aviso('EFEITO_SEM_MEDIDA', { cenas: semMedida })] : [])];
@@ -226,7 +241,8 @@ export default async function montar({ opcoes }) {
     EF_FUNDO: montagem.efeitos.htmlFundo,
     EF_ATRAS: montagem.efeitos.htmlAtras,
     EF_FRENTE: montagem.efeitos.htmlFrente,
-    RECORTES: montagem.efeitos.htmlRecortes,
+    RECORTES: [montagem.efeitos.htmlRecortes, montagem.telas.htmlRecortes].filter(Boolean).join('\n'),
+    TELAS_ATRAS: montagem.telas.htmlAtras,
     SERIE: montagem.serie.html,
     EFEITOS: tagsDeEfeito,
     TELAS: montagem.telas.html,

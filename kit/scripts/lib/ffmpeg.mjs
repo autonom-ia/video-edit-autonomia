@@ -34,10 +34,17 @@ export async function sondar(arquivo) {
 export async function contarQuadros(arquivo) {
   const r = await rodar(ffprobeBin(), ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', arquivo], { timeoutMs: 10 * 60 * 1000 });
   if (r.naoAchou) falha('FERRAMENTA_FALTANDO', { ferramenta: 'ffprobe' });
-  const texto = String(r.saida).trim();
-  const n = Number(texto);
-  if (r.codigo !== 0 || !texto || !Number.isInteger(n)) falha('VIDEO_NAO_LIDO', { detalhe: ultimasLinhas(r.erro, 4) });
+  const n = lerContagem(r.saida);
+  if (r.codigo !== 0 || !Number.isInteger(n)) falha('VIDEO_NAO_LIDO', { detalhe: ultimasLinhas(r.erro, 4) || `contagem ilegível: ${String(r.saida).trim()}` });
   return n;
+}
+
+// A contagem vem como "255", mas em vídeo de celular com dados extras na trilha (HDR, rotação)
+// o ffprobe põe campos vazios depois: "255,". Vale o primeiro campo da primeira linha.
+export function lerContagem(saida) {
+  const campo = String(saida ?? '').trim().split('\n')[0].split(',')[0].trim();
+  if (!campo) return NaN;
+  return Number(campo);
 }
 
 function fracao(texto) {
@@ -58,6 +65,19 @@ export function rotacaoDe(stream) {
   return rot;
 }
 
+// Até onde vai a imagem. A "duracao" do arquivo é a da trilha mais longa, e no take de celular o
+// som costuma passar um pouco da imagem (52,6 s de som para 52,5 s de imagem): quem corta quadros
+// (recortar, montar) usa esta, senão pede quadros que o take não tem.
+// Vale a menor entre a duração da trilha de imagem e quadros / fps (o que cada uma informar).
+export function duracaoDaImagem(v, fps, duracaoDoArquivo) {
+  const medidas = [];
+  const daTrilha = Number(v.duration);
+  if (Number.isFinite(daTrilha) && daTrilha > 0) medidas.push(daTrilha);
+  const quadros = Number(v.nb_frames);
+  if (Number.isInteger(quadros) && quadros > 0 && fps > 0) medidas.push(quadros / fps);
+  return medidas.length ? Math.min(...medidas) : duracaoDoArquivo;
+}
+
 export function resumoDoVideo(sonda) {
   const v = (sonda.streams || []).find((s) => s.codec_type === 'video');
   const a = (sonda.streams || []).find((s) => s.codec_type === 'audio');
@@ -70,13 +90,15 @@ export function resumoDoVideo(sonda) {
   const prim = String(v.color_primaries || '');
   const hdr = transf === 'smpte2084' || transf === 'arib-std-b67' || prim === 'bt2020';
   const duracao = Number((sonda.format && sonda.format.duration) || v.duration || 0);
+  const fps = fracao(v.avg_frame_rate || v.r_frame_rate);
   return {
     largura,
     altura,
     rotacao,
-    fps: Math.round(fracao(v.avg_frame_rate || v.r_frame_rate) * 1000) / 1000,
+    fps: Math.round(fps * 1000) / 1000,
     fps_r: v.r_frame_rate || '',
     duracao: Math.round(duracao * 1000) / 1000,
+    duracao_imagem: Math.round(duracaoDaImagem(v, fps, duracao) * 1000) / 1000,
     hdr,
     codec_video: v.codec_name || '',
     pix_fmt: v.pix_fmt || '',

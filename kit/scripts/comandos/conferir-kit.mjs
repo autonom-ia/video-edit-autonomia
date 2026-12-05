@@ -9,6 +9,7 @@ import { earshot, earshotDisponivel } from '../lib/earshot.mjs';
 import { rodarTranscricao } from '../lib/fala.mjs';
 import { vozLimpa } from '../lib/voz-limpa.mjs';
 import { medirRosto, autotesteDoRosto } from '../lib/rosto.mjs';
+import { medirMaos, autotesteDasMaos } from '../lib/maos.mjs';
 import { desenharSlides } from '../lib/slides.mjs';
 import { KIT } from '../lib/caminhos.mjs';
 import { lerJson } from '../lib/json.mjs';
@@ -75,6 +76,22 @@ export default async function conferirKit() {
       if (auto.erro) return { ok: false, texto: `conta do rosto errada: ${auto.erro}` };
       const m = await medirRosto(mp4, path.join(pasta, 'rosto.json'));
       return { ok: Boolean(m.medida), texto: m.medida ? 'medida do rosto respondeu' : `medida do rosto falhou: ${m.erro}` };
+    } finally {
+      fs.rmSync(pasta, { recursive: true, force: true });
+    }
+  })) });
+
+  // Mãos (tela livre com "maos": true): mesmo Python; as contas e os dois modelos precisam abrir aqui.
+  itens.push({ id: 'maos', ...(await tentar(async () => {
+    const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-conferir-'));
+    try {
+      const auto = await autotesteDasMaos();
+      if (auto.erro) return { ok: false, texto: `conta das mãos errada: ${auto.erro}` };
+      const mp4 = path.join(pasta, 'teste.mp4');
+      const r = await ffmpeg(['-y', '-f', 'lavfi', '-i', 'testsrc=s=360x640:r=30', '-t', '0.2', '-pix_fmt', 'yuv420p', mp4]);
+      if (r.codigo !== 0) return { ok: false, texto: 'não consegui gerar o vídeo de teste' };
+      const m = await medirMaos(mp4, path.join(pasta, 'maos.json'), []);
+      return { ok: Boolean(m.medida), texto: m.medida ? 'medida das mãos respondeu' : `medida das mãos falhou: ${m.erro}` };
     } finally {
       fs.rmSync(pasta, { recursive: true, force: true });
     }

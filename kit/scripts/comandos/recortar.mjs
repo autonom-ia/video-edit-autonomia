@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { ffmpegOk, sondar, contarQuadros } from '../lib/ffmpeg.mjs';
+import { ffmpegOk, sondar, contarQuadros, resumoDoVideo } from '../lib/ffmpeg.mjs';
 import { hyperframes } from '../lib/hyperframes.mjs';
 import { falha } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
@@ -73,16 +73,29 @@ export default async function recortar({ opcoes }) {
   const extras = typeof opcoes.cenas === 'string' ? opcoes.cenas.split(',').map((s) => s.trim()).filter(Boolean) : [];
   const desconhecidas = extras.filter((id) => !dados.cenas.some((c) => c.id === id));
   if (desconhecidas.length) falha('ARGUMENTO_INVALIDO', { argumento: '--cenas', valor: desconhecidas.join(','), opcoes: dados.cenas.map((c) => c.id) });
-  const trechos = trechosDoRecorte(dados.cenas, extras);
-  // efeito sem recorte também precisa da cabeça medida: só não há nada a fazer sem cena com efeito
-  if (!trechos.length && !cenasSoParaMedir(dados.cenas, trechos).length) return { ok: true, resumo: 'Nenhuma cena tem efeito. Nada a fazer.', avisos, dados: { recortados: [], prontos: [] } };
-  const duracaoDoTake = Number((await sondar(take)).format?.duration);
-  if (!Number.isFinite(duracaoDoTake)) falha('VIDEO_NAO_LIDO', { detalhe: 'o take não informa a duração' });
+  // Duas durações: a do arquivo (até o fim do som) diz se uma cena com efeito passou do take; a da
+  // imagem diz até onde há quadros para cortar. No take de celular o som passa um pouco da imagem,
+  // e cortar até o fim do som pedia quadros que não existem (RECORTE_DESALINHADO sem saída).
+  // O montar usa as mesmas duas, então os dois chegam ao mesmo último quadro.
+  const info = resumoDoVideo(await sondar(take));
+  const duracaoDoTake = info.duracao;
+  const duracaoDaImagem = info.duracao_imagem;
+  if (!(duracaoDoTake > 0) || !(duracaoDaImagem > 0)) falha('VIDEO_NAO_LIDO', { detalhe: 'o take não informa a duração' });
+  const trechos = trechosDoRecorte(dados.cenas, extras, dados.telas, duracaoDaImagem);
   const fora = cenaForaDoTake(dados.cenas, extras, duracaoDoTake);
   if (fora) falha('EFEITO_FORA_DO_TAKE', fora);
+  // trecho que começa depois do último quadro do take: não há o que recortar
+  const vazio = trechos.find((t) => t.fim <= t.inicio);
+  if (vazio) {
+    const tela = (dados.telas || []).find((t) => t.id === vazio.id);
+    if (tela) falha('TELA_FORA_DO_TAKE', { tela: vazio.id, entra: tela.entra, duracao_do_take: duracaoDaImagem });
+    falha('EFEITO_FORA_DO_TAKE', { cena: vazio.id, inicio: vazio.inicio, duracao_do_take: duracaoDaImagem });
+  }
+  // efeito sem recorte também precisa da cabeça medida: só não há nada a fazer sem cena com efeito
+  if (!trechos.length && !cenasSoParaMedir(dados.cenas, trechos).length) return { ok: true, resumo: 'Nenhuma cena tem efeito nem tela atrás da pessoa. Nada a fazer.', avisos, dados: { recortados: [], prontos: [] } };
   fs.mkdirSync(pasta, { recursive: true });
   const assinatura = assinaturaDoTake(take);
-  const { faltando } = conferirRecortes(projeto.pasta, dados.cenas, assinatura);
+  const { faltando } = conferirRecortes(projeto.pasta, dados.cenas, assinatura, dados.telas, duracaoDaImagem);
   const anotados = lerManifesto(pasta);
   const pronto = (t) => anotados.take === assinatura && anotados.trechos && anotados.trechos[t.id] && Math.abs(anotados.trechos[t.id].inicio - t.inicio) < 1e-3 && Math.abs(anotados.trechos[t.id].fim - t.fim) < 1e-3 && fs.existsSync(arquivosDoTrecho(pasta, t.id).video);
   const fazer = trechos.filter((t) => opcoes.tudo || faltando.includes(t.id) || !pronto(t));

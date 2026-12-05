@@ -253,5 +253,5 @@ Efeito de cena só com o rosto cheio (faixa 0), depois do gancho escrito, sem re
 Porquê: o quadro 0 é do título. Dois efeitos seguidos ou com tela por cima cansam mais do que prendem.
 
 **56. Rosto pequeno só quando o aluno pede.**
-Cartão inclinado, celular, conversa em vídeo e portal encolhem o rosto e geram o aviso `ROSTO_PEQUENO`. Use só se o aluno pediu esse efeito; senão, escolha um efeito com o rosto grande. Efeito que troca ou recorta o fundo pede `./estudio recortar` antes do `montar` (leva alguns minutos; avise o aluno).
+Cartão inclinado, celular, conversa em vídeo e portal encolhem o rosto e geram o aviso `ROSTO_PEQUENO`. Use só se o aluno pediu esse efeito; senão, escolha um efeito com o rosto grande. Efeito que troca ou recorta o fundo, e tela livre com `"camada": "atras"` (cenário atrás da pessoa), pedem `./estudio recortar` antes do `montar` (leva alguns minutos; avise o aluno). Tela livre com `"maos": true` pede `./estudio maos` (veja `guias/tela-livre.md`).
 Porquê: o rosto é o que vende (regra da camada 3). Recortar só as cenas com efeito economiza o tempo do aluno.

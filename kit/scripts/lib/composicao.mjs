@@ -1,12 +1,13 @@
 // Monta os dados da composição do Reel (5 camadas): take, legenda palavra a palavra,
 // rosto cheio ou dividido sem moldura, faixa clara 0/35/50/100, telas, zoom e som em cada movimento.
 // Portado do molde que levou o primeiro vídeo à nota 8,7, sem nada específico de marca.
-import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM } from './regras.mjs';
+import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS, TELA_LIVRE } from './regras.mjs';
 import { gruposDeLegenda, tempoDosGrupos, legendaY, corDaLegenda } from './legenda.mjs';
 import { htmlDaTela, htmlDaMidia, itensDaTela } from './telas.mjs';
 import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho } from './cenas.mjs';
 import { fichaDoEfeito } from './efeitos.mjs';
-import { pessoaDaCena } from './recorte.mjs';
+import { pessoaDaCena, ultimoQuadro } from './recorte.mjs';
+import { camadaDaTela, intervaloNoAr, pedeMaos } from './telas-livres.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
 
 const r3 = (n) => arred(n, 3);
@@ -149,10 +150,24 @@ const TRILHA_MIDIA = 100;
 // O vídeo de mídia continua tocando durante a saída da tela (0,35 s).
 const MIDIA_SOBRA_S = 0.4;
 
+// Lane do Studio para os recortes das telas atrás da pessoa.
+const TRILHA_RECORTE_TELA = 300;
+
+// O trecho de um recorte pronto: o que o manifesto guardou (inicio e fim, já no último quadro do
+// take); recorte sem essa anotação usa o trecho calculado aqui, com a mesma conta do recorte.mjs.
+function trechoDoRecorte(recorte, calculado) {
+  const ok = recorte && Number.isFinite(recorte.inicio) && Number.isFinite(recorte.fim) && recorte.fim > recorte.inicio;
+  return ok ? { inicio: recorte.inicio, fim: recorte.fim } : calculado;
+}
+
 // livres: { id: HTML da tela livre }. midias: { id: { src, tipo: 'video' | 'imagem' } }.
-export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = Infinity } = {}) {
+// recortes: { id: {...} } dos recortes prontos (cenas e telas atrás da pessoa).
+// maos: { id: [quadros] } das telas livres que seguem a mão (./estudio maos).
+export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = Infinity, recortes = {}, maos = {} } = {}) {
   const htmls = [];
+  const htmlsAtras = [];
   const htmlsMidia = [];
+  const videosRecorte = [];
   const info = [];
   (dados.telas || []).forEach((tela, k) => {
     const faixa = faixaNoInstante(dados.cenas, tela.entra + 0.2);
@@ -162,8 +177,19 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
       const m = midias[tela.id] || { src: '', tipo: 'imagem' };
       const video = m.tipo === 'video' ? { inicio: r3(entrada), duracao: r3(Math.min(tela.sai - entrada + MIDIA_SOBRA_S, duracao - entrada)), trilha: TRILHA_MIDIA + k } : null;
       htmlsMidia.push(htmlDaMidia(tela, { alturaPx: faixa === 0 ? 1920 : FAIXA.alturaPx[faixa], src: m.src, video }));
+    } else if (camadaDaTela(tela) === 'atras') {
+      htmlsAtras.push(htmlDaTela(tela, { tamanho, solta: true, marca, fragmento: livres[tela.id] || '' }));
     } else {
       htmls.push(htmlDaTela(tela, { tamanho, solta: faixa === 0, marca, fragmento: livres[tela.id] || '' }));
+    }
+    // o cenário fica atrás da pessoa: o recorte dela (do quadro em que a tela aparece até sumir) vai por cima
+    let recorte = null;
+    if (camadaDaTela(tela) === 'atras' && recortes[tela.id]) {
+      // o trecho que o recortar cortou (o manifesto): o vídeo do recorte tem exatamente esses quadros
+      const no = intervaloNoAr(tela);
+      const { inicio, fim } = trechoDoRecorte(recortes[tela.id], { inicio: no.inicio, fim: Math.min(no.fim, ultimoQuadro(duracao)) });
+      recorte = `#rec-${tela.id}`;
+      videosRecorte.push(`<video id="rec-${escaparHtml(tela.id)}" class="clip recorte" src="assets/recorte/${escaparHtml(tela.id)}.webm" data-start="${r3(inicio)}" data-duration="${r3(fim - inicio)}" data-track-index="${TRILHA_RECORTE_TELA + k}" muted playsinline></video>`);
     }
     const n = itensDaTela(tela);
     const folga = Math.max(0.3, tela.sai - entrada - 0.9);
@@ -176,9 +202,13 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
       barra = { sel: `#${tela.id}-barra`, de: Math.round((tela.campos.atual / total) * 100), para: Math.round(((tela.campos.atual + 1) / total) * 100), t: r3(entrada + 0.3) };
     }
     const entradaPropria = tela.tipo === 'livre' && (tela.campos || {}).entrada === 'propria';
-    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada: r3(entrada), entra: r3(tela.entra), sai: r3(tela.sai), itens, barra, faixa, entradaPropria });
+    const extra = {};
+    if (tela.tipo === 'livre') extra.camada = camadaDaTela(tela);
+    if (recorte) extra.recorte = recorte;
+    if (pedeMaos(tela)) extra.maos = maos[tela.id] || [];
+    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada: r3(entrada), entra: r3(tela.entra), sai: r3(tela.sai), itens, barra, faixa, entradaPropria, ...extra });
   });
-  return { html: htmls.join('\n'), htmlMidias: htmlsMidia.join('\n'), info };
+  return { html: htmls.join('\n'), htmlAtras: htmlsAtras.join('\n'), htmlMidias: htmlsMidia.join('\n'), htmlRecortes: videosRecorte.join('\n'), info };
 }
 
 export function montarCta(dados, telasInfo) {
@@ -223,8 +253,9 @@ export function montarEfeitos(dados, { recortes = {}, marca = null, medidas = []
     frente.push(`<div id="ef-${id}-frente" class="${classe} ef-frente" data-layout-ignore></div>`);
     const temRecorte = ficha.recorte && recortes[c.id];
     if (temRecorte) {
-      const inicio = r3(Math.round(c.inicio * 30) / 30);
-      const dur = r3(Math.round(c.fim * 30) / 30 - inicio);
+      const trecho = trechoDoRecorte(recortes[c.id], { inicio: Math.round(c.inicio * 30) / 30, fim: Math.round(c.fim * 30) / 30 });
+      const inicio = r3(trecho.inicio);
+      const dur = r3(trecho.fim - trecho.inicio);
       videos.push(`<video id="rec-${id}" class="clip recorte" src="assets/recorte/${id}.webm" data-start="${inicio}" data-duration="${dur}" data-track-index="${TRILHA_RECORTE + info.length}" muted playsinline></video>`);
     }
     info.push({
@@ -375,12 +406,12 @@ export function jsonParaScript(objeto) {
 }
 
 // Junta tudo: dados para o animacao.js, pedaços de HTML e os arquivos sons.json e legendas.json.
-export function montarComposicao({ dados, transcricao, marca, duracao, livres = {}, midias = {}, recortes = {}, medidas = [], legendaRostoY, zoomOrigem = null }) {
+export function montarComposicao({ dados, transcricao, marca, duracao, livres = {}, midias = {}, recortes = {}, maos = {}, medidas = [], legendaRostoY, zoomOrigem = null }) {
   const eventosFaixa = eventosDeFaixa(dados.cenas, marca, legendaRostoY ?? dados.legenda_rosto_y);
   const zoomEv = eventosDeZoom(dados.cenas, eventosFaixa);
   const legendas = montarLegendas(transcricao.palavras || [], dados.cenas);
   const gancho = montarGancho(dados);
-  const telas = montarTelas(dados, marca, { livres, midias, duracao });
+  const telas = montarTelas(dados, marca, { livres, midias, duracao, recortes, maos });
   const cta = montarCta(dados, telas.info);
   const efeitos = montarEfeitos(dados, { recortes, marca, medidas });
   const serie = montarSerie(dados, duracao);
@@ -398,6 +429,8 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
     efeitos: efeitos.info,
     serie: serie.dados,
     ease: FAIXA.ease,
+    maosBuraco: MAOS.buracoS,
+    saidaTela: TELA_LIVRE.saidaS,
   };
   return { dadosReel, legendas, gancho, telas, cta, sons, efeitos, serie };
 }
