@@ -221,7 +221,7 @@
   },
   "MAO_NA_FRENTE_SEM_RECORTE": {
     "texto": "Para pôr a mão na frente do objeto, preciso antes recortar você do fundo nessa parte.",
-    "acao": "Veja dados.telas. As mãos já ficaram medidas. Rode ./estudio recortar --projeto <P> (leva alguns minutos; avise o aluno) e depois ./estudio maos --projeto <P> de novo."
+    "acao": "Veja dados.telas (as que faltam recortar) e os avisos. As mãos já ficaram medidas, e as telas que já tinham o recorte ganharam o vídeo da mão (dados.videos). Rode ./estudio recortar --projeto <P> (leva alguns minutos; avise o aluno) e depois ./estudio maos --projeto <P> de novo."
   },
   "MAO_POUCO_VISTA": {
     "texto": "A sua mão quase não aparece no trecho de uma tela que segue a mão.",

@@ -162,12 +162,16 @@ function trechoDoRecorte(recorte, calculado) {
 
 // livres: { id: HTML da tela livre }. midias: { id: { src, tipo: 'video' | 'imagem' } }.
 // recortes: { id: {...} } dos recortes prontos (cenas e telas atrás da pessoa).
+// Camadas, de baixo para cima: htmlAtras (cenário), htmlRecortes (a pessoa inteira), htmlMao (o
+// objeto das telas com "mao_na_frente") e htmlRecortesMao (só a mão, o vídeo -mao).
 // maos: { id: [quadros] } das telas livres que seguem a mão (./estudio maos).
 export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = Infinity, recortes = {}, maos = {} } = {}) {
   const htmls = [];
   const htmlsAtras = [];
+  const htmlsMao = [];
   const htmlsMidia = [];
   const videosRecorte = [];
+  const videosMao = [];
   const info = [];
   (dados.telas || []).forEach((tela, k) => {
     const faixa = faixaNoInstante(dados.cenas, tela.entra + 0.2);
@@ -178,7 +182,9 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
       const video = m.tipo === 'video' ? { inicio: r3(entrada), duracao: r3(Math.min(tela.sai - entrada + MIDIA_SOBRA_S, duracao - entrada)), trilha: TRILHA_MIDIA + k } : null;
       htmlsMidia.push(htmlDaMidia(tela, { alturaPx: faixa === 0 ? 1920 : FAIXA.alturaPx[faixa], src: m.src, video }));
     } else if (camadaDaTela(tela) === 'atras') {
-      htmlsAtras.push(htmlDaTela(tela, { tamanho, solta: true, marca, fragmento: livres[tela.id] || '' }));
+      // com "mao_na_frente", o objeto vai numa camada própria, por cima do recorte da pessoa das
+      // outras telas atrás (o cenário): take, cenário, pessoa, objeto e só então a mão
+      (maoNaFrente(tela) ? htmlsMao : htmlsAtras).push(htmlDaTela(tela, { tamanho, solta: true, marca, fragmento: livres[tela.id] || '' }));
     } else {
       htmls.push(htmlDaTela(tela, { tamanho, solta: faixa === 0, marca, fragmento: livres[tela.id] || '' }));
     }
@@ -192,7 +198,7 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
       // com "mao_na_frente", vai por cima só a mão (o recorte vezes a máscara dela, ./estudio maos):
       // o objeto cobre o corpo e passa por trás dos dedos. Os quadros são os mesmos do recorte.
       const arquivo = maoNaFrente(tela) ? `${tela.id}${MAO_NA_FRENTE.sufixo}` : tela.id;
-      videosRecorte.push(`<video id="rec-${escaparHtml(tela.id)}" class="clip recorte" src="assets/recorte/${escaparHtml(arquivo)}.webm" data-start="${r3(inicio)}" data-duration="${r3(fim - inicio)}" data-track-index="${TRILHA_RECORTE_TELA + k}" muted playsinline></video>`);
+      (maoNaFrente(tela) ? videosMao : videosRecorte).push(`<video id="rec-${escaparHtml(tela.id)}" class="clip recorte" src="assets/recorte/${escaparHtml(arquivo)}.webm" data-start="${r3(inicio)}" data-duration="${r3(fim - inicio)}" data-track-index="${TRILHA_RECORTE_TELA + k}" muted playsinline></video>`);
     }
     const n = itensDaTela(tela);
     const folga = Math.max(0.3, tela.sai - entrada - 0.9);
@@ -212,7 +218,7 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
     if (maoNaFrente(tela)) extra.maoNaFrente = maoNaFrente(tela);
     info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada: r3(entrada), entra: r3(tela.entra), sai: r3(tela.sai), itens, barra, faixa, entradaPropria, ...extra });
   });
-  return { html: htmls.join('\n'), htmlAtras: htmlsAtras.join('\n'), htmlMidias: htmlsMidia.join('\n'), htmlRecortes: videosRecorte.join('\n'), info };
+  return { html: htmls.join('\n'), htmlAtras: htmlsAtras.join('\n'), htmlMao: htmlsMao.join('\n'), htmlMidias: htmlsMidia.join('\n'), htmlRecortes: videosRecorte.join('\n'), htmlRecortesMao: videosMao.join('\n'), info };
 }
 
 export function montarCta(dados, telasInfo) {

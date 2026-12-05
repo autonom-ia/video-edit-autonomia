@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { falha, aviso } from '../lib/saida.mjs';
+import { falha, aviso, textoDoCodigo } from '../lib/saida.mjs';
 import { progresso } from '../lib/executar.mjs';
 import { MAOS, RECORTE } from '../lib/regras.mjs';
 import { assinaturaDoTake, conferirRecortes } from '../lib/recorte.mjs';
@@ -63,14 +63,15 @@ export default async function maos({ opcoes }) {
   }
 
   const feitos = [];
+  const semRecorte = [];
   if (videos.length) {
     // o vídeo da mão sai do recorte da tela: sem ele (ou com ele velho), primeiro o recortar
     const { prontos } = conferirRecortes(projeto.pasta, dados.cenas, assinatura, dados.telas, resumoDoVideo(await sondar(take)).duracao_imagem);
-    const semRecorte = videos.filter((t) => !prontos.some((r) => r.id === t.id)).map((t) => t.id);
-    if (semRecorte.length) falha('MAO_NA_FRENTE_SEM_RECORTE', { telas: semRecorte });
+    // as telas que já têm o recorte ganham o vídeo agora; as outras ficam para depois do recortar
+    semRecorte.push(...videos.filter((t) => !prontos.some((r) => r.id === t.id)).map((t) => t.id));
     const temp = projeto.arq(RECORTE.pasta, 'temp-mao');
     try {
-      for (const t of videos) {
+      for (const t of videos.filter((v) => !semRecorte.includes(v.id))) {
         progresso(`Separando a mão da tela ${t.id}...`);
         const recorte = prontos.find((r) => r.id === t.id);
         const lado = maoNaFrente(t);
@@ -89,6 +90,12 @@ export default async function maos({ opcoes }) {
     }
   }
   const segundos = Math.round((Date.now() - inicio) / 1000);
+  const arquivos = { maos: projeto.rel(MAOS.arquivo), ...Object.fromEntries(feitos.map((id) => [`mao-${id}`, projeto.rel(RECORTE.pasta, path.basename(arquivoDoVideoDaMao(projeto.pasta, id)))])) };
+  if (semRecorte.length) {
+    // pré-requisito, como o RECORTE_FALTANDO: reprovação (saída 2), com os avisos desta rodada
+    // (a medida já ficou gravada e a próxima rodada não mede de novo)
+    return { ok: false, sair: 2, codigo: 'MAO_NA_FRENTE_SEM_RECORTE', resumo: textoDoCodigo('MAO_NA_FRENTE_SEM_RECORTE'), avisos, arquivos, dados: { telas: semRecorte, medidas: resumo, videos: feitos, segundos } };
+  }
   const partes = [];
   if (fazer.length) partes.push(`mãos medidas em ${fazer.length} tela(s)`);
   if (feitos.length) partes.push(`mão na frente do objeto em ${feitos.length} tela(s)`);
@@ -97,7 +104,7 @@ export default async function maos({ opcoes }) {
     ok: true,
     resumo: `${frase.charAt(0).toUpperCase()}${frase.slice(1)}, em ${segundos} s.`,
     avisos,
-    arquivos: { maos: projeto.rel(MAOS.arquivo), ...Object.fromEntries(feitos.map((id) => [`mao-${id}`, projeto.rel(RECORTE.pasta, path.basename(arquivoDoVideoDaMao(projeto.pasta, id)))])) },
+    arquivos,
     dados: { medidas: resumo, videos: feitos, segundos },
   };
 }

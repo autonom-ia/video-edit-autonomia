@@ -186,6 +186,8 @@ html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--
 #ef-atras { position: absolute; inset: 0; }
 /* tela livre com "camada": "atras": o cenário fica entre o take e o recorte da pessoa */
 #telas-atras { position: absolute; inset: 0; }
+/* tela livre com "mao_na_frente": o objeto fica por cima da pessoa recortada e embaixo da mão */
+#telas-mao { position: absolute; inset: 0; }
 #ef-frentes { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .ef-camada { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: hidden; visibility: hidden; }
 .recorte { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; opacity: 0; }

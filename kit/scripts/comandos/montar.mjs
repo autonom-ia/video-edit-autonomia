@@ -249,6 +249,8 @@ export default async function montar({ opcoes }) {
     EF_FRENTE: montagem.efeitos.htmlFrente,
     RECORTES: [montagem.efeitos.htmlRecortes, montagem.telas.htmlRecortes].filter(Boolean).join('\n'),
     TELAS_ATRAS: montagem.telas.htmlAtras,
+    TELAS_MAO: montagem.telas.htmlMao,
+    RECORTES_MAO: montagem.telas.htmlRecortesMao,
     SERIE: montagem.serie.html,
     EFEITOS: tagsDeEfeito,
     TELAS: montagem.telas.html,

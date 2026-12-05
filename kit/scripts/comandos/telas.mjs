@@ -10,7 +10,7 @@ import { reprovado } from '../lib/saida.mjs';
 import { validarCenas, faixaNoInstante, tamanhoPorFaixa } from '../lib/cenas.mjs';
 import { htmlDaTela, htmlDaMidia } from '../lib/telas.mjs';
 import { paginaDeAmostra, fotografarPagina, conferirEstouro } from '../lib/amostra.mjs';
-import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree, camadaDaTela } from '../lib/telas-livres.mjs';
+import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree, camadaDaTela, maoNaFrente } from '../lib/telas-livres.mjs';
 import { ffmpegOk } from '../lib/ffmpeg.mjs';
 import { FAIXA, MIDIA, TELA_LIVRE } from '../lib/regras.mjs';
 import { relativoARaiz } from '../lib/caminhos.mjs';
@@ -53,7 +53,7 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
   var mao = { x: ${m.x}, y: ${m.y}, tamanho: ${m.tamanho}, angulo: ${m.angulo}, pontos: [] };
   for (var k = 0; k < 21; k++) mao.pontos.push([${m.x}, ${m.y} - (k % 5) * 30]);
   f(tl, {
-    sel: sel, el: document.querySelector(sel), entrada: 0, entra: 0, sai: ${duracao}, duracao: ${duracao}, camada: ${JSON.stringify(camadaDaTela(tela))},
+    sel: sel, el: document.querySelector(sel), entrada: 0, entra: 0, sai: ${duracao}, duracao: ${duracao}, camada: ${JSON.stringify(camadaDaTela(tela))}, maoNaFrente: ${JSON.stringify(maoNaFrente(tela))},
     desenhar: function (fn) { desenhos.push(fn); },
     naTela: function (x, y) { return { x: x, y: y, escala: 1 }; },
     maos: [],
