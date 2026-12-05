@@ -6,7 +6,8 @@
 // ./estudio ia-paga conferir --plataforma P          (confere a chave sem gastar; usa a internet)
 // ./estudio ia-paga orcar --projeto P --plataforma X --tipo imagem|video --descricao "<o lugar>" --nome oficina [--duracao 5] [--modelo id]
 //     [--nao-chegou: depois de um envio incerto, quando o aluno olhou na conta e o pedido não está lá]
-// ./estudio ia-paga gerar --projeto P --pedido oficina --resposta "<palavras do aluno sobre o custo>"
+// ./estudio ia-paga gerar --projeto P --pedido oficina --orcamento <dados.orcamento do orcar> --resposta "<palavras do aluno sobre o custo>"
+//     (o --orcamento só é pedido quando o pedido ainda vai ser enviado; para buscar um já enviado, não)
 // ./estudio ia-paga desligar --plataforma X | --todas
 // ./estudio ia-paga esquecer-chave --plataforma X
 //
@@ -19,10 +20,9 @@ import { exigir } from '../lib/args.mjs';
 import { falha, aviso } from '../lib/saida.mjs';
 import { abrir } from '../lib/abrir.mjs';
 import { relativoARaiz, PASTAS, nomeDeProjetoValido } from '../lib/caminhos.mjs';
-import { slug } from '../lib/texto.mjs';
 import { PLATAFORMAS, plataforma, modelosDa, idsDasPlataformas, PRECOS_CONFERIDOS_EM } from '../lib/ia-paga/catalogo.mjs';
-import { PASTA_PADRAO, lerConfig, estaLigada, ligar, desligar, temChave, prepararArquivoDaChave, esquecerChave } from '../lib/ia-paga/chave.mjs';
-import { orcar, gerar, conferirChave, pedidosPendentes, PASTA_DOS_PEDIDOS } from '../lib/ia-paga/conector.mjs';
+import { PASTA_PADRAO, lerConfig, estaLigada, ligar, desligar, situacaoDaChave, prepararArquivoDaChave, esquecerChave } from '../lib/ia-paga/chave.mjs';
+import { orcar, gerar, conferirChave, pedidosPendentes, nomeValidoDoPedido, PASTA_DOS_PEDIDOS } from '../lib/ia-paga/conector.mjs';
 
 export const ACOES = Object.freeze(['estado', 'ligar', 'conferir', 'orcar', 'gerar', 'desligar', 'esquecer-chave']);
 
@@ -34,11 +34,13 @@ function qualPlataforma(opcoes) {
 
 function resumoDaPlataforma(pasta, config, id) {
   const p = PLATAFORMAS[id];
+  const chave = situacaoDaChave(pasta, id);
   return {
     id,
     nome: p.nome,
     ligada: estaLigada(config, id),
-    tem_chave: temChave(pasta, id),
+    tem_chave: chave === 'tem',
+    chave,
     cobranca: p.cobranca,
     onde_pegar_a_chave: p.onde_pegar_a_chave,
     modelos: modelosDa(id),
@@ -49,9 +51,11 @@ function estado(pasta) {
   const config = lerConfig(pasta);
   const lista = idsDasPlataformas().map((id) => resumoDaPlataforma(pasta, config, id));
   const ligadas = lista.filter((p) => p.ligada).map((p) => p.nome);
+  const avisos = lista.filter((p) => p.chave === 'ilegivel').map((p) => aviso('IA_PAGA_CHAVE_ILEGIVEL', { plataforma: p.id }));
   return {
     ok: true,
     resumo: ligadas.length ? `IA paga ligada: ${ligadas.join(', ')}.` : 'IA paga desligada (o padrão). O estúdio faz tudo sem ela.',
+    avisos,
     dados: { plataformas: lista, precos_conferidos_em: PRECOS_CONFERIDOS_EM },
   };
 }
@@ -68,10 +72,14 @@ function acaoLigar(pasta, opcoes) {
   const resposta = exigirResposta(opcoes, { plataforma: id });
   ligar(pasta, id, resposta);
   const arquivo = prepararArquivoDaChave(pasta, id);
-  const chave = temChave(pasta, id);
+  const situacao = situacaoDaChave(pasta, id);
+  const chave = situacao === 'tem';
   const avisos = [];
   let aberto = false;
-  if (!chave) {
+  if (situacao === 'ilegivel') {
+    // Uma pasta (ou um arquivo sem permissão) no lugar do arquivo da chave: abrir não ajudaria.
+    avisos.push(aviso('IA_PAGA_CHAVE_ILEGIVEL', { plataforma: id }));
+  } else if (!chave) {
     aberto = abrir(arquivo);
     avisos.push(aviso('IA_PAGA_COLE_A_CHAVE', { plataforma: PLATAFORMAS[id].nome, onde_pegar_a_chave: PLATAFORMAS[id].onde_pegar_a_chave, arquivo_aberto: aberto }));
   }
@@ -113,7 +121,7 @@ function acaoEsquecer(pasta, opcoes, pastaProjetos) {
 // o erro diz isso (só lê o arquivo do pedido, sem abrir nada além).
 function pedidoJaPago(opcoes, pastaProjetos) {
   const projeto = typeof opcoes.projeto === 'string' ? opcoes.projeto : '';
-  const nome = slug(typeof opcoes.pedido === 'string' ? opcoes.pedido : '');
+  const nome = nomeValidoDoPedido(opcoes.pedido);
   if (!nomeDeProjetoValido(projeto) || !nome) return false;
   if (!fs.existsSync(path.join(pastaProjetos, projeto, PASTA_DOS_PEDIDOS, `${nome}.json`))) return false;
   return idsDasPlataformas().some((id) => pedidosPendentes(pastaProjetos, id).some((p) => p.projeto === projeto && p.pedido === nome && p.estado === 'enviado'));
@@ -144,6 +152,7 @@ function acaoOrcar(pasta, opcoes) {
     arquivos: { pedido: projeto.rel('ia-paga', `${pedido.nome}.json`) },
     dados: {
       pedido: pedido.nome,
+      orcamento: pedido.orcamento,
       plataforma: p.nome,
       tipo: pedido.tipo,
       modelo: pedido.modelo,
@@ -161,7 +170,8 @@ async function acaoGerar(pasta, opcoes, deps, pastaProjetos) {
   const config = lerConfig(pasta);
   if (!idsDasPlataformas().some((id) => estaLigada(config, id))) falha('IA_PAGA_DESLIGADA', { ja_pago: pedidoJaPago(opcoes, pastaProjetos) });
   const projeto = abrirProjeto(opcoes);
-  const pedido = await gerar(projeto, { pasta, nome: exigir(opcoes, 'pedido'), resposta: opcoes.resposta }, deps);
+  const orcamento = typeof opcoes.orcamento === 'string' ? opcoes.orcamento : undefined;
+  const pedido = await gerar(projeto, { pasta, nome: exigir(opcoes, 'pedido'), resposta: opcoes.resposta, orcamento }, deps);
   const arquivos = Object.fromEntries(Object.entries(pedido.arquivo).map(([k, v]) => [k, projeto.rel(...v.split('/'))]));
   return {
     ok: true,

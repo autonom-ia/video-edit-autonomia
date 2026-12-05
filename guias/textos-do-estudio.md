@@ -265,7 +265,7 @@ Em 2: `./estudio ia-paga ligar --plataforma <fal|elevenlabs> --resposta "<as pal
 > 1. Pode fazer ★
 > 2. Não, fazer o cenário desenhado
 
-Em 1: `./estudio ia-paga gerar --projeto P --pedido <nome> --resposta "<as palavras dele>"`, com as palavras dele, sem resumir. Um pedido geral antes do F-11 ("faz tudo", "capricha") não vale como OK. Quando a plataforma não publica o custo (ElevenLabs), diga isso com essas palavras: o custo sai dos créditos do plano dele e aparece na conta dele. Cada orçamento novo pede um OK novo.
+Em 1: `./estudio ia-paga gerar --projeto P --pedido <nome> --orcamento <dados.orcamento> --resposta "<as palavras dele>"`, com as palavras dele, sem resumir, e o número do orçamento que virou este F-11. Um pedido geral antes do F-11 ("faz tudo", "capricha") não vale como OK. Quando a plataforma não publica o custo (ElevenLabs), diga isso com essas palavras: o custo sai dos créditos do plano dele e aparece na conta dele. Cada orçamento novo pede um OK novo.
 
 ## "quero um carrossel"
 

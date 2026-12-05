@@ -473,7 +473,7 @@
   },
   "IA_PAGA_SEM_RESPOSTA": {
     "texto": "Isso gasta dinheiro da sua conta. Preciso da sua resposta antes.",
-    "acao": "Mostre o F-10 (para ligar) ou o F-11 (o custo do pedido) e espere. Rode de novo com --resposta e as palavras do aluno, sem resumir. Pedido geral (\"faz tudo\", \"capricha\") não confirma custo."
+    "acao": "Mostre o F-10 (para ligar) ou o F-11 (o custo do pedido) e espere. Rode de novo com --resposta e as palavras do aluno, sem resumir (e, no gerar, com o --orcamento do F-11 que ele viu). Pedido geral (\"faz tudo\", \"capricha\") não confirma custo."
   },
   "IA_PAGA_COLE_A_CHAVE": {
     "texto": "Abri um arquivo de texto. Cole nele a sua chave da {{plataforma}}, salve e feche. Não cole a chave aqui na conversa.",
@@ -519,6 +519,10 @@
     "texto": "A plataforma respondeu, mas não veio o arquivo que eu esperava.",
     "acao": "Leia dados.detalhe. Não faça orçamento novo: o pedido já foi aceito e continua guardado. Rode o mesmo gerar daqui a uns minutos: ele só busca o mesmo pedido, sem pagar de novo. Se repetir, siga com um cenário desenhado e avise no suporte; o pedido fica guardado para buscar depois."
   },
+  "IA_PAGA_ACOMPANHAMENTO_RECUSADO": {
+    "texto": "A plataforma recusou a consulta do cenário. O pedido já tinha sido aceito e pode ter sido cobrado.",
+    "acao": "Não diga que nada foi cobrado e não faça orçamento novo: o pedido continua guardado. Veja dados.recusa. Se for IA_PAGA_CHAVE_RECUSADA, a chave mudou ou foi apagada na conta: peça para o aluno colar uma chave da mesma conta (ia-paga esquecer-chave e ia-paga ligar com a resposta que ele já deu). Se for IA_PAGA_SEM_CREDITO ou IA_PAGA_RECUSADA, peça para ele conferir a conta (saldo, plano, permissão da chave). Depois rode o mesmo ia-paga gerar: ele só busca o resultado, sem cobrar outra vez. Se o vídeo não pode esperar, siga com um cenário desenhado; o pedido fica guardado para buscar depois."
+  },
   "IA_PAGA_PEDIDO_NAO_ACHADO": {
     "texto": "Não achei esse orçamento.",
     "acao": "Rode ia-paga orcar antes, mostre o custo ao aluno (F-11) e só gere com o OK dele."
@@ -529,11 +533,11 @@
   },
   "IA_PAGA_PEDIDO_VENCIDO": {
     "texto": "Esse orçamento venceu. Vou refazer a conta.",
-    "acao": "Rode ia-paga orcar de novo com o mesmo nome, mostre o custo (F-11) e espere o OK do aluno."
+    "acao": "Rode ia-paga orcar de novo com o mesmo nome, mostre o custo (F-11) e espere o OK do aluno. O gerar leva o número novo em --orcamento."
   },
   "IA_PAGA_PEDIDO_MUDOU": {
     "texto": "O pedido não bate com o orçamento que você aprovou. Parei.",
-    "acao": "Faça um orçamento novo com ia-paga orcar e mostre o custo de novo (F-11)."
+    "acao": "Rode ia-paga orcar de novo, mostre o custo (F-11) e, com o OK do aluno, rode o gerar com o número novo em --orcamento (dados.orcamento do orcar)."
   },
   "IA_PAGA_ENVIO_INCERTO": {
     "texto": "O envio parou no meio, e não sei se a plataforma recebeu o pedido.",

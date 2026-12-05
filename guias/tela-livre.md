@@ -179,10 +179,10 @@ Quando o aluno tem conta na fal ou na ElevenLabs e pediu um lugar de verdade atr
 
 ```
 ./estudio ia-paga orcar --projeto P --plataforma fal --tipo imagem --descricao "uma oficina mecânica pequena, bancada de ferramentas, um carro ao fundo, luz de fim de tarde" --nome oficina
-./estudio ia-paga gerar --projeto P --pedido oficina --resposta "<as palavras do aluno>"
+./estudio ia-paga gerar --projeto P --pedido oficina --orcamento <dados.orcamento do orcar> --resposta "<as palavras do aluno>"
 ```
 
-- O `orcar` não usa a internet; o `gerar` só roda com o OK do aluno ao custo daquele pedido.
+- O `orcar` não usa a internet; o `gerar` só roda com o OK do aluno ao custo daquele pedido, e o `--orcamento` liga esse OK ao orçamento que ele viu.
 - O estúdio já pede o lugar vazio, vertical e sem pessoa, letreiro ou marca. Descreva só o lugar, concreto, em uma ou duas frases.
 - Sai `midia/oficina.jpg` (1080 x 1920 na fal). Com `--tipo video`, sai também `midia/oficina.mp4` e a foto do quadro do meio em `midia/oficina.jpg`: use a foto como cenário atrás da pessoa, porque a tela livre não toca vídeo no tempo do quadro. O vídeo serve para uma tela `midia`.
 - Confira a imagem antes de usar: sem pessoa, sem rosto, sem letreiro legível nem marca. Se aparecer, faça um orçamento novo com outra descrição (o aluno confirma o custo de novo) ou siga com o cenário desenhado.

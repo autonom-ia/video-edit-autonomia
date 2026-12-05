@@ -10,10 +10,11 @@
 // pedido, sem pagar duas vezes. O vídeo do aluno nunca vai junto: só a descrição do lugar.
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { falha, KitErro } from '../saida.mjs';
 import { lerJson, escreverJson } from '../json.mjs';
 import { MIDIA } from '../regras.mjs';
-import { slug } from '../texto.mjs';
+import { slug, semAcento, tirarInvisiveis } from '../texto.mjs';
 import { PEDIDO_DE_CENARIO, PEDIDO_DE_MOVIMENTO, DESCRICAO, plataforma, modeloDo, custoEstimado, TIPOS } from './catalogo.mjs';
 import { estaLigada, lerConfig, lerChave, esconder } from './chave.mjs';
 import { baixarArquivo } from './http.mjs';
@@ -34,9 +35,25 @@ export const ACOMPANHAMENTO = Object.freeze({ intervaloMs: 5000, limiteMs: { ima
 export const PODE_ORCAR_DE_NOVO = Object.freeze(['orcado', 'falhou', 'enviando']);
 
 // Recusa clara da plataforma no envio: nada foi aceito, o orçamento continua valendo.
-// Qualquer outra coisa (sem internet, erro 5xx de quem fica no meio do caminho, resposta sem
-// número) pode ter chegado à fila depois: o envio fica incerto e nunca é repetido sozinho.
-const RECUSAS_CLARAS = Object.freeze(['IA_PAGA_CHAVE_RECUSADA', 'IA_PAGA_SEM_CREDITO', 'IA_PAGA_RECUSADA', 'IA_PAGA_OCUPADA', 'IA_PAGA_PEDIDO_RECUSADO']);
+// - chave recusada (401), sem crédito (402), sem permissão (403), ocupada (429);
+// - pedido mal feito (400 ou 422) com a explicação em JSON, que é a plataforma validando o pedido.
+// Qualquer outra coisa (sem internet depois de a conexão abrir, erro 5xx ou outro 4xx de quem fica
+// no meio do caminho, resposta sem número) pode ter chegado à fila: o envio fica incerto e nunca é
+// repetido sozinho.
+const RECUSAS_CLARAS = Object.freeze(['IA_PAGA_CHAVE_RECUSADA', 'IA_PAGA_SEM_CREDITO', 'IA_PAGA_RECUSADA', 'IA_PAGA_OCUPADA']);
+const PEDIDO_MAL_FEITO = Object.freeze([400, 422]);
+
+function recusaClara(erro) {
+  if (!(erro instanceof KitErro)) return false;
+  if (RECUSAS_CLARAS.includes(erro.codigo)) return true;
+  // Sem internet antes de a conexão abrir: o pedido nem saiu do computador.
+  if (erro.codigo === 'IA_PAGA_SEM_INTERNET') return Boolean(erro.dados && erro.dados.antes_da_conexao);
+  return erro.codigo === 'IA_PAGA_PEDIDO_RECUSADO' && Boolean(erro.dados && erro.dados.veio_json && PEDIDO_MAL_FEITO.includes(erro.dados.status));
+}
+
+// Recusa da chave ou da conta quando o pedido já foi aceito: ele pode ter sido cobrado, e só falta
+// buscar. A mensagem do envio ("nada foi cobrado", "siga sem IA paga") seria falsa aqui.
+const RECUSAS_DA_CONTA = Object.freeze(['IA_PAGA_CHAVE_RECUSADA', 'IA_PAGA_SEM_CREDITO', 'IA_PAGA_RECUSADA']);
 
 const textoDoAluno = (r) => (typeof r === 'string' ? r.trim() : '');
 
@@ -89,10 +106,26 @@ export function montarPedido({ idPlataforma, tipo, idModelo, descricao, duracao 
   return { plataforma: idPlataforma, tipo, modelo, descricao: d, duracao: dur, prompt, corpo, custo: custoEstimado(idPlataforma, modelo, { duracao: dur }) };
 }
 
-function nomeDoPedido(nome) {
-  const n = slug(nome === undefined || nome === true ? '' : String(nome));
-  if (!n) falha('ARGUMENTO_FALTANDO', { argumento: '--nome' });
+// O nome do pedido em letras e números (oficina, loja-do-joao), ou '' quando o texto não tem
+// nenhuma letra nem número (o slug, sozinho, devolveria "video" e misturaria pedidos).
+export function nomeValidoDoPedido(nome) {
+  const t = semAcento(tirarInvisiveis(typeof nome === 'string' ? nome : '')).toLowerCase();
+  const temLetraOuNumero = [...t].some((ch) => (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'));
+  return temLetraOuNumero ? slug(t) : '';
+}
+
+function nomeDoPedido(nome, argumento = '--nome') {
+  const texto = nome === undefined || nome === null || nome === true ? '' : String(nome).trim();
+  if (!texto) falha('ARGUMENTO_FALTANDO', { argumento });
+  const n = nomeValidoDoPedido(texto);
+  if (!n) falha('ARGUMENTO_INVALIDO', { argumento, valor: texto.slice(0, 80), opcoes: ['um nome com letras ou números, como oficina'] });
   return n;
+}
+
+// O número do orçamento, que o assistente devolve no gerar (--orcamento): o OK do aluno vale só
+// para o orçamento que ele viu, e não para outro feito com o mesmo nome depois.
+function novoNumeroDoOrcamento() {
+  return randomBytes(4).toString('hex');
 }
 
 // Arquivo da pasta midia que já tem esse nome (de outro jeito, a geração passaria por cima).
@@ -222,6 +255,7 @@ export function orcar(projeto, { pasta, idPlataforma, tipo, idModelo, descricao,
     const pedido = {
       versao: 1,
       nome: n,
+      orcamento: novoNumeroDoOrcamento(),
       plataforma: idPlataforma,
       tipo,
       modelo: m.modelo.id,
@@ -280,7 +314,12 @@ function conferirEstadoParaGerar(pedido, n) {
 }
 
 // Envio do pedido orçado (quem chama já segura a trava e releu o pedido). Devolve o pedido "enviado".
-async function enviarPedido(projeto, pedido, { n, texto, chave, adaptador, fetchar, agora }) {
+async function enviarPedido(projeto, pedido, { n, texto, orcamento, chave, adaptador, fetchar, agora }) {
+  // O OK do aluno é para o orçamento que ele viu (F-11). Se o pedido foi orçado de novo com o mesmo
+  // nome depois, o número não bate e nada sai.
+  const numero = typeof orcamento === 'string' || typeof orcamento === 'number' ? String(orcamento).trim() : '';
+  if (!numero) falha('ARGUMENTO_FALTANDO', { argumento: '--orcamento', pedido: n, onde: 'dados.orcamento da saída do ia-paga orcar que virou o F-11' });
+  if (numero !== pedido.orcamento) falha('IA_PAGA_PEDIDO_MUDOU', { pedido: n, motivo: 'o número do orçamento não é o do último orçamento deste nome' });
   if (agora() > Date.parse(pedido.vale_ate)) falha('IA_PAGA_PEDIDO_VENCIDO', { pedido: n, vale_ate: pedido.vale_ate });
   // O pedido é refeito do catálogo: o que vai para a plataforma e o custo são os do orçamento.
   const m = montarPedido({ idPlataforma: pedido.plataforma, tipo: pedido.tipo, idModelo: pedido.modelo, descricao: pedido.descricao, duracao: pedido.duracao });
@@ -293,7 +332,7 @@ async function enviarPedido(projeto, pedido, { n, texto, chave, adaptador, fetch
   try {
     envio = await adaptador.enviar({ fetchar, chave, modelo: m.modelo, corpo: m.corpo, tipo: m.tipo });
   } catch (erro) {
-    if (erro instanceof KitErro && RECUSAS_CLARAS.includes(erro.codigo)) {
+    if (recusaClara(erro)) {
       salvarPedido(projeto, { ...atual, estado: 'orcado' });
       throw erro;
     }
@@ -322,6 +361,10 @@ async function acompanharAteOFim(projeto, atual, { n, chave, adaptador, fetchar,
       await esperar(acompanhamento.intervaloMs);
     }
   } catch (erro) {
+    if (erro instanceof KitErro && RECUSAS_DA_CONTA.includes(erro.codigo)) {
+      // O pedido continua "enviado": com a chave certa (ou a conta em dia), o mesmo gerar só busca.
+      falha('IA_PAGA_ACOMPANHAMENTO_RECUSADO', { ...erro.dados, pedido: n, plataforma: atual.plataforma, recusa: erro.codigo });
+    }
     if (!(erro instanceof KitErro) || erro.codigo !== 'IA_PAGA_PEDIDO_RECUSADO') throw erro;
     const status = erro.dados ? erro.dados.status : null;
     const detalhe = String((erro.dados && erro.dados.detalhe) || '');
@@ -374,15 +417,16 @@ async function importarResultado(projeto, atual, r, { n, fetchar, deps }) {
   }
 }
 
-// Passo 2: geração. Só com a plataforma ligada, a chave no computador, o pedido orçado e válido e
-// as palavras do aluno. deps: { fetchar, esperar, prepararVideo, agora, acompanhamento } (os testes
-// trocam a internet por uma simulada).
-export async function gerar(projeto, { pasta, nome, resposta }, deps = {}) {
+// Passo 2: geração. Só com a plataforma ligada, a chave no computador, o pedido orçado e válido, o
+// número do orçamento que o aluno viu e as palavras dele. Um pedido já enviado não precisa do número:
+// o gerar só busca o resultado. deps: { fetchar, esperar, prepararVideo, agora, acompanhamento } (os
+// testes trocam a internet por uma simulada).
+export async function gerar(projeto, { pasta, nome, resposta, orcamento }, deps = {}) {
   const fetchar = deps.fetchar || globalThis.fetch;
   const esperar = deps.esperar || esperarPadrao;
   const agora = deps.agora || Date.now;
   const acompanhamento = deps.acompanhamento || ACOMPANHAMENTO;
-  const n = nomeDoPedido(nome);
+  const n = nomeDoPedido(nome, '--pedido');
   const pedido = lerPedido(projeto, n);
   const config = lerConfig(pasta);
   if (!estaLigada(config, pedido.plataforma)) {
@@ -393,16 +437,19 @@ export async function gerar(projeto, { pasta, nome, resposta }, deps = {}) {
   if (pedido.estado !== 'enviando') conferirEstadoParaGerar(pedido, n);
   const texto = textoDoAluno(resposta);
   if (!texto) falha('IA_PAGA_SEM_RESPOSTA', { pedido: n });
-  const chave = lerChave(pasta, pedido.plataforma);
-  if (!chave) falha('IA_PAGA_SEM_CHAVE', { plataforma: pedido.plataforma });
-  const adaptador = ADAPTADORES[pedido.plataforma];
+  if (!lerChave(pasta, pedido.plataforma)) falha('IA_PAGA_SEM_CHAVE', { plataforma: pedido.plataforma });
 
   const soltar = travarPedido(projeto, n);
   try {
     // Relido com a trava: outro gerar ou orcar pode ter mudado o pedido enquanto este começava.
+    // Plataforma, chave e adaptador saem do pedido relido, nunca do lido antes da trava.
     let atual = lerPedido(projeto, n);
     conferirEstadoParaGerar(atual, n);
-    if (atual.estado === 'orcado') atual = await enviarPedido(projeto, atual, { n, texto, chave, adaptador, fetchar, agora });
+    if (!estaLigada(lerConfig(pasta), atual.plataforma)) falha('IA_PAGA_DESLIGADA', { plataforma: atual.plataforma, pedido: n, ja_pago: atual.estado === 'enviado' });
+    const chave = lerChave(pasta, atual.plataforma);
+    if (!chave) falha('IA_PAGA_SEM_CHAVE', { plataforma: atual.plataforma });
+    const adaptador = ADAPTADORES[atual.plataforma];
+    if (atual.estado === 'orcado') atual = await enviarPedido(projeto, atual, { n, texto, orcamento, chave, adaptador, fetchar, agora });
     // Daqui em diante o pedido já foi aceito (e pode ter sido cobrado): nada de refazer o pedido.
     const r = await acompanharAteOFim(projeto, atual, { n, chave, adaptador, fetchar, esperar, agora, acompanhamento });
     const arquivos = await importarResultado(projeto, atual, r, { n, fetchar, deps });

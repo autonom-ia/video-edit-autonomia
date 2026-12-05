@@ -155,7 +155,7 @@ Nada pago sem você ligar e confirmar. A única IA paga que o estúdio sabe usar
 1. Só se o aluno pedir (F-09, opção 2, ou ele chegar dizendo que tem conta e quer o fundo de um lugar). Ligar: F-10 e `./estudio ia-paga ligar`.
 2. Escreva a descrição do lugar vazio, concreta e sem marca nem pessoa ("uma oficina mecânica pequena, bancada de ferramentas, um carro ao fundo, luz de fim de tarde"). Prefira `--tipo imagem`: é mais barata e o cenário fica firme atrás da pessoa.
 3. `./estudio ia-paga orcar --projeto P --plataforma <fal|elevenlabs> --tipo imagem --descricao "<o lugar>" --nome <nome>`. Não usa a internet.
-4. F-11 com `dados.custo` e `dados.o_que_sai`. Só com o OK dele: `./estudio ia-paga gerar --projeto P --pedido <nome> --resposta "<as palavras dele>"`.
+4. F-11 com `dados.custo` e `dados.o_que_sai`. Só com o OK dele: `./estudio ia-paga gerar --projeto P --pedido <nome> --orcamento <dados.orcamento> --resposta "<as palavras dele>"`. O `--orcamento` é o número do orçamento que virou o F-11: se você orçou de novo depois, mostre o F-11 novo antes de gerar.
 5. O arquivo sai em `midia/` (`dados.arquivo.imagem`). Use como cenário: tela livre com `"camada": "atras"` e a imagem cobrindo o quadro (`guias/tela-livre.md`), depois `./estudio recortar`.
 6. Na legenda, diga que o cenário foi feito com IA (`guias/postagem.md`).
 

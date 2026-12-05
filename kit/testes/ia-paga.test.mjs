@@ -9,8 +9,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import iaPaga from '../scripts/comandos/ia-paga.mjs';
 import { PLATAFORMAS, custoEstimado, modeloDo, PEDIDO_DE_CENARIO } from '../scripts/lib/ia-paga/catalogo.mjs';
-import { chaveDoTexto, lerChave, ligar, prepararArquivoDaChave, arquivoDaChave, esconder, lerConfig, estaLigada } from '../scripts/lib/ia-paga/chave.mjs';
-import { orcar, gerar, lerPedido } from '../scripts/lib/ia-paga/conector.mjs';
+import { chaveDoTexto, lerChave, ligar, prepararArquivoDaChave, arquivoDaChave, esconder, lerConfig, estaLigada, CONFIG } from '../scripts/lib/ia-paga/chave.mjs';
+import { orcar, gerar as gerarDireto, lerPedido, arquivoDoPedido } from '../scripts/lib/ia-paga/conector.mjs';
 import { KitErro } from '../scripts/lib/saida.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -75,6 +75,17 @@ async function codigoDe(promessa) {
   }
   assert.fail('devia ter dado erro');
   return null;
+}
+
+// O gerar como o assistente roda depois do F-11: com o número do último orçamento daquele nome
+// (dados.orcamento do orcar). Os testes do número em si chamam gerarDireto.
+function gerar(projeto, opcoes, deps) {
+  const nome = opcoes.nome;
+  const comNumero = { ...opcoes };
+  if (!('orcamento' in opcoes) && typeof nome === 'string' && fs.existsSync(arquivoDoPedido(projeto, nome))) {
+    comNumero.orcamento = lerPedido(projeto, nome).orcamento;
+  }
+  return gerarDireto(projeto, comNumero, deps);
 }
 
 const rapido = { esperar: async () => {}, acompanhamento: { intervaloMs: 0, limiteMs: { imagem: 60_000, video: 60_000 } } };
@@ -751,6 +762,157 @@ test('pelo ./estudio: estado diz desligada e gerar desligado sai com erro, sem t
   const linha = JSON.parse(g.stdout.trim().split('\n').pop());
   assert.equal(g.status, 1);
   assert.equal(linha.codigo, 'IA_PAGA_DESLIGADA');
+});
+
+// ---------- revisão crítica (achados da #52) ----------
+
+test('chave recusada ou conta sem saldo depois do envio: não diz "nada foi cobrado", e o mesmo gerar só busca', async () => {
+  for (const [status, recusa] of [[401, 'IA_PAGA_CHAVE_RECUSADA'], [402, 'IA_PAGA_SEM_CREDITO'], [403, 'IA_PAGA_RECUSADA']]) {
+    const pasta = pastaLigada();
+    const projeto = projetoFalso();
+    orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+    const { fetchar } = internetSimulada([json(ENVIO_FAL), json({ detail: `chave ${CHAVE_FAL} revogada` }, status)]);
+    const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar, ...rapido }));
+    assert.equal(e.codigo, 'IA_PAGA_ACOMPANHAMENTO_RECUSADO', `status ${status}`);
+    assert.equal(e.dados.recusa, recusa);
+    assert.equal(e.dados.status, status);
+    assert.equal(JSON.stringify(e.dados).includes(CHAVE_FAL), false);
+    assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado', 'o pedido aceito continua guardado');
+    const fim = internetSimulada([json({ status: 'COMPLETED' }), json({ images: [{ url: 'https://v3.fal.media/files/x.jpg' }] }), arquivo(Buffer.from('jpg'), 'image/jpeg')]);
+    const pronto = await gerarDireto(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: fim.fetchar, ...rapido });
+    assert.equal(pronto.estado, 'pronto', 'buscar um pedido já enviado não pede o número do orçamento');
+    assert.equal(fim.chamadas.some((c) => c.metodo === 'POST'), false, 'nenhum envio novo');
+  }
+  const msgs = JSON.parse(fs.readFileSync(path.join(RAIZ, 'kit', 'mensagens.json'), 'utf8'));
+  const m = msgs.IA_PAGA_ACOMPANHAMENTO_RECUSADO;
+  assert.ok(m.texto.includes('pode ter sido cobrado'));
+  assert.equal(m.texto.includes('Nada foi cobrado'), false);
+});
+
+const erroDeRede = (codigo) => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(`connect ${codigo}`), { code: codigo }) });
+
+test('sem internet antes de a conexão abrir: o pedido não saiu, o orçamento continua e o mesmo gerar envia', async () => {
+  for (const codigo of ['ENOTFOUND', 'ECONNREFUSED', 'EAI_AGAIN', 'ENETUNREACH']) {
+    const pasta = pastaLigada();
+    const projeto = projetoFalso();
+    orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+    const caiu = internetSimulada([erroDeRede(codigo)]);
+    const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: caiu.fetchar, ...rapido }));
+    assert.equal(e.codigo, 'IA_PAGA_SEM_INTERNET', codigo);
+    assert.equal(e.dados.antes_da_conexao, true);
+    assert.equal(lerPedido(projeto, 'oficina').estado, 'orcado');
+    const volta = internetSimulada([json(ENVIO_FAL), json({ status: 'COMPLETED' }), json({ images: [{ url: 'https://v3.fal.media/files/x.jpg' }] }), arquivo(Buffer.from('jpg'), 'image/jpeg')]);
+    const pronto = await gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: volta.fetchar, ...rapido });
+    assert.equal(pronto.estado, 'pronto');
+    assert.equal(volta.chamadas.filter((c) => c.metodo === 'POST').length, 1, 'um envio só, o que saiu de verdade');
+  }
+  // A conexão abriu e caiu (ECONNRESET): pode ter chegado, continua incerto.
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const resetada = internetSimulada([erroDeRede('ECONNRESET')]);
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: resetada.fetchar, ...rapido }));
+  assert.equal(e.codigo, 'IA_PAGA_ENVIO_INCERTO');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviando');
+});
+
+test('a conexão cai ou passa do tempo no meio do download: sem internet, e o pedido continua enviado', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const tempo = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+  const corrente = new ReadableStream({ pull(c) { c.error(tempo); } });
+  const { fetchar } = internetSimulada([
+    json(ENVIO_FAL),
+    json({ status: 'COMPLETED' }),
+    json({ images: [{ url: 'https://v3.fal.media/files/x.jpg' }] }),
+    new Response(corrente, { status: 200, headers: { 'content-type': 'image/jpeg' } }),
+  ]);
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar, ...rapido }));
+  assert.equal(e.codigo, 'IA_PAGA_SEM_INTERNET');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'enviado');
+  assert.equal(fs.existsSync(projeto.arq('midia')), false);
+});
+
+test('pasta no lugar do arquivo da chave: estado e ligar avisam, e o esquecer-chave limpa', async () => {
+  const pasta = pastaTemp('estudio-52-pasta-chave-');
+  fs.mkdirSync(path.join(arquivoDaChave(pasta, 'fal'), 'dentro'), { recursive: true });
+  const est = await iaPaga({ posicionais: ['estado'], opcoes: {} }, { pasta });
+  const fal = est.dados.plataformas.find((p) => p.id === 'fal');
+  assert.equal(fal.chave, 'ilegivel');
+  assert.equal(fal.tem_chave, false);
+  assert.equal(est.avisos[0].codigo, 'IA_PAGA_CHAVE_ILEGIVEL');
+  const lig = await iaPaga({ posicionais: ['ligar'], opcoes: { plataforma: 'fal', resposta: 'pode ligar' } }, { pasta });
+  assert.equal(lig.avisos[0].codigo, 'IA_PAGA_CHAVE_ILEGIVEL');
+  assert.equal(lig.dados.arquivo_aberto, false, 'não abre uma pasta como se fosse o arquivo');
+  const esq = await iaPaga({ posicionais: ['esquecer-chave'], opcoes: { plataforma: 'fal' } }, { pasta, pastaProjetos: pastaTemp('estudio-52-projetos-') });
+  assert.equal(esq.dados.apagada, true);
+  assert.equal(fs.existsSync(arquivoDaChave(pasta, 'fal')), false);
+  assert.equal(lerChave(pasta, 'fal'), null);
+});
+
+test('config estragada conta como desligada: estado e desligar funcionam, e o desligar regrava o arquivo', async () => {
+  const pasta = pastaLigada();
+  fs.writeFileSync(path.join(pasta, CONFIG), '{ isto não é json');
+  const est = await iaPaga({ posicionais: ['estado'], opcoes: {} }, { pasta });
+  assert.ok(est.dados.plataformas.every((p) => p.ligada === false));
+  const projeto = projetoFalso();
+  const e = await codigoDe(Promise.resolve().then(() => orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' })));
+  assert.equal(e.codigo, 'IA_PAGA_DESLIGADA');
+  const d = await iaPaga({ posicionais: ['desligar'], opcoes: { todas: true } }, { pasta, pastaProjetos: pastaTemp('estudio-52-projetos-') });
+  assert.equal(d.ok, true);
+  const regravada = JSON.parse(fs.readFileSync(path.join(pasta, CONFIG), 'utf8'));
+  assert.equal(regravada.plataformas.fal.ligada, false);
+});
+
+test('4xx no envio: só o 400 ou 422 em JSON da plataforma volta a orçado; os outros ficam incertos', async () => {
+  const casos = [
+    [json({ detail: [{ msg: 'prompt too long' }] }, 422), 'IA_PAGA_PEDIDO_RECUSADO', 'orcado'],
+    [json({ detail: 'bad request' }, 400), 'IA_PAGA_PEDIDO_RECUSADO', 'orcado'],
+    [json({ detail: 'timeout' }, 408), 'IA_PAGA_ENVIO_INCERTO', 'enviando'],
+    [json({ detail: 'conflict' }, 409), 'IA_PAGA_ENVIO_INCERTO', 'enviando'],
+    [new Response('<html>bad request</html>', { status: 400, headers: { 'content-type': 'text/html' } }), 'IA_PAGA_ENVIO_INCERTO', 'enviando'],
+  ];
+  for (const [resposta, codigo, estado] of casos) {
+    const pasta = pastaLigada();
+    const projeto = projetoFalso();
+    orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+    const { fetchar } = internetSimulada([resposta]);
+    const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar, ...rapido }));
+    assert.equal(e.codigo, codigo, `status ${resposta.status}`);
+    assert.equal(lerPedido(projeto, 'oficina').estado, estado, `status ${resposta.status}`);
+  }
+});
+
+test('o OK vale só para o orçamento que o aluno viu: sem o número ou com o de antes, nada sai', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  const visto = orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  assert.equal(typeof visto.orcamento, 'string');
+  assert.ok(visto.orcamento.length >= 8);
+  const semNumero = await codigoDe(gerarDireto(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: semInternet }));
+  assert.equal(semNumero.codigo, 'ARGUMENTO_FALTANDO');
+  assert.equal(semNumero.dados.argumento, '--orcamento');
+  // O assistente orçou de novo com o mesmo nome (agora vídeo, mais caro) entre o F-11 e o gerar.
+  const outro = orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'video', descricao: DESCRICAO, nome: 'oficina', duracao: 10 });
+  assert.notEqual(outro.orcamento, visto.orcamento);
+  const velho = await codigoDe(gerarDireto(projeto, { pasta, nome: 'oficina', resposta: 'sim, 8 centavos', orcamento: visto.orcamento }, { fetchar: semInternet }));
+  assert.equal(velho.codigo, 'IA_PAGA_PEDIDO_MUDOU');
+  assert.equal(lerPedido(projeto, 'oficina').estado, 'orcado');
+});
+
+test('nome só de símbolos não vira o pedido "video"', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  const e1 = await codigoDe(Promise.resolve().then(() => orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: '!!!' })));
+  assert.equal(e1.codigo, 'ARGUMENTO_INVALIDO');
+  const e2 = await codigoDe(Promise.resolve().then(() => orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: '   ' })));
+  assert.equal(e2.codigo, 'ARGUMENTO_FALTANDO');
+  const e3 = await codigoDe(gerarDireto(projeto, { pasta, nome: '???', resposta: 'sim' }, { fetchar: semInternet }));
+  assert.equal(e3.codigo, 'ARGUMENTO_INVALIDO');
+  assert.equal(e3.dados.argumento, '--pedido');
+  assert.equal(fs.existsSync(projeto.arq('ia-paga', 'video.json')), false);
+  assert.equal(orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'Oficina do João' }).nome, 'oficina-do-joao');
 });
 
 // ---------- textos ----------

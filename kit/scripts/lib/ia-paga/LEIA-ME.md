@@ -19,15 +19,17 @@ O comando é `./estudio ia-paga` (`kit/scripts/comandos/ia-paga.mjs`). Os testes
 ## O caminho de um pedido
 
 1. `ligar` grava as palavras do aluno e abre o arquivo da chave. Ele cola, salva e fecha. A chave nunca passa pela conversa.
-2. `orcar` monta o pedido (só a descrição do lugar, em texto), calcula o custo e grava. Não usa a internet. Vale 2 horas.
-3. `gerar` refaz o pedido a partir do catálogo, confere que bate com o orçamento, grava as palavras do aluno, envia, acompanha, baixa e põe em `midia/`.
+2. `orcar` monta o pedido (só a descrição do lugar, em texto), calcula o custo e grava, com um número de orçamento novo (`dados.orcamento`). Não usa a internet. Vale 2 horas.
+3. `gerar` recebe o número do orçamento que virou o F-11 (`--orcamento`) e para com `IA_PAGA_PEDIDO_MUDOU` se não é o do último orçamento daquele nome. Refaz o pedido a partir do catálogo, confere que bate com o orçamento, grava as palavras do aluno, envia, acompanha, baixa e põe em `midia/`. Plataforma, chave e adaptador saem do pedido relido com a trava. Um pedido já enviado não precisa do número: o `gerar` só busca.
 4. Estados: `orcado` → `enviando` → `enviado` → `pronto` (ou `falhou`).
-   - Recusa clara da plataforma no envio (chave, saldo, fila cheia, pedido inválido): volta a `orcado`, nada foi aceito.
-   - Internet que cai, erro 5xx ou resposta sem número no envio: fica `enviando` (incerto). O `gerar` não manda de novo. O aluno olha na conta; se o pedido não está lá, `orcar` com o mesmo nome e `--nao-chegou` (o envio incerto fica no registro) e um OK novo.
-   - Internet que cai depois do envio: `gerar` de novo só acompanha o mesmo pedido, sem refazer nem pagar outra vez, mesmo que o catálogo tenha mudado.
+   - Recusa clara no envio: volta a `orcado`, nada foi aceito. É recusa clara: 401, 402, 403 e 429; 400 ou 422 com a explicação em JSON (a plataforma validando o pedido); e falta de internet antes de a conexão abrir (`ENOTFOUND`, `EAI_AGAIN`, `ECONNREFUSED`, `ENETUNREACH`, `EHOSTUNREACH`), quando nada saiu do computador.
+   - Internet que cai depois de a conexão abrir, erro 5xx, outro 4xx (de proxy, por exemplo 407, 408 ou uma página HTML) ou resposta sem número no envio: fica `enviando` (incerto). O `gerar` não manda de novo. O aluno olha na conta; se o pedido não está lá, `orcar` com o mesmo nome e `--nao-chegou` (o envio incerto fica no registro) e um OK novo.
+   - Internet que cai depois do envio (no acompanhamento ou no meio do download): `gerar` de novo só acompanha o mesmo pedido, sem refazer nem pagar outra vez, mesmo que o catálogo tenha mudado.
+   - 401, 402 ou 403 no acompanhamento de um pedido já aceito viram `IA_PAGA_ACOMPANHAMENTO_RECUSADO` (com `dados.recusa`): o pedido continua `enviado` e pode ter sido cobrado. Com a chave da mesma conta, ou a conta em dia, o mesmo `gerar` só busca.
    - Só a falha que a plataforma declara vira `falhou` (na fal, `COMPLETED` com `error`, ou 404, 410 e 422 no resultado; na ElevenLabs, `failed`). Resposta vazia, que não é JSON, situação desconhecida, saída sem arquivo ou outro 4xx no acompanhamento param com `IA_PAGA_RESULTADO_ESTRANHO` e o pedido continua `enviado`: o próximo `gerar` só acompanha.
    - Uma trava (`projetos/<P>/ia-paga/<nome>.trava`, com o número do processo e a hora) dá um dono por vez ao pedido. O `gerar` segura do envio até o arquivo pronto, e o `orcar` também segura. Com o dono vivo, outro `gerar` ou um `orcar --nao-chegou` param com `IA_PAGA_EM_ANDAMENTO`. Trava de processo que morreu, ou de mais de 1 hora, é solta sozinha; se o pedido ficou em `enviando`, o envio é incerto.
    - O resultado é baixado e preparado com nomes provisórios em `ia-paga/` e só vai para `midia/` quando tudo deu certo. O tipo do arquivo vem do cabeçalho do download; se ele for genérico (`application/octet-stream`), vale o tipo que a plataforma declarou na resposta.
+   - `config.json` estragado conta como tudo desligado, e o próximo `ligar` ou `desligar` regrava o arquivo. Uma pasta no lugar do arquivo da chave aparece no `estado` como `chave: "ilegivel"`, e o `esquecer-chave` apaga.
    - Desligar ou esquecer a chave com um pedido `enviado` (já pago, sem baixar) faz o que o aluno pediu e avisa (`IA_PAGA_PEDIDO_PENDENTE`). Para buscar, ele liga de novo e roda o mesmo `gerar`, que não cobra outra vez.
    - Se aparecer na pasta `midia` um arquivo com o nome do pedido depois do orçamento, o `gerar` para antes de enviar.
 
@@ -63,7 +65,7 @@ Rode da pasta do estúdio em teste (um checkout de desenvolvimento, não o estú
 4. Orçar e gerar uma imagem:
    ```
    ./estudio ia-paga orcar --projeto P --plataforma fal --tipo imagem --descricao "uma oficina mecânica pequena, bancada de ferramentas, um carro ao fundo, luz de fim de tarde" --nome oficina
-   ./estudio ia-paga gerar --projeto P --pedido oficina --resposta "pode gerar, aceito o custo"
+   ./estudio ia-paga gerar --projeto P --pedido oficina --orcamento <dados.orcamento do orcar> --resposta "pode gerar, aceito o custo"
    ```
    Confira: `projetos/P/midia/oficina.jpg` existe, é vertical (1080 x 1920) e não tem pessoa, letreiro nem marca; `projetos/P/ia-paga/oficina.json` está `pronto`, com as palavras da resposta; o custo cobrado no painel da fal bate com o orçamento.
 

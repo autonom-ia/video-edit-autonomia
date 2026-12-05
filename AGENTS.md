@@ -170,7 +170,7 @@ O roteiro vende com verdade: cada frase faz quem assiste querer o que vem depois
 - HeyGen, Gemini, serviços de nuvem e a publicação do HyperFrames ficam desligados. Se o aluno pedir algo pago: F-09.
 - **A IA paga vem desligada.** A única exceção é o cenário de um lugar (imagem ou vídeo curto, sem pessoa), com a conta do próprio aluno na fal ou na ElevenLabs (`./estudio ia-paga`). Só quando ele pede:
   - ligar: F-10, e `ia-paga ligar --resposta` com as palavras dele. O estúdio abre um arquivo de texto e ele cola a chave lá, sozinho. A chave fica só no computador dele (dentro de `.ferramentas`, fora do git) e nunca passa pela conversa. Você nunca lê, mostra nem pede a chave;
-  - cada pedido: `ia-paga orcar` (não usa a internet), F-11 com o custo e o que sai do computador, e só com as palavras dele `ia-paga gerar --resposta`. Um "faz tudo" ou "pode seguir" não confirma custo. Orçamento novo, OK novo;
+  - cada pedido: `ia-paga orcar` (não usa a internet), F-11 com o custo e o que sai do computador, e só com as palavras dele `ia-paga gerar --orcamento <número do orçamento mostrado> --resposta`. Um "faz tudo" ou "pode seguir" não confirma custo. Orçamento novo, OK novo;
   - o que sai é só a descrição do lugar, em texto. O vídeo, a foto e a voz do aluno nunca vão junto;
   - o cenário gerado é um lugar inventado: a fala não diz que é o lugar dele de verdade, e a legenda diz que o cenário foi feito com IA (`guias/postagem.md`).
 - O vídeo do aluno nunca sai do computador dele.

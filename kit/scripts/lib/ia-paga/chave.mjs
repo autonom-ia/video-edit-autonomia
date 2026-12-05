@@ -11,7 +11,7 @@ import path from 'node:path';
 import { FERR, EH_WINDOWS } from '../caminhos.mjs';
 import { lerJson, escreverJson, escreverTexto } from '../json.mjs';
 import { plataforma } from './catalogo.mjs';
-import { falha } from '../saida.mjs';
+import { falha, KitErro } from '../saida.mjs';
 
 export const PASTA_PADRAO = path.join(FERR, 'ia-paga');
 export const CONFIG = 'config.json';
@@ -20,8 +20,17 @@ export function configVazia() {
   return { versao: 1, plataformas: {} };
 }
 
+// Config estragada (o aluno mexeu, o disco cortou no meio) conta como tudo desligado: o seguro é não
+// gastar. Assim o estado e o desligar sempre funcionam, e o próximo ligar ou desligar regrava o
+// arquivo inteiro.
 export function lerConfig(pasta = PASTA_PADRAO) {
-  const c = lerJson(path.join(pasta, CONFIG), configVazia());
+  let c;
+  try {
+    c = lerJson(path.join(pasta, CONFIG), configVazia());
+  } catch (erro) {
+    if (erro instanceof KitErro && erro.codigo === 'ARQUIVO_INVALIDO') return configVazia();
+    throw erro;
+  }
   return c && typeof c === 'object' && c.plataformas && typeof c.plataformas === 'object' ? c : configVazia();
 }
 
@@ -89,14 +98,24 @@ export function textoDoArquivoDaChave(idPlataforma) {
   ].join('\n');
 }
 
-// Cria o arquivo da chave, se ainda não existe. Devolve o caminho.
+// O que está no lugar do arquivo da chave: null (nada), ou o resultado do lstat.
+function oQueTemNoLugar(arquivo) {
+  try {
+    return fs.lstatSync(arquivo);
+  } catch (erro) {
+    if (erro && erro.code === 'ENOENT') return null;
+    throw erro;
+  }
+}
+
+// Cria o arquivo da chave, se ainda não existe. Devolve o caminho. Se há outra coisa no lugar (uma
+// pasta), não mexe: a leitura avisa com IA_PAGA_CHAVE_ILEGIVEL, e o esquecer-chave limpa.
 export function prepararArquivoDaChave(pasta, idPlataforma) {
   garantirPastaPrivada(pasta);
   const arquivo = arquivoDaChave(pasta, idPlataforma);
-  if (!fs.existsSync(arquivo)) {
-    escreverTexto(arquivo, textoDoArquivoDaChave(idPlataforma));
-  }
-  protegerArquivo(arquivo);
+  const noLugar = oQueTemNoLugar(arquivo);
+  if (!noLugar) escreverTexto(arquivo, textoDoArquivoDaChave(idPlataforma));
+  if (!noLugar || noLugar.isFile()) protegerArquivo(arquivo);
   return arquivo;
 }
 
@@ -146,15 +165,29 @@ export function lerChave(pasta, idPlataforma) {
   return chaveDoTexto(texto);
 }
 
-export function temChave(pasta, idPlataforma) {
-  return lerChave(pasta, idPlataforma) !== null;
+// 'tem', 'falta' ou 'ilegivel' (o arquivo existe e não abre). Não para: o estado e o ligar mostram a
+// situação, e só o gerar e o conferir param com IA_PAGA_CHAVE_ILEGIVEL.
+export function situacaoDaChave(pasta, idPlataforma) {
+  try {
+    return lerChave(pasta, idPlataforma) === null ? 'falta' : 'tem';
+  } catch (erro) {
+    if (erro instanceof KitErro && erro.codigo === 'IA_PAGA_CHAVE_ILEGIVEL') return 'ilegivel';
+    throw erro;
+  }
 }
 
-// Apaga o arquivo da chave deste aluno (a pedido dele). Devolve true se havia arquivo.
+export function temChave(pasta, idPlataforma) {
+  return situacaoDaChave(pasta, idPlataforma) === 'tem';
+}
+
+// Apaga o arquivo da chave deste aluno (a pedido dele). Devolve true se havia arquivo. Se no lugar
+// do arquivo há uma pasta (o caso de IA_PAGA_CHAVE_ILEGIVEL), ela sai também: o nome é do estúdio,
+// dentro de .ferramentas/ia-paga.
 export function esquecerChave(pasta, idPlataforma) {
   const arquivo = arquivoDaChave(pasta, idPlataforma);
-  if (!fs.existsSync(arquivo)) return false;
-  fs.rmSync(arquivo, { force: true });
+  const noLugar = oQueTemNoLugar(arquivo);
+  if (!noLugar) return false;
+  fs.rmSync(arquivo, { force: true, recursive: noLugar.isDirectory() });
   return true;
 }
 
