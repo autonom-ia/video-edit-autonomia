@@ -8,7 +8,7 @@ import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho, partesDaTela } from './c
 import { fichaDoEfeito } from './efeitos.mjs';
 import { pessoaDaCena } from './recorte.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
-import { textoVisivel, textosDeScript, blocosDaTag } from './texto-visivel.mjs';
+import { textoVisivel, literaisDoScript, blocosDaTag } from './texto-visivel.mjs';
 
 const r3 = (n) => arred(n, 3);
 
@@ -72,10 +72,10 @@ export function eventosDeZoom(cenas, eventosFaixa) {
       lista.push({ t: golpe, para: ZOOM.punch.pico, dur: ZOOM.punch.subida, ease: 'power3.out', tipo: 'punch' });
       lista.push({ t: golpe + ZOOM.punch.subida, para: ZOOM.punch.assenta, dur: ZOOM.punch.volta, ease: ZOOM.punch.ease, tipo: 'assenta' });
     } else if (zoom === 'lento') {
-      // a troca de faixa desta cena foi para o quadro inteiro (noQuadroDaLinha): procura por ele, e o
-      // lento começa quando a costura acaba
+      // a troca de faixa desta cena foi para o quadro inteiro (noQuadroDaLinha): procura pelo mesmo
+      // valor, e o lento começa quando a costura acaba
       const quadro = noQuadroDaLinha(c.inicio);
-      const faixaJunto = lista.find((ev) => ev.tipo === 'faixa' && Math.abs(ev.t - quadro) < 0.001);
+      const faixaJunto = lista.find((ev) => ev.tipo === 'faixa' && Math.abs(ev.t - quadro) < 1e-9);
       const t = faixaJunto ? faixaJunto.t + faixaJunto.dur : c.inicio;
       lista.push({ t, para: ZOOM.lentoAte, dur: Math.max(0.3, c.fim - t), ease: 'sine.inOut', tipo: 'lento' });
     }
@@ -84,7 +84,8 @@ export function eventosDeZoom(cenas, eventosFaixa) {
   return lista.map((ev, i) => {
     const prox = lista[i + 1];
     const dur = prox ? Math.max(0.05, Math.min(ev.dur, prox.t - ev.t)) : ev.dur;
-    return { ...ev, t: r3(ev.t), dur: r3(dur) };
+    // 4 casas: o tempo em quadro inteiro (noQuadroDaLinha) chega igual ao da troca de faixa
+    return { ...ev, t: arred(ev.t, 4), dur: r3(dur) };
   });
 }
 
@@ -187,10 +188,18 @@ export function fraseDeScript(texto) {
   return palavras.length >= 2 && !palavras.every((p) => POSICOES_CSS.has(p.toLowerCase()));
 }
 
-// Tela livre com texto: o que aparece no HTML ou no SVG, ou uma frase escrita pelo script.
+// Chaves e propriedades que põem o valor na tela como texto: o TextPlugin ({text: 'X'} ou
+// {text: {value: 'X'}}), o ScrambleText e o DOM (textContent, innerText, innerHTML).
+const CHAVES_DE_TEXTO = new Set(['text', 'value', 'scrambleText', 'textContent', 'innerText', 'innerHTML', 'nodeValue']);
+
+// Tela livre com texto: o que aparece no HTML ou no SVG, ou o que o script escreve. Uma frase
+// entre aspas conta sempre; uma palavra só ou um número contam quando vão para uma chave de texto
+// (text: 'COBERTO', text: '100%').
 export function livreTemTexto(html) {
   if (textoVisivel(html).trim() !== '') return true;
-  return blocosDaTag(html, 'script').some((js) => textosDeScript(js).some(fraseDeScript));
+  return blocosDaTag(html, 'script').some((js) =>
+    literaisDoScript(js).some((l) => fraseDeScript(l.texto) || (CHAVES_DE_TEXTO.has(l.chave) && textoVisivel(l.texto).trim() !== '')),
+  );
 }
 
 // livres: { id: HTML da tela livre }. midias: { id: { src, tipo: 'video' | 'imagem' } }.

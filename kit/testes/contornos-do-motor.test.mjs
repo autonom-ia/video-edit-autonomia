@@ -11,10 +11,13 @@ import { binario } from '../scripts/lib/caminhos.mjs';
 import { COR_DE_SAIDA, filtroDoQuadro, filtroDoQuadroDe, matrizDoQuadro, espacoDeCor, resumoDoVideo, quadrosDaImagem, sondar } from '../scripts/lib/ffmpeg.mjs';
 import { noQuadroDaLinha, montarTelas, montarEfeitos, montarComposicao, SAIDA_DA_TELA_S, trechosDaSombraTopo, eventosDeFaixa, eventosDeZoom, livreTemTexto } from '../scripts/lib/composicao.mjs';
 import { paginaDeAmostra, sombraTopoNaAmostra } from '../scripts/lib/amostra.mjs';
-import { trechosDoRecorte } from '../scripts/lib/recorte.mjs';
-import { RITMO } from '../scripts/lib/regras.mjs';
+import { trechosDoRecorte, cenaForaDoTake } from '../scripts/lib/recorte.mjs';
+import { RITMO, FAIXA } from '../scripts/lib/regras.mjs';
+import { htmlDaMidia } from '../scripts/lib/telas.mjs';
 import { partesDaTela, validarCenas } from '../scripts/lib/cenas.mjs';
 import { momentos } from '../scripts/comandos/quadros.mjs';
+import { alinharComTake } from '../scripts/comandos/alinhar.mjs';
+import { conferirDuracoes } from '../scripts/comandos/montar.mjs';
 
 const MENSAGENS = JSON.parse(fs.readFileSync(new URL('../mensagens.json', import.meta.url), 'utf8'));
 
@@ -53,11 +56,15 @@ const NAO_E_QUADRO_DE_VIDEO = ["'rawvideo'", "'-f', 'null'", "'-c:v'", 'paletteg
 test('toda extração de quadro do kit passa pela conversão de cor do arquivo', () => {
   const sem = [];
   for (const arquivo of arquivosMjs(SCRIPTS)) {
-    fs.readFileSync(arquivo, 'utf8').split('\n').forEach((linha, i) => {
+    const conteudo = fs.readFileSync(arquivo, 'utf8');
+    // o filtro pode ser calculado uma vez antes de um laço de quadros do mesmo arquivo
+    const filtroGuardado = conteudo.includes('const filtro = await filtroDoQuadroDe(');
+    conteudo.split('\n').forEach((linha, i) => {
       const chamaFfmpeg = linha.includes('ffmpeg([') || linha.includes('ffmpegOk([');
       const tiraQuadro = linha.includes("'-frames:v'") || linha.includes(".jpg')");
       if (!chamaFfmpeg || !tiraQuadro) return;
       if (NAO_E_QUADRO_DE_VIDEO.some((marca) => linha.includes(marca))) return;
+      if (filtroGuardado && linha.includes("'-vf', filtro,")) return;
       if (!linha.includes('await filtroDoQuadroDe(')) sem.push(`${path.relative(SCRIPTS, arquivo)}:${i + 1}`);
     });
   }
@@ -242,6 +249,14 @@ test('vídeo com o som mais comprido que a imagem: o resumo conta os quadros da 
     assert.equal(info.quadros, 30);
     assert.equal(info.duracao_imagem, 1);
     assert.ok(info.duracao > 1.05, `o arquivo dura ${info.duracao} s por causa do som`);
+    // o alinhar fecha a última cena no último quadro, e o montar aceita a tela que vai até lá
+    const r = alinharComTake(
+      { cenas: [{ id: 'c01', fala: 'Comenta agora.', inicio: 0, fim: 1, faixa: 0, tela: 't01' }], telas: [{ id: 't01', tipo: 'frase', campos: { texto: 'Comenta' }, entra: 0, sai: 0 }] },
+      { palavras: [{ texto: 'Comenta', inicio: 0.1, fim: 0.5 }, { texto: 'agora.', inicio: 0.5, fim: 0.9 }] },
+      info,
+    );
+    assert.equal(r.cenas.cenas[0].fim, info.duracao_imagem);
+    assert.deepEqual(conferirDuracoes(r.cenas.telas, info.duracao_imagem, {}).depoisDoFim, []);
   } finally {
     fs.rmSync(pasta, { recursive: true, force: true });
   }
@@ -478,4 +493,97 @@ test('montar e recortar conferem tela e efeito contra a imagem do take, não con
   assert.ok(montar.includes('conferirDuracoes(dados.telas || [], info.duracao_imagem, duracaoDasMidias)'));
   const recortar = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'recortar.mjs'), 'utf8');
   assert.ok(recortar.includes('resumoDoVideo(await sondar(take)).duracao_imagem'));
+});
+
+// ---------- segunda revisão (Issue #51) ----------
+
+// Resumo de um take de 52,5 s de imagem (1575 quadros) com o som indo até 52,6 s, como o do Reel.
+const SONDA_SOM_MAIS_LONGO = {
+  format: { duration: '52.600000' },
+  streams: [
+    { codec_type: 'video', codec_name: 'h264', width: 1080, height: 1920, avg_frame_rate: '30/1', r_frame_rate: '30/1', nb_frames: '1575', duration: '52.500000' },
+    { codec_type: 'audio', codec_name: 'aac', channels: 2, sample_rate: '48000', duration: '52.600000' },
+  ],
+};
+
+test('alinhar, montar e recortar usam a mesma régua: tela e efeito da última cena não reprovam com o som mais comprido', () => {
+  const take = resumoDoVideo(SONDA_SOM_MAIS_LONGO);
+  assert.equal(take.duracao, 52.6);
+  assert.equal(take.duracao_imagem, 52.5);
+  const dados = {
+    cenas: [
+      { id: 'c01', fala: 'Começo do vídeo inteiro.', inicio: 0, fim: 50, faixa: 0, tela: null },
+      { id: 'c02', fala: 'Comenta a palavra agora.', inicio: 50, fim: 52.6, faixa: 0, tela: 't15', efeito: { nome: 'revista' } },
+    ],
+    telas: [{ id: 't15', tipo: 'frase', campos: { texto: 'Comenta' }, entra: 0, sai: 0 }],
+  };
+  const transcricao = {
+    palavras: [
+      { texto: 'Começo', inicio: 0.2, fim: 0.6 }, { texto: 'do', inicio: 0.6, fim: 0.8 }, { texto: 'vídeo', inicio: 0.8, fim: 1.2 }, { texto: 'inteiro.', inicio: 1.2, fim: 1.8 },
+      { texto: 'Comenta', inicio: 50.1, fim: 50.6 }, { texto: 'a', inicio: 50.6, fim: 50.7 }, { texto: 'palavra', inicio: 50.7, fim: 51.3 }, { texto: 'agora.', inicio: 51.3, fim: 52.55 },
+    ],
+  };
+  const r = alinharComTake(dados, transcricao, take);
+  const ultima = r.cenas.cenas[r.cenas.cenas.length - 1];
+  assert.equal(ultima.fim, 52.5, 'a última cena fecha no último quadro da imagem');
+  const tela = r.cenas.telas.find((t) => t.id === 't15');
+  assert.equal(tela.sai, 52.5);
+  // o que o montar e o recortar conferem, com a mesma duração da imagem
+  assert.deepEqual(conferirDuracoes(r.cenas.telas, take.duracao_imagem, {}).depoisDoFim, []);
+  assert.equal(cenaForaDoTake(r.cenas.cenas, [], take.duracao_imagem), null);
+  // e o comando alinhar passa o resumo inteiro do take, não a duração do arquivo
+  const fonte = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'alinhar.mjs'), 'utf8');
+  assert.ok(fonte.includes('alinharComTake(dados, transcricao, take)'));
+  assert.ok(!fonte.includes('take.duracao)'));
+});
+
+test('a folha de quadros e o corte contam a duração pela imagem do vídeo', () => {
+  const quadros = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'quadros.mjs'), 'utf8');
+  assert.equal(quadros.split('.duracao_imagem;').length - 1, 2);
+  assert.ok(!quadros.includes(').duracao;'));
+  // o filtro de cor sai de um ffprobe só, fora do laço dos quadros
+  const laco = quadros.indexOf('for (const [i, m] of lista.entries())');
+  assert.ok(quadros.indexOf('const filtro = await filtroDoQuadroDe(video)') < laco);
+  assert.equal(quadros.slice(laco).includes('await filtroDoQuadroDe('), false);
+  const cortar = fs.readFileSync(path.join(SCRIPTS, 'comandos', 'cortar.mjs'), 'utf8');
+  assert.ok(cortar.includes('duracao_s: r3(take.duracao_imagem)'));
+});
+
+test('tela livre que escreve uma palavra só ou um número por chave de texto conta como texto', () => {
+  const comScript = (js) => `<div class="x"></div><script>${js}</script>`;
+  assert.equal(livreTemTexto(comScript('tl.to(el,{text:"COBERTO"})')), true);
+  assert.equal(livreTemTexto(comScript("tl.to(el, { text: { value: 'COBERTO' }, duration: 1 })")), true);
+  assert.equal(livreTemTexto(comScript("tl.to(el, { scrambleText: 'SIM' })")), true);
+  assert.equal(livreTemTexto(comScript("tl.to(el, { 'text': '100%' })")), true);
+  assert.equal(livreTemTexto(comScript("el.textContent = 'Pronto'")), true);
+  assert.equal(livreTemTexto(comScript("el.innerHTML += '<b>Sim</b>'")), true);
+  // uma palavra só fora de chave de texto continua sendo estilo
+  assert.equal(livreTemTexto(comScript("tl.to(el, { ease: 'power2', display: 'block', transformOrigin: 'center' })")), false);
+  assert.equal(livreTemTexto(comScript("el.style.display = 'none'; if (a == 'Sim') {}")), false);
+  assert.equal(livreTemTexto(comScript("tl.to(el, { text: '' })")), false);
+});
+
+test('amostra: mídia e tela livre sem texto na faixa 0 não ligam a sombra do alto, como no vídeo', () => {
+  const midia = htmlDaMidia({ id: 't01', tipo: 'midia', campos: {} }, { alturaPx: 1920, src: 'file:///x.jpg' });
+  assert.equal(sombraTopoNaAmostra({ faixa: 0, tela: midia }), false, 'mídia é imagem');
+  const livreSem = '<div class="tela tela-livre" id="tela-t02"><canvas></canvas></div><script>(function(){var sel="#tela-t02";})();</script>';
+  assert.equal(sombraTopoNaAmostra({ faixa: 0, tela: livreSem }), false, 'tela livre sem texto');
+  const livreCom = '<div class="tela tela-livre" id="tela-t02"><div class="c"></div></div><script>tl.to(sel, { text: "COBERTO" })</script>';
+  assert.equal(sombraTopoNaAmostra({ faixa: 0, tela: livreCom }), true, 'tela livre que escreve pelo script');
+});
+
+test('zoom da troca de faixa sai no mesmo instante da troca, em quadro inteiro', () => {
+  const cenas = [
+    { id: 'c01', inicio: 0, fim: 27.8333, faixa: 0, zoom: 'nenhum' },
+    { id: 'c02', inicio: 27.8333, fim: 32, faixa: 35, zoom: 'lento' },
+    { id: 'c03', inicio: 32, fim: 36, faixa: 50, zoom: 'nenhum' },
+  ];
+  const faixas = eventosDeFaixa(cenas, null, 1100);
+  const zoom = eventosDeZoom(cenas, faixas);
+  for (const f of faixas.filter((x) => x.d > 0 && x.faixa !== 0)) {
+    assert.ok(zoom.some((z) => z.tipo === 'faixa' && z.t === f.t), `troca em ${f.t} sem zoom no mesmo instante`);
+  }
+  const lento = zoom.find((z) => z.tipo === 'lento');
+  const costura = zoom.find((z) => z.tipo === 'faixa' && z.t === faixas[1].t);
+  assert.ok(Math.abs(lento.t - (costura.t + FAIXA.transicaoS[35])) < 1e-6);
 });

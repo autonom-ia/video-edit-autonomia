@@ -114,8 +114,14 @@ function juntarEspacos(texto) {
 // escrevem na tela). Comentários ficam de fora. Texto sem nenhuma letra ("100%", "#fff",
 // "0.5s") é valor de estilo, não palavra na tela.
 export function textosDeScript(js) {
+  return literaisDoScript(js).filter((l) => temLetra(l.texto)).map((l) => l.texto);
+}
+
+// Cada texto entre aspas do script (com letra ou não) e a chave ou a propriedade que recebe o
+// valor: {text: 'X'} dá "text", el.textContent = 'X' dá "textContent". Sem chave, chave vazia.
+export function literaisDoScript(js) {
   const fonte = String(js || '');
-  const textos = [];
+  const literais = [];
   let i = 0;
   while (i < fonte.length) {
     const ch = fonte[i];
@@ -144,10 +150,43 @@ export function textosDeScript(js) {
         j += 1;
       }
     }
-    if (temLetra(atual)) textos.push(atual);
+    literais.push({ texto: atual, chave: chaveAntes(fonte, i) });
     i = j + 1;
   }
-  return textos;
+  return literais;
+}
+
+const ehNome = (c) => Boolean(c) && ((c.toLowerCase() !== c.toUpperCase()) || (c >= '0' && c <= '9') || c === '_' || c === '$');
+
+// Nome que termina logo antes da posição fim (exclusiva), andando para trás.
+function nomeAntes(fonte, fim) {
+  let k = fim;
+  while (k > 0 && ehNome(fonte[k - 1])) k -= 1;
+  return fonte.slice(k, fim);
+}
+
+// A chave ("text: 'X'", "'text': 'X'") ou a propriedade ("el.textContent = 'X'", "+=") antes da aspa.
+function chaveAntes(fonte, aspa) {
+  let j = aspa - 1;
+  while (j >= 0 && fonte[j].trim() === '') j -= 1;
+  if (fonte[j] === ':') {
+    j -= 1;
+    while (j >= 0 && fonte[j].trim() === '') j -= 1;
+    const q = fonte[j];
+    if (q === "'" || q === '"') {
+      const abre = fonte.lastIndexOf(q, j - 1);
+      return abre === -1 ? '' : fonte.slice(abre + 1, j);
+    }
+    return nomeAntes(fonte, j + 1);
+  }
+  if (fonte[j] === '=') {
+    const antes = fonte[j - 1];
+    if (antes === '=' || antes === '!' || antes === '<' || antes === '>') return '';
+    j -= antes === '+' ? 2 : 1;
+    while (j >= 0 && fonte[j].trim() === '') j -= 1;
+    return nomeAntes(fonte, j + 1);
+  }
+  return '';
 }
 
 function temLetra(texto) {

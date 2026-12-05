@@ -93,12 +93,19 @@ export function alinharCenas(dados, transcricao, duracao) {
   return { cenas: resultado, avisos };
 }
 
+// O fim da última cena é o fim da imagem do take, não o do som (que sobra uns centésimos, AAC).
+// É a mesma régua do montar e do recortar (Issue #51): com o fim do som, a tela e o efeito da
+// última cena passavam do último quadro e o motor recusava um tempo que o próprio Estúdio escreveu.
+export function alinharComTake(dados, transcricao, take) {
+  return alinharCenas(dados, transcricao, take.duracao_imagem);
+}
+
 export default async function alinhar({ opcoes }) {
   const projeto = abrirProjeto(opcoes);
   const dados = lerJson(exigirArquivo(projeto.arq('cenas.json')));
   const transcricao = lerJson(exigirArquivo(projeto.arq('transcricao.json')));
   const take = resumoDoVideo(await sondar(exigirArquivo(projeto.arq('take.mp4'))));
-  const r = alinharCenas(dados, transcricao, take.duracao);
+  const r = alinharComTake(dados, transcricao, take);
   escreverJson(projeto.arq('cenas.json'), r.cenas);
   mudarEtapa(projeto, 'alinhamento');
   return {
@@ -106,6 +113,6 @@ export default async function alinhar({ opcoes }) {
     resumo: `Tempos de ${r.cenas.cenas.length} cenas acertados pela fala.`,
     avisos: r.avisos,
     arquivos: { cenas: projeto.rel('cenas.json') },
-    dados: { cenas: r.cenas.cenas.length, avisos: r.avisos.length, duracao_s: take.duracao },
+    dados: { cenas: r.cenas.cenas.length, avisos: r.avisos.length, duracao_s: r3(take.duracao_imagem) },
   };
 }

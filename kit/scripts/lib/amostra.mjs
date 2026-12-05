@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { KIT, daRaiz } from './caminhos.mjs';
 import { tokensCss, fontFaces } from './marca.mjs';
 import { FAIXA } from './regras.mjs';
-import { posicaoDaCamera, SOMBRA_TOPO } from './composicao.mjs';
+import { posicaoDaCamera, SOMBRA_TOPO, livreTemTexto } from './composicao.mjs';
 import { legendaY, corDaLegenda } from './legenda.mjs';
 import { escaparHtml, preencher, palavras } from './texto.mjs';
 import { fotografarHtml, lerDom } from './chrome.mjs';
@@ -32,9 +32,11 @@ export function legendaDeExemplo(texto, enfase = '') {
 
 // A sombra do alto do rosto na amostra segue a regra do vídeo (trechosDaSombraTopo): só com texto em
 // cima do rosto. Sem isso, a amostra aprovada saía mais escura no alto do que o vídeo entregue.
+// A tela conta como no vídeo (temTexto): mídia é imagem, e tela livre só conta com texto no HTML
+// ou escrito pelo script. O HTML da tela já vem desenhado, então a mesma leitura serve aos três tipos.
 export function sombraTopoNaAmostra({ faixa = 0, tela = '', legenda = '', gancho = '', legendaRostoY } = {}) {
   if (gancho) return true;
-  if (tela && faixa === 0) return true;
+  if (tela && faixa === 0 && livreTemTexto(tela)) return true;
   return Boolean(legenda) && faixa !== 100 && legendaY(faixa, legendaRostoY) - posicaoDaCamera(faixa) < SOMBRA_TOPO.ateY;
 }
 
