@@ -184,9 +184,46 @@ Com `"maos": true` nos `campos`, a tela recebe onde estão as mãos em cada quad
   - Use dentro de `ctx.desenhar`: ali o zoom, a câmera e o movimento da própria tela no momento já estão na conta (vale para `ctx.naTela` também). Fora dele, a conta sai com o estado da hora em que a função da tela roda, que não é o do quadro.
 - `ctx.seguirMao('.selo', { ponto: 8, dy: -60, girar: true, escala: true })` prende um elemento de HTML à mão: o meio dele vai para a palma (ou para o ponto pedido, um número de 0 a 20; qualquer outro valor vale a palma). Sem a mão no quadro, ele fica onde ela foi vista por último (ou onde ela vai aparecer). Sem nenhuma mão medida no trecho da tela, ele fica onde o CSS pôs: confira nos quadros.
   - Funciona com `"entrada": "padrao"` também: o estúdio desconta a chegada (de 94%, 26 px abaixo) e a saída da tela, e o elemento fica na mão. Só o tamanho dele acompanha a chegada.
-- O efeito tem que cair no instante do gesto, não numa janela de tempo. Antes de montar, tenha o instante de cada gesto: peça ao aluno os segundos de cada um ou meça (pico do som para palma e estalo; maior velocidade da mão para rasgo e puxão). Depois confira cada gesto numa tira de quadros densa, de 10 por segundo.
+- O efeito tem que cair no instante do gesto, não numa janela de tempo. Use a lista `gestos` e `ctx.gesto('id')` (veja "Gesto dispara o efeito", logo abaixo).
 - `ctx.maos` traz os quadros crus, no tempo do vídeo, para achar quando a mão aparece ou fecha.
 - Confira nos quadros. A mão borrada (gesto rápido com pouca luz) ou fora do vídeo deixa o objeto parado. O conserto é ajustar o tempo da tela para o trecho em que a mão aparece, não inventar a posição.
+
+### Gesto dispara o efeito (`gestos` e `./estudio gestos`)
+
+Quando o efeito responde a um gesto da pessoa (o estalo faz ela sumir, o tapinha gira o cubo, o puxão rasga a conta, a mão fecha na cordinha), o instante vem medido do take, nunca de estimativa.
+
+1. No `cenas.json`, a lista `gestos` diz qual gesto e em que trecho do take ele acontece:
+
+```json
+"gestos": [
+  { "id": "estalo", "gesto": "estala", "de": 15.0, "ate": 16.4, "porque": "o estalo faz ele sumir" },
+  { "id": "tapa", "gesto": "bate", "mao": "esquerda", "direcao": "direita", "de": 20.8, "ate": 21.8 },
+  { "id": "rasga", "gesto": "puxa", "direcao": "baixo", "ponto": "inicio", "de": 3.9, "ate": 5.0 }
+]
+```
+
+- `gesto`: `fecha` (a mão começa a fechar), `abre` (começa a abrir), `puxa` (o fim do puxão, quando a mão freia), `bate` (a mão chega e volta: o toque), `estala` (o médio bate na palma) ou `aponta` (só o indicador fica reto).
+- `de` e `ate`: o trecho do take, até 3 s, em volta da fala em que o gesto acontece. Trecho curto evita achar outro movimento.
+- `mao` (opcional): `esquerda` ou `direita` da tela, ou `qualquer` (o padrão). Diga a mão quando as duas se mexem no trecho.
+- Só em `puxa` e `bate`: `direcao` (`direita`, `esquerda`, `cima`, `baixo`, para onde a mão anda na tela) e `ponto` (`inicio`, quando o movimento começa, ou `fim`, o padrão). Com a direção, movimento para outro lado não conta, e o toque do `bate` é o quadro em que a mão para de ir naquela direção.
+
+2. Rode `./estudio gestos --projeto P` depois do `telas` e antes do `montar`. Ele mede as mãos no trecho de cada gesto (com o mesmo detector do `./estudio maos`, cerca de 1 minuto para cada 5 s de trecho), acha o quadro e grava em `gestos.json`. Para cada gesto sai uma tira `gestos/<id>.jpg`: 4 quadros antes e 4 depois, com o quadro do gesto contornado em laranja.
+
+3. Confira cada tira. O gesto acontece no quadro contornado? `./estudio gestos --projeto P --conferido todos` (ou só alguns ids, separados por vírgula). Não acontece? `--instante <id>=<segundos>` com o quadro certo (segundos com ponto; vários separados por vírgula). O `montar` avisa (`GESTO_SEM_CONFERIR`) enquanto houver tira sem conferir.
+
+4. Quando a medida não é segura, o comando não chuta: reprova com `GESTO_NAO_MEDIDO` e diz o motivo de cada gesto:
+- `mao_pouco_vista`: a mão aparece em menos da metade do trecho (saiu do vídeo, ou o trecho é largo demais);
+- `mao_borrada`: a mão sumiu bem na hora do gesto (movimento rápido borra, e o detector perde a mão);
+- `gesto_nao_achado`: nenhum gesto daquele tipo forte o bastante no trecho;
+- `dois_gestos`: dois gestos parecidos no trecho (estreite `de` e `ate`, ou diga a mão e a direção).
+
+Nesse caso a tira mostra o trecho inteiro, em até 12 quadros espaçados, e o `gestos.json` traz os segundos de cada quadro dela (`tira_segundos`). Ache o quadro do gesto e dê `--instante`. Instante dado assim vale até o trecho do gesto ou o take mudarem. Nunca pergunte segundos ao aluno.
+
+5. Use o instante:
+- na tela livre, `ctx.gesto('estalo')` devolve o instante medido, no tempo do vídeo (o mesmo de `entra` e `sai`): `tl.to(el, { ... }, ctx.gesto('estalo'))`, ou `t >= ctx.gesto('estalo')` dentro de `ctx.desenhar`. Tela que cita um gesto fora da lista reprova. Na foto do `./estudio telas`, o gesto acontece logo antes da foto;
+- no som da cena, `{ "efeito": "pop", "gesto": "estalo" }` no lugar de `"em"`, com `"depois": 0.06` se o som vem um pouco depois (de -1 a 1 s). O som preso ao gesto bate no quadro medido.
+
+O `montar` reprova (`GESTOS_FALTANDO`) gesto sem instante, com a medida velha (mudou o take, o trecho ou o tipo do gesto) ou que falhou sem `--instante`.
 
 ## Repertório (do método bolo de camadas, do Cauhi)
 

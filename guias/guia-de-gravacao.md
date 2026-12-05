@@ -41,6 +41,7 @@ Quando o roteiro usa as mãos (um objeto que você "segura", um gesto que dispar
 - Da cintura para cima, com um palmo livre dos dois lados. As mãos ficam inteiras dentro do vídeo, na altura do peito.
 - Luz forte de frente. Com pouca luz, a mão borra no gesto rápido e o objeto não acha a mão.
 - Gesto firme e parado no fim: segure meio segundo onde o objeto vai aparecer.
+- Um gesto de cada vez, bem marcado (um puxão, um tapinha, um estalo). Dois movimentos iguais seguidos confundem a medida do momento do gesto.
 - Antes de gravar tudo, grave 20 segundos só com os gestos e mande para conferir.
 
 ## O som
