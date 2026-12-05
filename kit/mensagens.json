@@ -547,6 +547,10 @@
     "texto": "Esse cenário já está sendo pedido. Não vou pedir de novo.",
     "acao": "Não rode outro gerar nem orcar com esse nome. Outro comando do estúdio está cuidando desse pedido agora: espere ele terminar (num vídeo, até uns 15 minutos) e use o resultado dele. Quando ele terminar, ia-paga gerar com o mesmo nome continua o mesmo pedido, sem pagar de novo. Trava de comando que fechou sozinho é solta sozinha."
   },
+  "IA_PAGA_MIDIA_OCUPADA": {
+    "texto": "O cenário ficou pronto, mas a pasta midia já tem um arquivo com esse nome. Não mexi no arquivo que está lá.",
+    "acao": "O cenário já pago continua guardado. Mude o nome do arquivo que está na pasta midia (ou tire de lá) e rode o mesmo gerar de novo: ele só busca, sem pagar outra vez."
+  },
   "IA_PAGA_DEMOROU": {
     "texto": "A plataforma ainda está fazendo o cenário.",
     "acao": "Rode o mesmo gerar de novo daqui a uns minutos. Ele continua o mesmo pedido, sem pagar de novo."

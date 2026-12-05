@@ -31,7 +31,8 @@ O comando é `./estudio ia-paga` (`kit/scripts/comandos/ia-paga.mjs`). Os testes
    - O resultado é baixado e preparado com nomes provisórios em `ia-paga/` e só vai para `midia/` quando tudo deu certo. O tipo do arquivo vem do cabeçalho do download; se ele for genérico (`application/octet-stream`), vale o tipo que a plataforma declarou na resposta.
    - `config.json` estragado conta como tudo desligado, e o próximo `ligar` ou `desligar` regrava o arquivo. Uma pasta no lugar do arquivo da chave aparece no `estado` como `chave: "ilegivel"`, e o `esquecer-chave` apaga.
    - Desligar ou esquecer a chave com um pedido `enviado` (já pago, sem baixar) faz o que o aluno pediu e avisa (`IA_PAGA_PEDIDO_PENDENTE`). Para buscar, ele liga de novo e roda o mesmo `gerar`, que não cobra outra vez.
-   - Se aparecer na pasta `midia` um arquivo com o nome do pedido depois do orçamento, o `gerar` para antes de enviar.
+   - Se aparecer na pasta `midia` um arquivo com o nome do pedido depois do orçamento, o `gerar` para antes de enviar. O nome é comparado sem diferenciar maiúsculas (`Balcao.jpg` ocupa o pedido `balcao`), porque o disco do Mac e do Windows não as diferencia.
+   - O resultado nunca passa por cima de um arquivo da pasta `midia`: vai para lá com link ou cópia que param se o nome já existe (nunca com `rename`). Se o arquivo apareceu depois do envio, o cenário pago vai para `<nome>-2`; se nem assim houver nome livre, para com `IA_PAGA_MIDIA_OCUPADA` e o pedido continua `enviado`. No vídeo, o original baixado (`ia-paga/<nome>-original.mp4`) sai quando tudo fica pronto; se o preparo falhar, ele fica.
 
 ## Quando o preço muda
 
