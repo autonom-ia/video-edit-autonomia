@@ -41,6 +41,8 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
   const gsap = path.join(RAIZ, 'node_modules', 'gsap', 'dist');
   const scripts = ['gsap', ...pluginsCitados(fragmento)].map((nome) => `<script src="${urlDe(path.join(gsap, `${nome}.min.js`))}"></script>`);
   if (citaThree(fragmento)) scripts.push(`<script src="${urlDe(daRaiz(TELA_LIVRE.three.arquivo))}"></script>`);
+  // a conta das mãos e do objeto preso na mão (ctx.prender, ctx.papel, ctx.corda, ctx.sombraNaMao)
+  for (const nome of ['maos.js', 'preso.js']) scripts.push(`<script src="${urlDe(daRaiz(`kit/molde/reel/${nome}`))}"></script>`);
   const duracao = Math.max(0.5, tela.sai - tela.entra);
   const instante = Math.max(0.3, Math.min(duracao * 0.7, duracao - 0.4));
   const m = MAO_DE_EXEMPLO;
@@ -52,12 +54,18 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
   var desenhos = [];
   var mao = { x: ${m.x}, y: ${m.y}, tamanho: ${m.tamanho}, angulo: ${m.angulo}, pontos: [] };
   for (var k = 0; k < 21; k++) mao.pontos.push([${m.x}, ${m.y} - (k % 5) * 30]);
+  var P = window.__presoNaMao;
+  var contas = function () { return P.criar([{ t: 0, x: mao.x, y: mao.y, tamanho: mao.tamanho, angulo: mao.angulo, pontos: mao.pontos }, { t: ${duracao}, x: mao.x, y: mao.y, tamanho: mao.tamanho, angulo: mao.angulo, pontos: mao.pontos }], { buraco: ${duracao} + 1 }); };
   f(tl, {
     sel: sel, el: document.querySelector(sel), entrada: 0, entra: 0, sai: ${duracao}, duracao: ${duracao}, camada: ${JSON.stringify(camadaDaTela(tela))}, maoNaFrente: ${JSON.stringify(maoNaFrente(tela))},
     desenhar: function (fn) { desenhos.push(fn); },
     naTela: function (x, y) { return { x: x, y: y, escala: 1 }; },
     maos: [],
     maoEm: function () { return mao; },
+    prender: function (op) { op = op || {}; var c = contas(); return { em: function (t) { var p = c.preso(t, op); return p && { x: p.x, y: p.y, rad: p.rad, angulo: p.rad * 180 / Math.PI, vx: p.vx, vy: p.vy, vrad: p.vrad, velocidade: p.velocidade, largura: p.largura, visivel: p.visivel }; }, balanco: function (t, o) { return c.balanco(t, o); }, soltar: function (t, ts, o) { return c.soltar(t, ts, o); }, giro: function (t, g, o) { return c.giro(t, g, o); }, sentido: function () { return 0; } }; },
+    papel: function (op) { var p = P.papel({ esquerda: contas(), direita: contas() }, op || {}); return { em: p.em, desenhar: function (g, t, folha, o) { return p.desenhar(g, t, folha, { k: 1, ox: 0, oy: 0 }, o); } }; },
+    corda: function (op) { var c = P.corda(contas(), op || {}); return { em: c.em, desenhar: function (g, t, o) { var r = c.em(t); if (r) P.desenharCorda(g, r.pontos, o); return r; } }; },
+    sombraNaMao: function (t, op) { var el = document.querySelector(sel); if (!el) return null; var c = el.querySelector('canvas.sobre-a-mao'); if (!c) { c = document.createElement('canvas'); c.width = 1080; c.height = 1920; c.className = 'sobre-a-mao'; c.style.cssText = 'position:absolute;left:0;top:0;width:1080px;height:1920px'; el.appendChild(c); } return P.sombraNaMao(c.getContext('2d'), mao, op); },
     seguirMao: function (alvo, op) {
       op = op || {};
       var valido = typeof op.ponto === 'number' && op.ponto >= 0 && op.ponto <= 20 && Math.floor(op.ponto) === op.ponto;
