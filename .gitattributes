@@ -12,3 +12,4 @@ instalar/versoes.env text eol=lf
 *.jpg binary
 *.ico binary
 *.onnx binary
+*.gz binary

@@ -395,6 +395,8 @@ export function validarGestos(lista) {
     }
     for (const chave of Object.keys(g)) if (!CHAVES_DO_PEDIDO.includes(chave)) problemas.push({ onde, problema: `chave desconhecida: "${chave}"` });
     if (!idDeGestoSeguro(g.id)) problemas.push({ onde, problema: '"id" do gesto só pode ter letras sem acento, números, "-" e "_"' });
+    // "todos" é a palavra do --conferido para todos os gestos: um gesto com esse id seria ambíguo
+    else if (g.id === 'todos') problemas.push({ onde, problema: '"todos" não pode ser id de gesto (é a palavra do --conferido para todos). Use outro nome' });
     else if (ids.has(g.id)) problemas.push({ onde, problema: `id de gesto repetido: "${g.id}"` });
     else ids.add(g.id);
     const tipo = GESTOS.tipos[g.gesto];

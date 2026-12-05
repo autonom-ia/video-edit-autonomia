@@ -1,7 +1,7 @@
 // Monta os dados da composição do Reel (5 camadas): take, legenda palavra a palavra,
 // rosto cheio ou dividido sem moldura, faixa clara 0/35/50/100, telas, zoom e som em cada movimento.
 // Portado do molde que levou o primeiro vídeo à nota 8,7, sem nada específico de marca.
-import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS, TELA_LIVRE } from './regras.mjs';
+import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS, TELA_LIVRE, QA } from './regras.mjs';
 import { gruposDeLegenda, tempoDosGrupos, legendaY, corDaLegenda } from './legenda.mjs';
 import { htmlDaTela, htmlDaMidia, itensDaTela } from './telas.mjs';
 import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho } from './cenas.mjs';
@@ -321,7 +321,7 @@ export function planejarSons({ dados, eventosFaixa, telasInfo, zoomEv, cta, dura
     for (const s of c.sons || []) {
       const noGolpe = golpeDaFala !== null && Math.abs(s.em - golpeDaFala) <= CHEGADA_FOLGA_S;
       // som preso a um gesto (./estudio gestos) bate no quadro medido, sem ir para a chegada da tela
-      explicitos.push({ efeito: s.efeito, golpe: s.noGesto || noGolpe ? s.em : alinharNaChegada(s.em, telasInfo), volume: s.volume ?? 0.8, motivo: s.noGesto ? `cena ${c.id}, gesto` : `cena ${c.id}` });
+      explicitos.push({ efeito: s.efeito, golpe: s.noGesto || noGolpe ? s.em : alinharNaChegada(s.em, telasInfo), volume: s.volume ?? 0.8, motivo: s.noGesto ? `cena ${c.id}, gesto` : `cena ${c.id}`, noGesto: Boolean(s.noGesto) });
     }
   }
   const auto = [];
@@ -370,7 +370,16 @@ export function planejarSons({ dados, eventosFaixa, telasInfo, zoomEv, cta, dura
     add('brilho', cta.em, 0.55, 'pedido');
     add('pop', cta.em + 0.1, 0.85, 'pedido');
   }
-  const perto = (lista, s, janela) => lista.some((x) => Math.abs(x.golpe - s.golpe) < janela && (janela > 0.1 || x.efeito === s.efeito));
+  // O som preso a um gesto fica no quadro medido, sem ir para a chegada da tela. Por isso ele só
+  // toma o lugar de um som automático quando bate praticamente no mesmo quadro (meia janela do QA,
+  // 1 quadro). A 3 ou 4 quadros da chegada de uma tela, o pop da chegada continua: sem ele a tela
+  // apareceria sem som e o QA reprovaria (checarSonsNasTrocas).
+  const mesmoQuadroDoGesto = QA.somNaTrocaS / 2;
+  const perto = (lista, s, janela) => lista.some((x) => {
+    const d = Math.abs(x.golpe - s.golpe);
+    if (x.noGesto) return d <= mesmoQuadroDoGesto;
+    return d < janela && (janela > 0.1 || x.efeito === s.efeito);
+  });
   const finais = [...explicitos];
   for (const s of auto) {
     if (perto(explicitos, s, 0.15)) continue;

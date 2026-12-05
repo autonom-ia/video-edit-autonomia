@@ -261,7 +261,9 @@ export const MAOS = Object.freeze({ arquivo: 'maos.json', buracoS: 0.2, presenca
 // - falha (pede o instante) com a mão em menos de presencaMinima dos quadros do trecho, sem gesto
 //   forte o bastante, com um segundo gesto de força rivalProximo da do primeiro a mais de
 //   mesmoGolpeS dele, ou com 2 faltas a até borradoPerto quadros do gesto (a mão borrou na hora).
-// Calibrado no take do Reel "Franquia em 5 segundos" contra os instantes conferidos à mão.
+// Calibrado no take do Reel "Franquia em 5 segundos" contra os instantes conferidos à mão. É um
+// take só: o acerto (8 de 9 a até 2 quadros) é dentro da amostra, e falta um segundo take conferido
+// para validar. O teste "take de teste" (kit/testes/gestos.test.mjs) guarda essa trilha e pega regressão.
 export const GESTOS = Object.freeze({
   arquivo: 'gestos.json',
   arquivoDasMaos: 'gestos-maos.json',
@@ -281,6 +283,11 @@ export const GESTOS = Object.freeze({
   dedoMaisEsticado: 3,
   rivalProximo: 0.8,
   tiraQuadros: 4,
+  // largura de cada quadro na tira (px): 1,5 vez os 240 de antes, para ver melhor a mão de um quadro
+  // ao outro. Detalhe fino (o estalo do dedo) ainda pode pedir o ./estudio quadros.
+  tiraLarguraPx: 360,
+  // a tira do gesto que falhou cobre o trecho medido (com a folga) em até tantos quadros espaçados
+  tiraMaxQuadros: 12,
   borradoPerto: 2,
   tipos: Object.freeze({
     fecha: Object.freeze({ sinal: 'abertura', sentido: -1, salto: 8, fracao: 0.15 }),

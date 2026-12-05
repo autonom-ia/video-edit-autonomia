@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -16,9 +17,10 @@ import {
 import { validarCenas, gestosCitados } from '../scripts/lib/cenas.mjs';
 import { chamadasDeGesto, gestosForaDaTela } from '../scripts/lib/telas-livres.mjs';
 import { planejarSons } from '../scripts/lib/composicao.mjs';
-import { quadrosDaTira, gravarTira } from '../scripts/comandos/gestos.mjs';
+import { checarSonsNasTrocas } from '../scripts/lib/qa.mjs';
+import { quadrosDaTira, gravarTira, listaDeConferidos, conferenciaDaTira } from '../scripts/comandos/gestos.mjs';
 import { ffmpegBin } from '../scripts/lib/ffmpeg.mjs';
-import { GESTOS } from '../scripts/lib/regras.mjs';
+import { GESTOS, RITMO } from '../scripts/lib/regras.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const KIT = path.join(AQUI, '..');
@@ -366,6 +368,27 @@ test('som preso a um gesto bate no quadro medido, mesmo perto da chegada de uma 
   assert.ok(doGesto.some((s) => s.efeito === 'pop' && Math.abs(s.golpe - 2.5) < 1e-6), JSON.stringify(doGesto));
 });
 
+test('som de gesto a 3 quadros da chegada de uma tela não apaga o som da chegada (o QA passa)', () => {
+  const entra = 5;
+  const entrada = entra - RITMO.antecipacaoCardS;
+  const telas = [{ id: 't01', tipo: 'livre', entra, sai: 8 }];
+  const telasInfo = [{ id: 't01', tipo: 'livre', entra, entrada, sai: 8, itens: [] }];
+  for (const desvio of [-0.1, 0.1, -3 / FPS, 4 / FPS]) {
+    const roteiro = { cenas: [{ id: 'c01', inicio: 0, fim: 10, sons: [{ efeito: 'impacto-medio', gesto: 'g' }] }] };
+    const dados = sonsNosGestos(roteiro, { g: entrada + desvio });
+    const sons = planejarSons({ dados, eventosFaixa: [], telasInfo, zoomEv: [], cta: null, duracao: 10 });
+    const chegada = sons.filter((s) => s.motivo === 'tela t01' && Math.abs(s.golpe - entrada) < 1e-3);
+    assert.ok(chegada.length, `desvio ${desvio}: ${JSON.stringify(sons)}`);
+    assert.ok(sons.some((s) => s.motivo === 'cena c01, gesto' && Math.abs(s.golpe - (entrada + desvio)) < 2e-3));
+    assert.deepEqual(checarSonsNasTrocas(telas, sons), [], `desvio ${desvio}`);
+  }
+  // no mesmo quadro da chegada, o som do gesto toma o lugar do automático (um golpe só)
+  const dados = sonsNosGestos({ cenas: [{ id: 'c01', inicio: 0, fim: 10, sons: [{ efeito: 'impacto-medio', gesto: 'g' }] }] }, { g: entrada + 0.01 });
+  const sons = planejarSons({ dados, eventosFaixa: [], telasInfo, zoomEv: [], cta: null, duracao: 10 });
+  assert.equal(sons.filter((s) => s.motivo === 'tela t01' && s.golpe < entrada + 0.2).length, 0, JSON.stringify(sons));
+  assert.deepEqual(checarSonsNasTrocas(telas, sons), []);
+});
+
 test('--instante: id= sem valor é erro, não 0 s', () => {
   assert.deepEqual(lerInstantes('estalo='), { valores: {}, erros: ['estalo='] });
   assert.deepEqual(lerInstantes('estalo= , tapa=2').erros, ['estalo=']);
@@ -429,10 +452,64 @@ test('tira de quadros: 4 quadros antes e depois, o do gesto no meio; sem instant
   const fim = quadrosDaTira({ quadro: 1574, fps: FPS, ultimo: 1575 });
   assert.equal(fim.lista[fim.lista.length - 1], 1575);
   assert.equal(fim.lista[fim.destaque], 1574);
+  // instante na última metade de quadro (52,49 s num take de 1575 quadros) arredonda para o
+  // quadro 1575, que não existe: a tira contorna o último quadro do take
+  const passou = quadrosDaTira({ quadro: 1575, fps: FPS, ultimo: 1574 });
+  assert.deepEqual(passou.lista, [1570, 1571, 1572, 1573, 1574]);
+  assert.equal(passou.lista[passou.destaque], 1574);
+  // a tira de falha cobre o trecho medido (com a folga), onde o --instante é aceito
+  const medido = trechoMedido({ de: 25.9, ate: 26.8 });
+  const falha = quadrosDaTira({ quadro: undefined, de: medido.inicio, ate: medido.fim, fps: FPS });
+  assert.ok(falha.lista.length <= GESTOS.tiraMaxQuadros);
+  assert.equal(falha.lista[0], Math.round(medido.inicio * FPS));
+  assert.ok(falha.lista[falha.lista.length - 1] >= Math.round(medido.fim * FPS) - falha.passo + 1);
 });
 
-// Vídeo de teste em que cada quadro N tem uma barra branca na coluna 2N (fundo escuro). Na tira
-// (quadros com 240 px de largura, o dobro), a barra do quadro N fica perto da coluna 4N.
+test('--conferido: sem ids ou com id que não existe reprova; a mesma tira guarda a conferência', () => {
+  const ids = ['estalo', 'tapa'];
+  assert.deepEqual(listaDeConferidos(undefined, ids), []);
+  assert.deepEqual(listaDeConferidos('todos', ids), ids);
+  assert.deepEqual(listaDeConferidos('tapa', ids), ['tapa']);
+  for (const valor of [true, '', ' , ']) assert.throws(() => listaDeConferidos(valor, ids), (e) => e.codigo === 'GESTO_CONFERIDO_INVALIDO');
+  assert.throws(() => listaDeConferidos('estalo,tapinha', ids), (e) => e.codigo === 'GESTO_CONFERIDO_INVALIDO' && e.dados.valores.join() === 'tapinha');
+  // o mesmo --instante de novo (ou o --tudo que mediu o mesmo quadro): a tira não muda e continua conferida
+  assert.equal(conferenciaDaTira({ mesmaTira: true, situacao: 'manual', conferidoAntes: true, pedidoAgora: false }), true);
+  assert.equal(conferenciaDaTira({ mesmaTira: true, situacao: 'medido', conferidoAntes: false, pedidoAgora: true }), true);
+  // tira nova precisa ser olhada de novo, mesmo com --conferido na mesma rodada
+  assert.equal(conferenciaDaTira({ mesmaTira: false, situacao: 'manual', conferidoAntes: true, pedidoAgora: true }), false);
+  assert.equal(conferenciaDaTira({ mesmaTira: true, situacao: 'falhou', conferidoAntes: true, pedidoAgora: true }), false);
+});
+
+test('cenas: "todos" não pode ser id de gesto (é a palavra do --conferido)', () => {
+  const problemas = validarGestos([{ id: 'todos', gesto: 'estala', de: 1, ate: 2 }]);
+  assert.ok(problemas.some((p) => p.problema.includes('"todos"')), JSON.stringify(problemas));
+});
+
+// Regressão no take de teste: a trilha das mãos medida pelo kit/py/maos.py nos trechos dos 9
+// gestos do Reel "Franquia em 5 segundos" e os instantes conferidos à mão quadro a quadro naquele
+// Reel. Os limites do detector (GESTOS) foram calibrados neste mesmo take: isto pega regressão,
+// não prova o acerto em outro vídeo (para isso falta um segundo take conferido).
+test('take de teste: 8 de 9 gestos a até 2 quadros do conferido à mão; o nono falha sem chutar', () => {
+  const fixture = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(AQUI, 'fixtures', 'gestos-take-de-teste.json.gz'))).toString('utf8'));
+  const conferidos = { rasga: 4.45, solta: 7.83, estalo: 15.7, tap1: 21.35, tap2: 23.13, pega: 31.2, puxa: 32.16, joga: 39.88 };
+  assert.deepEqual(validarGestos(fixture.gestos), []);
+  for (const g of fixture.gestos) {
+    const r = medirGesto(fixture.trechos[g.id].quadros, g, FPS);
+    if (conferidos[g.id] === undefined) {
+      // baixa: a mão borra bem na hora do gesto, e o comando pede o instante
+      assert.equal(r.ok, false, g.id);
+      assert.equal(r.motivo, 'mao_borrada', g.id);
+      continue;
+    }
+    assert.ok(r.ok, `${g.id}: ${r.motivo}`);
+    const erro = r.quadro - Math.round(conferidos[g.id] * FPS);
+    assert.ok(Math.abs(erro) <= 2, `${g.id}: ${erro} quadros`);
+  }
+});
+
+// Vídeo de teste (120 px de largura) em que cada quadro N tem uma barra branca nas colunas 2N e
+// 2N+1 (fundo escuro). Na tira, cada quadro tem GESTOS.tiraLarguraPx de largura (k vezes 120): a
+// barra do quadro N vai das colunas 2Nk a (2N+2)k, com o meio em (2N+1)k.
 function temFfmpeg() {
   const r = spawnSync(ffmpegBin(), ['-hide_banner', '-version'], { encoding: 'utf8' });
   return r.status === 0;
@@ -449,21 +526,23 @@ function videoNumerado(arquivo) {
 function quadrosNaTira(jpg, celulas) {
   const r = spawnSync(ffmpegBin(), ['-hide_banner', '-v', 'error', '-i', jpg, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 64 * 1024 * 1024 });
   assert.equal(r.status, 0, String(r.stderr));
-  const largura = 240 * celulas;
+  const celula = GESTOS.tiraLarguraPx;
+  const k = celula / 120;
+  const largura = celula * celulas;
   const altura = r.stdout.length / largura;
   const achados = [];
   for (let c = 0; c < celulas; c += 1) {
     let melhor = -1;
     let coluna = 0;
-    for (let x = 0; x < 240; x += 1) {
+    for (let x = 0; x < celula; x += 1) {
       let soma = 0;
-      for (let y = 20; y < altura - 20; y += 1) soma += r.stdout[y * largura + c * 240 + x];
+      for (let y = 20; y < altura - 20; y += 1) soma += r.stdout[y * largura + c * celula + x];
       if (soma > melhor) {
         melhor = soma;
         coluna = x;
       }
     }
-    achados.push(Math.round((coluna - 1.5) / 4));
+    achados.push(Math.round(((coluna + 0.5) / k - 1) / 2));
   }
   return achados;
 }
@@ -512,6 +591,41 @@ test('motor: ctx.gesto devolve o instante medido; id desconhecido para com erro 
   vm.runInNewContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
   assert.equal(ctx.gesto('estalo'), 15.7);
   assert.throws(() => ctx.gesto('tapa'), (e) => e.message.includes('"tapa"') && e.message.includes('./estudio gestos'));
+});
+
+test('motor: tela livre que dá erro (gesto fora da lista em variável) perde só a própria animação', () => {
+  const tela = (id) => ({ id, sel: `#tela-${id}`, tipo: 'livre', entrada: 0, entra: 0, sai: 2, itens: [], barra: null, faixa: 0, entradaPropria: true, camada: 'frente' });
+  const D = { duracao: 10, faixas: [], zoom: [], zoomOrigem: null, legendas: [], telas: [tela('t01'), tela('t02')], gancho: { fim: 0 }, cta: null, efeitos: [], serie: null, ease: 'none', maosBuraco: 0.2, gestos: { estalo: 1 } };
+  const tl = new Proxy({}, { get: (_, nome) => (nome === 'then' ? undefined : () => tl) });
+  const erros = [];
+  const ouvintes = {};
+  const caixa = {
+    window: { addEventListener: (nome, fn) => { ouvintes[nome] = fn; }, console: { error: (m) => erros.push(m) } },
+    document: {
+      getElementById: (id) => (id === 'dados-reel' ? { textContent: JSON.stringify(D) } : null),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    },
+    gsap: { timeline: () => tl, set: () => {} },
+  };
+  caixa.window.document = caixa.document;
+  const desenhados = [];
+  const id = 'tapa';
+  caixa.window.__telaLivre = {
+    t01: (_tl, c) => { c.desenhar((t) => { desenhados.push(['t01', t]); throw new Error('quebrou'); }); c.gesto(id); },
+    t02: (_tl, c) => { c.desenhar((t) => desenhados.push(['t02', t])); },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(KIT, 'molde', 'reel', 'animacao.js'), 'utf8'), caixa);
+  // a linha do tempo foi registrada e a outra tela foi montada
+  assert.equal(caixa.window.__timelines.main, tl);
+  assert.equal(erros.length, 1);
+  assert.ok(erros[0].includes('t01') && erros[0].includes('"tapa"'), erros[0]);
+  // um desenho que dá erro não impede os outros no mesmo quadro, e o erro sai uma vez só
+  ouvintes['hf-seek']({ detail: { time: 0.5 } });
+  ouvintes['hf-seek']({ detail: { time: 0.6 } });
+  assert.deepEqual(desenhados, [['t01', 0.5], ['t02', 0.5], ['t01', 0.6], ['t02', 0.6]]);
+  assert.equal(erros.length, 2);
+  assert.ok(erros[1].includes('t01') && erros[1].includes('quebrou'), erros[1]);
 });
 
 test('guias: quem monta sabe medir o gesto e o avaliador confere o efeito no gesto', () => {
