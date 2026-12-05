@@ -21,7 +21,7 @@ const CAMPOS = {
   cta: ['palavra', 'frase'],
   checklist: ['titulo', 'itens'],
   // Desenhada pelo assistente: HTML, CSS e animação num arquivo do projeto.
-  livre: ['arquivo', 'descricao', 'entrada', 'camada', 'maos', 'mao_na_frente'],
+  livre: ['arquivo', 'descricao', 'entrada', 'camada', 'maos', 'mao_na_frente', 'tem_texto'],
   // Gravação de tela, vídeo de apoio ou imagem, preparada pelo comando "midia".
   midia: ['arquivo', 'descricao', 'encaixe'],
 };
@@ -173,6 +173,7 @@ export function validarTela(tela, onde, { pastaProjeto = null } = {}) {
         else if (c.maos === false) problemas.push({ onde, problema: '"mao_na_frente" precisa das mãos medidas: tire "maos": false' });
       }
       if (tela.tipo === 'midia' && (c.camada !== undefined || c.maos !== undefined || c.mao_na_frente !== undefined)) problemas.push({ onde, problema: '"camada", "maos" e "mao_na_frente" são só da tela livre' });
+      if (tela.tipo === 'livre' && c.tem_texto !== undefined && typeof c.tem_texto !== 'boolean') problemas.push({ onde, problema: '"tem_texto" é true (a tela escreve texto, e a sombra do alto do rosto aparece) ou false (não escreve)' });
       if (tela.tipo === 'midia' && c.encaixe !== undefined && !['cobrir', 'conter'].includes(c.encaixe)) problemas.push({ onde, problema: '"encaixe" é "cobrir" (enche o espaço) ou "conter" (mostra tudo)' });
       const lido = lerTelaDeArquivo(tela, pastaProjeto);
       lido.problemas.forEach((problema) => problemas.push({ onde, problema }));

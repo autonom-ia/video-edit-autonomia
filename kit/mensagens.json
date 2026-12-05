@@ -477,7 +477,11 @@
   },
   "TELA_DEPOIS_DO_FIM": {
     "texto": "Uma tela do plano passa do fim do vídeo.",
-    "acao": "Veja dados.problemas. Ajuste \"sai\" da tela para antes do fim do vídeo e monte de novo."
+    "acao": "Veja dados.problemas. Rode ./estudio alinhar de novo (ele fecha as telas no último quadro do vídeo) ou ajuste \"sai\" da tela para antes do fim, e monte de novo."
+  },
+  "TELA_CORTADA": {
+    "texto": "Uma tela do molde estava ligada a cenas que passam de 4 segundos. Ela fica no ar só nos 4 primeiros segundos.",
+    "acao": "Veja dados.tela e dados.segundos. Se a cena pede a tela o tempo todo, faça uma tela livre (tipo livre) ou ligue uma segunda tela às cenas seguintes."
   },
   "TELA_FORA_DO_TAKE": {
     "texto": "Uma tela atrás da pessoa começa depois do fim do vídeo gravado: não há o que recortar.",

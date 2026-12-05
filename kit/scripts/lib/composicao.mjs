@@ -9,7 +9,8 @@ import { fichaDoEfeito } from './efeitos.mjs';
 import { pessoaDaCena, ultimoQuadro } from './recorte.mjs';
 import { camadaDaTela, intervaloNoAr, pedeMaos, maoNaFrente } from './telas-livres.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
-import { textoVisivel, literaisDoScript, blocosDaTag } from './texto-visivel.mjs';
+import { textoVisivel, textosDeContentCss, blocosDaTag } from './texto-visivel.mjs';
+import { scriptEscreveTexto } from './escritas-de-texto.mjs';
 
 const r3 = (n) => arred(n, 3);
 
@@ -180,37 +181,21 @@ function trechoDoRecorte(recorte, calculado) {
   return ok ? { inicio: recorte.inicio, fim: recorte.fim } : calculado;
 }
 
-// Frase que um script escreve na tela: duas palavras ou mais, só de letras (pontuação no fim vale).
-// Seletor (" .campo"), cor, ease e medida não passam: começam com ponto ou têm número e símbolo.
-// Na dúvida conta como texto: a sombra no alto é o jeito antigo, nunca some com texto em cima.
-const PONTUACAO_FINAL = '.,;:!?…';
-function ehPalavra(p) {
-  let fim = p.length;
-  while (fim > 0 && PONTUACAO_FINAL.includes(p[fim - 1])) fim -= 1;
-  const miolo = p.slice(0, fim);
-  if (!miolo) return false;
-  for (const ch of miolo) if (ch.toLowerCase() === ch.toUpperCase() && ch !== '-' && ch !== "'") return false;
-  return true;
-}
-// Posição do CSS (transformOrigin: 'left center') também é feita de letras, mas não é frase.
-const POSICOES_CSS = new Set(['top', 'bottom', 'left', 'right', 'center']);
-export function fraseDeScript(texto) {
-  const palavras = String(texto).split(' ').filter(ehPalavra);
-  return palavras.length >= 2 && !palavras.every((p) => POSICOES_CSS.has(p.toLowerCase()));
-}
-
-// Chaves e propriedades que põem o valor na tela como texto: o TextPlugin ({text: 'X'} ou
-// {text: {value: 'X'}}), o ScrambleText e o DOM (textContent, innerText, innerHTML).
-const CHAVES_DE_TEXTO = new Set(['text', 'value', 'scrambleText', 'textContent', 'innerText', 'innerHTML', 'nodeValue']);
-
-// Tela livre com texto: o que aparece no HTML ou no SVG, ou o que o script escreve. Uma frase
-// entre aspas conta sempre; uma palavra só ou um número contam quando vão para uma chave de texto
-// (text: 'COBERTO', text: '100%').
+// Tela livre com texto (Issue #51): o que aparece no HTML ou no SVG, o "content" do CSS, ou o que o
+// script escreve, lido pela estrutura do código (scriptEscreveTexto): o valor que vai para uma chave
+// ou propriedade de texto ({text: x}, el.textContent = x) ou para o fillText do canvas, seguindo a
+// função de ajuda até quem a chama. Na dúvida conta: texto sobre o rosto sem a sombra não se lê.
 export function livreTemTexto(html) {
   if (textoVisivel(html).trim() !== '') return true;
-  return blocosDaTag(html, 'script').some((js) =>
-    literaisDoScript(js).some((l) => fraseDeScript(l.texto) || (CHAVES_DE_TEXTO.has(l.chave) && textoVisivel(l.texto).trim() !== '')),
-  );
+  if (blocosDaTag(html, 'style').some((css) => textosDeContentCss(css).length > 0)) return true;
+  return blocosDaTag(html, 'script').some(scriptEscreveTexto);
+}
+
+// O campo "tem_texto" da tela livre, quando existe, decide: quem desenhou a tela sabe se ela escreve
+// sobre o rosto. Serve quando a leitura do script não consegue seguir de onde vem o texto.
+export function telaLivreTemTexto(tela, html) {
+  const campo = (tela.campos || {}).tem_texto;
+  return typeof campo === 'boolean' ? campo : livreTemTexto(html);
 }
 
 // O vídeo do recorte fica na composição enquanto o que depende dele está na tela (a tela atrás até
@@ -280,10 +265,9 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
     // Partes de até 8 s (tela livre ou mídia longa, Issue #51), da entrada à saída, em quadro inteiro.
     const pedacos = partesDaTela(tela.entra, tela.sai);
     const partes = pedacos.map((p, n) => ({ de: n === 0 ? entrada : noQuadroDaLinha(p.entra), ate: n === pedacos.length - 1 ? r3(tela.sai) : noQuadroDaLinha(p.sai) }));
-    // Tela com texto escrito pede a sombra do topo. Mídia é imagem; tela livre conta se tem texto no
-    // HTML, no SVG ou escrito pelo script (TextPlugin, texto montado no JS). Texto desenhado no canvas
-    // só conta quando aparece como frase entre aspas no script.
-    const temTexto = tela.tipo === 'livre' ? livreTemTexto(livres[tela.id] || '') : tela.tipo !== 'midia';
+    // Tela com texto escrito pede a sombra do topo. Mídia é imagem; tela livre segue o campo
+    // "tem_texto" ou, sem ele, o texto do HTML, do CSS e o que o script escreve (telaLivreTemTexto).
+    const temTexto = tela.tipo === 'livre' ? telaLivreTemTexto(tela, livres[tela.id] || '') : tela.tipo !== 'midia';
     const extra = {};
     if (tela.tipo === 'livre') extra.camada = camadaDaTela(tela);
     if (recorte) extra.recorte = recorte;

@@ -14,6 +14,7 @@ import { partesDaTela } from '../lib/cenas.mjs';
 import { progresso } from '../lib/executar.mjs';
 
 const r2 = (n) => arred(n, 2);
+const MOMENTO_MINIMO_S = 0.2;
 
 export function momentos(cenas, duracao, tipo) {
   const lista = [];
@@ -41,16 +42,13 @@ export function momentos(cenas, duracao, tipo) {
     lista.push({ t: r2(c.inicio + 0.25), rotulo: `${c.id} ${c.efeito.nome} entra` });
     lista.push({ t: r2(c.fim - 0.12), rotulo: `${c.id} ${c.efeito.nome} sai` });
   }
-  const vistos = new Set();
-  return lista
-    .filter((m) => m.t >= 0 && m.t < duracao)
-    .sort((a, b) => a.t - b.t)
-    .filter((m) => {
-      const chave = Math.round(m.t * 10);
-      if (vistos.has(chave)) return false;
-      vistos.add(chave);
-      return true;
-    });
+  // Momento a menos de 0,2 s do anterior mostra o mesmo quadro: fica só o primeiro.
+  const escolhidos = [];
+  for (const m of lista.filter((x) => x.t >= 0 && x.t < duracao).sort((a, b) => a.t - b.t)) {
+    const anterior = escolhidos[escolhidos.length - 1];
+    if (!anterior || m.t - anterior.t >= MOMENTO_MINIMO_S - 1e-9) escolhidos.push(m);
+  }
+  return escolhidos;
 }
 
 async function sobreposicao() {
