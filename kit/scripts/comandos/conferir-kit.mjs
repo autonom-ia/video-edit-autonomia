@@ -9,6 +9,7 @@ import { earshot, earshotDisponivel } from '../lib/earshot.mjs';
 import { rodarTranscricao } from '../lib/fala.mjs';
 import { vozLimpa } from '../lib/voz-limpa.mjs';
 import { medirRosto, autotesteDoRosto } from '../lib/rosto.mjs';
+import { autotesteDaBoca } from '../lib/boca.mjs';
 import { desenharSlides } from '../lib/slides.mjs';
 import { KIT } from '../lib/caminhos.mjs';
 import { lerJson } from '../lib/json.mjs';
@@ -73,6 +74,9 @@ export default async function conferirKit() {
       if (r.codigo !== 0) return { ok: false, texto: 'não consegui gerar o vídeo de teste' };
       const auto = await autotesteDoRosto();
       if (auto.erro) return { ok: false, texto: `conta do rosto errada: ${auto.erro}` };
+      // A boca contra a voz (prévia) usa o mesmo detector: confere aqui o retrato da boca e a busca da voz.
+      const boca = await autotesteDaBoca();
+      if (boca.erro) return { ok: false, texto: `conta da boca errada: ${boca.erro}` };
       const m = await medirRosto(mp4, path.join(pasta, 'rosto.json'));
       return { ok: Boolean(m.medida), texto: m.medida ? 'medida do rosto respondeu' : `medida do rosto falhou: ${m.erro}` };
     } finally {
