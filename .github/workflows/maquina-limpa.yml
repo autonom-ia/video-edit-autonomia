@@ -1,7 +1,8 @@
 # Instala o estúdio do zero numa máquina limpa (Mac e Windows) seguindo a jornada do aluno
 # pelo Terminal: o zip cai em Downloads (como faria o assistente ao baixar o link), o
 # instalador põe a pasta no lugar de sempre, instala tudo, confere, e depois simula o aluno
-# colando o link de novo com o estúdio já instalado.
+# colando o link de novo com o estúdio já instalado. O job recorte-mac compila o recorte do Mac
+# (kit/mac/recorte-firme.swift) e roda o programa em quadros sintéticos, no Mac M e no Mac Intel.
 # Roda quando alguém empurra para uma branch ci/** ou release/**, ou pelo botão "Run workflow".
 name: maquina-limpa
 
@@ -208,3 +209,24 @@ jobs:
           name: logs-${{ matrix.os }}
           path: logs-estudio
           if-no-files-found: ignore
+
+  recorte-mac:
+    # O recorte do Mac (issue #49) compilado e rodado de verdade, em poucos quadros sintéticos.
+    # ESTUDIO_EXIGIR_SWIFT=1: a parte que roda o programa nunca é pulada; Swift que não compila reprova.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Versões
+        run: sw_vers && uname -m && swiftc --version && node --version
+      - name: Teste do recorte do Mac
+        env:
+          ESTUDIO_EXIGIR_SWIFT: '1'
+        run: node --test kit/testes/recorte-mac.test.mjs

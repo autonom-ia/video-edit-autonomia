@@ -88,7 +88,7 @@ Rode tudo de dentro da pasta do estúdio: `~/estudio-de-reels` no Mac; `%USERPRO
 - Saída 0 é ok, 1 é erro de execução, 2 é reprovado na conferência (corrija pela causa e rode de novo).
 - **Use o `./estudio` para montar, conferir e entregar.** Ele acha os programas sozinho e roda a checagem de marca antes do render. Nunca rode `hyperframes render` fora dele.
 - **Criar é livre.** Você escreve as telas livres (HTML, CSS e GSAP), prepara gravação de tela com `./estudio midia` e pesquisa a referência real de cada app citado. Veja `guias/tela-livre.md`.
-- **Efeitos de cena** (capa de revista, troca de fundo, quebra, câmera, gráfico...): `./estudio efeitos` lista todos com o "quando usar". Escolha pelo sentido da fala, com o `porque` escrito (regras 54 a 56). Efeito que recorta a pessoa pede `./estudio recortar` antes do `montar`. No Mac com as ferramentas da Apple, o recorte é o firme do próprio macOS (sem baixar nada); depois, confira a tira `recorte/<cena>-tira.jpg` (orelha, cabelo, camiseta) antes da prévia.
+- **Efeitos de cena** (capa de revista, troca de fundo, quebra, câmera, gráfico...): `./estudio efeitos` lista todos com o "quando usar". Escolha pelo sentido da fala, com o `porque` escrito (regras 54 a 56). Efeito que recorta a pessoa pede `./estudio recortar` antes do `montar`; depois, confira a tira `recorte/<cena>-tira.jpg` (orelha, cabelo, camiseta) antes da prévia. No Mac há uma opção, `--motor mac` (o recorte do próprio macOS, sem baixar nada): borda nítida, mas orelha e cabelo ainda piscam mais que no de sempre, então não é o padrão (veja `guias/camadas.md`).
 - Comando que falha duas vezes: skill `consertar`.
 
 ## 5. Caixinhas de permissão
