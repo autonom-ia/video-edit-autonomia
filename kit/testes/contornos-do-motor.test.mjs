@@ -14,7 +14,7 @@ import { paginaDeAmostra, sombraTopoNaAmostra } from '../scripts/lib/amostra.mjs
 import { trechosDoRecorte, cenaForaDoTake } from '../scripts/lib/recorte.mjs';
 import { RITMO, FAIXA } from '../scripts/lib/regras.mjs';
 import { htmlDaMidia } from '../scripts/lib/telas.mjs';
-import { partesDaTela, validarCenas } from '../scripts/lib/cenas.mjs';
+import { partesDaTela, validarCenas, validarTela } from '../scripts/lib/cenas.mjs';
 import { momentos } from '../scripts/comandos/quadros.mjs';
 import { alinharComTake } from '../scripts/comandos/alinhar.mjs';
 import { conferirDuracoes } from '../scripts/comandos/montar.mjs';
@@ -586,4 +586,147 @@ test('zoom da troca de faixa sai no mesmo instante da troca, em quadro inteiro',
   const lento = zoom.find((z) => z.tipo === 'lento');
   const costura = zoom.find((z) => z.tipo === 'faixa' && z.t === faixas[1].t);
   assert.ok(Math.abs(lento.t - (costura.t + FAIXA.transicaoS[35])) < 1e-6);
+});
+
+// ---------- revisão 5 da #51: alinhar não corta a tela longa; texto pelo que o script escreve ----------
+
+function falaDeTeste() {
+  return {
+    palavras: [
+      { texto: 'Primeira', inicio: 0.1, fim: 0.6 }, { texto: 'parte', inicio: 0.6, fim: 1 }, { texto: 'agora.', inicio: 1, fim: 1.5 },
+      { texto: 'Segunda', inicio: 4.1, fim: 4.6 }, { texto: 'parte', inicio: 4.6, fim: 5 }, { texto: 'agora.', inicio: 5, fim: 5.5 },
+      { texto: 'Terceira', inicio: 8.1, fim: 8.6 }, { texto: 'parte', inicio: 8.6, fim: 9 }, { texto: 'agora.', inicio: 9, fim: 11.9 },
+    ],
+  };
+}
+
+test('alinhar: tela livre e mídia ligadas às cenas ficam o tempo das cenas; só a tela do molde para em 4 s, com aviso', () => {
+  const cenas = (tela) => [
+    { id: 'c01', fala: 'Primeira parte agora.', inicio: 0, fim: 4, faixa: 0, tela },
+    { id: 'c02', fala: 'Segunda parte agora.', inicio: 4, fim: 8, faixa: 0, tela },
+    { id: 'c03', fala: 'Terceira parte agora.', inicio: 8, fim: 12, faixa: 0, tela },
+  ];
+  const take = { duracao: 12.05, duracao_imagem: 12 };
+  const casos = [
+    { id: 'cen', tipo: 'livre', campos: { arquivo: 'telas-livres/cen.html', descricao: 'cenário' }, entra: 0, sai: 1 },
+    { id: 'gra', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'gravação' }, entra: 0, sai: 1 },
+  ];
+  for (const tela of casos) {
+    const r = alinharComTake({ cenas: cenas(tela.id), telas: [tela] }, falaDeTeste(), take);
+    const t = r.cenas.telas[0];
+    assert.deepEqual([t.entra, t.sai], [0, 12], `${tela.tipo}: o tempo das cenas, sem corte`);
+    assert.deepEqual(r.avisos, [], `${tela.tipo}: nada foi cortado`);
+    // quem divide a tela de 12 s é o motor, em partes de até 8 s
+    assert.equal(partesDaTela(t.entra, t.sai).length, 2);
+  }
+  const card = { id: 'crd', tipo: 'frase', campos: { texto: 'Pronto' }, entra: 0, sai: 1 };
+  const r = alinharComTake({ cenas: cenas('crd'), telas: [card] }, falaDeTeste(), take);
+  assert.deepEqual([r.cenas.telas[0].entra, r.cenas.telas[0].sai], [0, RITMO.telaMaxS]);
+  const aviso = r.avisos.find((a) => a.codigo === 'TELA_CORTADA');
+  assert.ok(aviso, 'o corte da tela do molde é avisado');
+  assert.deepEqual(aviso.dados, { tela: 'crd', segundos: 12, maximo: RITMO.telaMaxS });
+  assert.ok(MENSAGENS.TELA_CORTADA && MENSAGENS.TELA_CORTADA.acao.includes('livre'));
+});
+
+test('tela livre: valor de estilo montado no JS não é texto na tela', () => {
+  const comScript = (js) => `<canvas></canvas><script>${js}</script>`;
+  const estilos = [
+    "G.abre = function (el, x, y, raio) { el.style.clipPath = 'circle(' + raio + 'px at ' + x + 'px ' + y + 'px)'; };",
+    "tl.set(el, { background: 'radial-gradient(circle at center, #fff, #000)' }, ctx.entrada);",
+    "el.style.background = 'radial-gradient(' + r + 'px at ' + x + 'px ' + y + 'px, rgba(255,200,120,.4), transparent)';",
+    "tl.set(el, { fontFamily: 'Space Grotesk', filter: 'drop shadow' });",
+    "var pronto = document.fonts.check('700 40px \"Space Grotesk\"') && document.fonts.check('500 30px \"Inter\"');",
+    "g.font = '700 70px \"Space Grotesk\"'; g.textAlign = 'left center';",
+    "el.append(img); el.style.transformOrigin = 'left center';",
+  ];
+  for (const js of estilos) assert.equal(livreTemTexto(comScript(js)), false, js);
+});
+
+test('tela livre: o que o script põe na tela (chave de texto, DOM, canvas) conta, literal ou não', () => {
+  const comScript = (js) => `<canvas></canvas><script>${js}</script>`;
+  const escreve = [
+    "var f = ['Seguro', 'Vida']; f.forEach((w, i) => tl.set(el, { text: w }, i));",
+    "el.textContent = palavras[i];",
+    "el.innerHTML = '<b>' + nome + '</b>';",
+    "g.fillText('R$ 1.890', 0, 0);",
+    "g.fillText(frase, 540, 300);",
+    "g.strokeText('SIM', 0, 0);",
+    "el.appendChild(document.createTextNode(w));",
+    "el.append('Olá');",
+    "campo.placeholder = 'Digite aqui';",
+  ];
+  for (const js of escreve) assert.equal(livreTemTexto(comScript(js)), true, js);
+  // texto que vem do CSS (content) também aparece
+  assert.equal(livreTemTexto('<style>#tela-t1 .c::after { content: "Sim"; }</style><div class="c"></div>'), true);
+  assert.equal(livreTemTexto('<style>#tela-t1 .c::after { content: ""; }</style><div class="c"></div>'), false);
+});
+
+// Como nas telas do Reel da #51: uma biblioteca de ajuda, igual em todas as telas, com funções que
+// escrevem no canvas o texto que recebem, e o estilo montado no JS. Só a tela que chama a função
+// com um texto escreve.
+const BIBLIOTECA_DO_REEL = `
+window.__gestos = window.__gestos || (function () {
+  var G = {};
+  G.fontes = function () { return document.fonts && document.fonts.check('700 40px "Space Grotesk"'); };
+  G.abre = function (el, x, y, raio) { el.style.clipPath = raio >= 2300 ? 'none' : 'circle(' + Math.max(0, raio) + 'px at ' + x + 'px ' + y + 'px)'; };
+  return G;
+})();
+(function () {
+  var G = window.__gestos; if (G.relogio) return;
+  G.relogio = function (g, x, y, r, cheio, texto, al) {
+    g.font = '700 ' + Math.round(r * (texto.length > 3 ? 0.46 : 0.95)) + 'px "Space Grotesk"'; g.fillText(texto, 0, r * 0.05);
+  };
+  G.texto = function (g, s, x, y, fonte, cor, alinha) { g.font = fonte; g.fillStyle = cor; g.textAlign = alinha || 'center'; g.fillText(s, x, y); };
+})();
+`;
+const telaDoReel = (corpo) => `<style>#tela-a1 canvas { width: 1080px; }</style><canvas></canvas><script>${BIBLIOTECA_DO_REEL}
+window.__telaLivre = window.__telaLivre || {};
+window.__telaLivre['a1'] = function (tl, ctx) {
+  var G = window.__gestos, g = ctx.el.querySelector('canvas').getContext('2d');
+  ctx.desenhar(function (t) { G.abre(ctx.el, 540, 900, G.circ ? 10 : 0); ${corpo} });
+};
+</script>`;
+
+test('tela livre: a biblioteca que escreve o texto que recebe só conta quando a tela a chama com texto', () => {
+  assert.equal(livreTemTexto(telaDoReel('g.fillStyle = "rgba(0,0,0,.2)"; g.fillRect(0, 0, 1080, 1920);')), false, 'cenário: só a biblioteca');
+  assert.equal(livreTemTexto(telaDoReel("G.texto(g, 'R$ 1.890', 540, 600, '700 70px \"Space Grotesk\"', '#fff');")), true, 'chama com texto');
+  assert.equal(livreTemTexto(telaDoReel("G.texto(g, valor + ' mil', 540, 600, '700 70px Inter', '#fff');")), true, 'chama com texto montado');
+  assert.equal(livreTemTexto(telaDoReel("G.relogio(g, 540, 600, 120, 0.5, '5s', 1);")), true, 'a função que escreve passa pelo relógio');
+  assert.equal(livreTemTexto(telaDoReel("G.texto(g, '', 540, 600, '700 70px Inter', '#fff');")), false, 'texto vazio');
+  // função que escreve passada adiante sem ser chamada pelo nome: não dá para seguir, conta
+  assert.equal(livreTemTexto(telaDoReel('var escreve = G.texto; escreve(g, frase, 0, 0);')), true);
+  assert.equal(livreTemTexto(telaDoReel('desenharCom(G.texto);')), true);
+  assert.equal(livreTemTexto(telaDoReel("G.texto.call(null, g, 'Sim', 0, 0);")), true);
+  // conferir se a função existe não é passar adiante
+  assert.equal(livreTemTexto(telaDoReel('if (!G.texto || typeof G.relogio !== "function") return;')), false);
+  // dentro de um callback sem nome, o texto vem de fora: conta
+  assert.equal(livreTemTexto('<canvas></canvas><script>["A", "B"].forEach(function (w) { g.fillText(w, 0, 0); });</script>'), true);
+});
+
+test('tela livre: o campo tem_texto decide a sombra quando existe', () => {
+  const dados = cenasDeTeste([
+    { id: 't1', tipo: 'livre', campos: { arquivo: 'telas-livres/t1.html', descricao: 'cenário', tem_texto: false }, entra: 3, sai: 4 },
+    { id: 't2', tipo: 'livre', campos: { arquivo: 'telas-livres/t2.html', descricao: 'preço' }, entra: 5, sai: 6 },
+    { id: 't3', tipo: 'livre', campos: { arquivo: 'telas-livres/t3.html', descricao: 'número no canvas', tem_texto: true }, entra: 7, sai: 8 },
+    { id: 't4', tipo: 'livre', campos: { arquivo: 'telas-livres/t4.html', descricao: 'cenário' }, entra: 9, sai: 10 },
+  ]);
+  const comTexto = telaDoReel("G.texto(g, 'R$ 1.890', 540, 600, '700 70px Inter', '#fff');");
+  const semTexto = telaDoReel('g.fillRect(0, 0, 1080, 1920);');
+  const livres = { t1: comTexto, t2: comTexto, t3: semTexto, t4: semTexto };
+  const r = montarTelas(dados, null, { livres, duracao: 14.2 });
+  assert.deepEqual(r.info.map((t) => [t.id, t.temTexto]), [['t1', false], ['t2', true], ['t3', true], ['t4', false]]);
+  // o campo é sim ou não
+  const torto = validarTela({ id: 't1', tipo: 'livre', campos: { arquivo: 'telas-livres/t1.html', descricao: 'x', tem_texto: 'nao' }, entra: 3, sai: 4 }, 'telas[0]');
+  assert.ok(torto.some((p) => p.problema.includes('tem_texto')), JSON.stringify(torto));
+  const certo = validarTela({ id: 't1', tipo: 'livre', campos: { arquivo: 'telas-livres/t1.html', descricao: 'x', tem_texto: false }, entra: 3, sai: 4 }, 'telas[0]');
+  assert.ok(!certo.some((p) => p.problema.includes('tem_texto')), JSON.stringify(certo));
+});
+
+test('folha de quadros: dois momentos a menos de 0,2 s viram um só', () => {
+  const dados = cenasDeTeste([{ id: 't01', tipo: 'midia', campos: { arquivo: 'midia/g.mp4', descricao: 'x' }, entra: 0, sai: 11.5 }], [
+    { id: 'c01', fala: 'Um.', inicio: 0, fim: 0.1, faixa: 0, tela: 't01' },
+    { id: 'c02', fala: 'Dois.', inicio: 0.1, fim: 11.96, faixa: 0, tela: 't01' },
+  ]);
+  const lista = momentos(dados, 12, 'cenas,transicoes');
+  for (let i = 1; i < lista.length; i += 1) assert.ok(lista[i].t - lista[i - 1].t >= 0.2 - 1e-9, `${lista[i - 1].rotulo} e ${lista[i].rotulo}`);
 });

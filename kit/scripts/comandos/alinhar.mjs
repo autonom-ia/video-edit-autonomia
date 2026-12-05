@@ -5,6 +5,7 @@ import { aviso } from '../lib/saida.mjs';
 import { normalizar, palavras as separar, arred } from '../lib/texto.mjs';
 import { sondar, resumoDoVideo } from '../lib/ffmpeg.mjs';
 import { RITMO } from '../lib/regras.mjs';
+import { TELAS_DE_ARQUIVO } from '../lib/cenas.mjs';
 
 const r3 = (n) => arred(n, 3);
 const fichas = (texto) => separar(normalizar(texto));
@@ -80,8 +81,12 @@ export function alinharCenas(dados, transcricao, duracao) {
     const usadas = finais.filter((c) => c.tela === id);
     if (!usadas.length) continue;
     const entra = usadas[0].inicio;
-    const sai = Math.min(usadas[usadas.length - 1].fim, entra + RITMO.telaMaxS);
-    telasPorId.set(id, { ...tela, entra: r3(entra), sai: r3(sai) });
+    const fim = usadas[usadas.length - 1].fim;
+    // Tela livre e mídia ficam o tempo das cenas: passando de 8 s, o motor divide (partesDaTela).
+    // Só a tela do molde tem o limite de 4 s, e o corte é avisado (Issue #51).
+    const limite = TELAS_DE_ARQUIVO.includes(tela.tipo) ? Infinity : entra + RITMO.telaMaxS;
+    if (fim > limite + 1e-6) avisos.push(aviso('TELA_CORTADA', { tela: id, segundos: r3(fim - entra), maximo: RITMO.telaMaxS }));
+    telasPorId.set(id, { ...tela, entra: r3(entra), sai: r3(Math.min(fim, limite)) });
   }
   const resultado = { ...dados, cenas: finais, telas: (dados.telas || []).map((t) => telasPorId.get(t.id)) };
   if (dados.cta && dados.cta.palavra) {

@@ -34,7 +34,7 @@ Um Reel falado bem editado é um bolo de 5 camadas, uma em cima da outra. O alun
 - Bolha, janela, quadrado pequeno e cartão com borda **não existem** aqui. Eles reduzem quem vende a um enfeite.
 - `nenhum`: só enquanto uma tela prova algo, por 1,5 a 4 s, e o rosto volta inteiro.
 - Troque o formato quando o assunto muda, uns a cada 5 s, para não cansar.
-- O degradê escuro sobre o rosto tem duas partes. A de baixo fica sempre. A do alto aparece só enquanto há texto em cima do rosto: o gancho, uma tela com texto solta sobre o rosto (faixa 0), a série, ou a legenda quando ela fica no alto do rosto. Tela na faixa clara (35, 50 ou 100) não liga a sombra, porque o texto dela fica fora do rosto. Sem texto ali, o rosto aparece limpo, e a amostra segue a mesma regra. O kit calcula sozinho. Na tela livre conta o texto do HTML, do SVG e o que o script escreve: qualquer frase de duas palavras ou mais entre aspas, e também uma palavra só ou um número quando vão para uma chave de texto (`text: 'COBERTO'` do TextPlugin, `scrambleText`, `textContent`, `innerText`, `innerHTML`). Texto desenhado no canvas a partir de outra fonte não conta: ponha o texto no HTML ou no SVG.
+- O degradê escuro sobre o rosto tem duas partes. A de baixo fica sempre. A do alto aparece só enquanto há texto em cima do rosto: o gancho, uma tela com texto solta sobre o rosto (faixa 0), a série, ou a legenda quando ela fica no alto do rosto. Tela na faixa clara (35, 50 ou 100) não liga a sombra, porque o texto dela fica fora do rosto. Sem texto ali, o rosto aparece limpo, e a amostra segue a mesma regra. O kit calcula sozinho. Na tela livre conta o texto do HTML, do SVG, do `content` do CSS e o que o script põe na tela (chave ou propriedade de texto, `fillText` do canvas), lido pela estrutura do código; o campo `tem_texto` da tela decide quando existe. Detalhes em `guias/tela-livre.md`.
 
 ## Camada 4: a tela
 
@@ -84,7 +84,7 @@ Você escreve `projetos/<P>/cenas.json` e, ao lado, `cenas.md` (a mesma coisa em
 | `rosto` | `cheio`, `dividido` ou `nenhum`. |
 | `faixa` | `0`, `35`, `50` ou `100`. `100` só com tela e por até 3,5 s. |
 | `zoom` | `abertura` (só na primeira cena), `punch` (na ênfase), `lento` (fala longa) ou `nenhum`. |
-| `tela` | O `id` de uma tela da lista `telas`, ou `null`. |
+| `tela` | O `id` de uma tela da lista `telas`, ou `null`. O `alinhar` põe o `entra` e o `sai` da tela pela primeira e pela última cena ligada a ela. A tela do molde para em 4 s (avisa `TELA_CORTADA`); tela livre e mídia ficam o tempo todo. |
 | `enfase` | No máximo 1: `[{"palavra", "inicio"}]`. A palavra tem que estar na `fala`. O `inicio` é preenchido pelo `alinhar`. |
 | `sons` | `[{"efeito", "em", "volume"}]`. `efeito` é um dos 14 nomes abaixo. `em` é o segundo em que o som bate. `volume` 1,4 nas viradas, 0,6 a 1,0 nos demais. Som da chegada de uma tela: ponha no `entra` dela (até 1 quadro depois); o estúdio leva para o quadro em que ela aparece (4 quadros antes). Som mais longe do `entra` fica onde você pôs. Whoosh, swish e zip demoram a crescer: o estúdio começa antes para o pico cair no `em`. |
 | `virada` | `true` quando a cena muda o rumo da fala. Leva golpe de som. |
@@ -95,7 +95,7 @@ Efeitos: `impacto-forte`, `impacto-medio`, `whoosh-rapido`, `whoosh-medio`, `swi
 
 ### Cada tela
 
-`{"id": "t01", "tipo": "...", "campos": {...}, "entra": 2.3, "sai": 5.8}`. `sai` menos `entra` é no máximo 4 s. O estúdio põe um som na chegada de cada tela, no quadro em que ela aparece; o QA reprova se nenhum som bater a até 2 quadros dele.
+`{"id": "t01", "tipo": "...", "campos": {...}, "entra": 2.3, "sai": 5.8}`. Na tela do molde, `sai` menos `entra` é no máximo 4 s; tela livre e mídia podem ficar mais (veja a linha delas abaixo). O estúdio põe um som na chegada de cada tela, no quadro em que ela aparece; o QA reprova se nenhum som bater a até 2 quadros dele.
 
 Palavras contadas por espaço:
 
@@ -111,7 +111,7 @@ Palavras contadas por espaço:
 | `notificacao` | `app`, `texto` | `app` é "Mensagens", "E-mail" ou "Agenda" · até 35 |
 | `cta` | `palavra`, `frase` | 1 palavra · até 8 |
 | `checklist` | `titulo` (opcional), `itens` | título até 6 · de 2 a 20 itens de até 4 · contador grande que sobe a cada item marcado; acima de 8 itens, duas colunas. Bom no fim de uma série, para recapitular |
-| `livre` | `arquivo`, `descricao`, `entrada` (opcional) | `arquivo` = `telas-livres/<id>.html` no projeto · `descricao` em uma frase · `entrada` = `padrao` ou `propria` · mais de 8 s no ar vira partes de até 8 s (`ctx.partes`). Veja `guias/tela-livre.md` |
+| `livre` | `arquivo`, `descricao`, `entrada` (opcional), `tem_texto` (opcional) | `arquivo` = `telas-livres/<id>.html` no projeto · `descricao` em uma frase · `entrada` = `padrao` ou `propria` · `tem_texto` = `true` ou `false`, decide se a tela escreve texto (a sombra do alto do rosto); sem ele, o kit lê a tela · mais de 8 s no ar vira partes de até 8 s (`ctx.partes`). Veja `guias/tela-livre.md` |
 | `midia` | `arquivo`, `descricao`, `encaixe` (opcional) | `arquivo` = `midia/<nome>` preparado pelo `./estudio midia` · `encaixe` = `cobrir` ou `conter` · mais de 8 s no ar vira partes de até 8 s, com a aproximação indo e voltando |
 
 Nunca use a chave `etiqueta`. Ela existia para escrever "simulação" na tela e foi proibida.

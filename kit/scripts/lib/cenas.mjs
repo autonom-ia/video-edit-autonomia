@@ -20,7 +20,7 @@ const CAMPOS = {
   cta: ['palavra', 'frase'],
   checklist: ['titulo', 'itens'],
   // Desenhada pelo assistente: HTML, CSS e animação num arquivo do projeto.
-  livre: ['arquivo', 'descricao', 'entrada'],
+  livre: ['arquivo', 'descricao', 'entrada', 'tem_texto'],
   // Gravação de tela, vídeo de apoio ou imagem, preparada pelo comando "midia".
   midia: ['arquivo', 'descricao', 'encaixe'],
 };
@@ -164,6 +164,7 @@ export function validarTela(tela, onde, { pastaProjeto = null } = {}) {
     case 'midia': {
       if (!txt(c.descricao) || !c.descricao.trim()) problemas.push({ onde, problema: '"descricao" diz em uma frase o que a tela mostra (vai para o avaliador)' });
       if (tela.tipo === 'livre' && c.entrada !== undefined && !['padrao', 'propria'].includes(c.entrada)) problemas.push({ onde, problema: '"entrada" é "padrao" (o estúdio faz a chegada e a saída) ou "propria" (a sua animação faz)' });
+      if (tela.tipo === 'livre' && c.tem_texto !== undefined && typeof c.tem_texto !== 'boolean') problemas.push({ onde, problema: '"tem_texto" é true (a tela escreve texto, e a sombra do alto do rosto aparece) ou false (não escreve)' });
       if (tela.tipo === 'midia' && c.encaixe !== undefined && !['cobrir', 'conter'].includes(c.encaixe)) problemas.push({ onde, problema: '"encaixe" é "cobrir" (enche o espaço) ou "conter" (mostra tudo)' });
       const lido = lerTelaDeArquivo(tela, pastaProjeto);
       lido.problemas.forEach((problema) => problemas.push({ onde, problema }));
