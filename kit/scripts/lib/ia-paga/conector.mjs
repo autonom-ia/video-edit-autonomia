@@ -129,10 +129,12 @@ function novoNumeroDoOrcamento() {
 }
 
 // Arquivo da pasta midia que já tem esse nome (de outro jeito, a geração passaria por cima).
+// Sem diferenciar maiúsculas: no disco do Mac e do Windows, Balcao.jpg e balcao.jpg são o mesmo.
 function midiaComONome(projeto, nome) {
   const pasta = projeto.arq(MIDIA.pasta);
   if (!fs.existsSync(pasta)) return null;
-  return fs.readdirSync(pasta).find((a) => path.parse(a).name === nome) || null;
+  const procurado = nome.toLowerCase();
+  return fs.readdirSync(pasta).find((a) => path.parse(a).name.toLowerCase() === procurado) || null;
 }
 
 // ---------- trava do pedido ----------
@@ -291,6 +293,47 @@ function nomeLivreNaMidia(projeto, nome) {
   return `${nome}-${Date.now()}`;
 }
 
+// Põe o arquivo pronto no destino sem nunca passar por cima de outro: false quando o nome já
+// existe (inclusive com outras maiúsculas, no disco que não as diferencia). O link e a cópia com
+// COPYFILE_EXCL param com EEXIST em vez de substituir, ao contrário do rename. A origem fica.
+export function porSemSobrescrever(origem, destino) {
+  try {
+    fs.linkSync(origem, destino);
+    return true;
+  } catch (erro) {
+    if (erro && erro.code === 'EEXIST') return false;
+    // Disco sem link (um pendrive em FAT, por exemplo): copia, também sem passar por cima.
+  }
+  try {
+    fs.copyFileSync(origem, destino, fs.constants.COPYFILE_EXCL);
+    return true;
+  } catch (erro) {
+    if (erro && erro.code === 'EEXIST') return false;
+    throw erro;
+  }
+}
+
+// Põe as partes do resultado (a imagem, ou o vídeo e a foto do quadro) em midia/ com um nome livre.
+// Se um arquivo com o nome aparecer entre a escolha e a gravação, tira só o que este gerar acabou
+// de pôr e escolhe outro nome. O arquivo do aluno nunca é tocado.
+function porNaMidia(projeto, n, partes) {
+  const pastaMidia = projeto.arq(MIDIA.pasta);
+  fs.mkdirSync(pastaMidia, { recursive: true });
+  for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+    const livre = nomeLivreNaMidia(projeto, n);
+    const postos = [];
+    for (const { origem, ext } of partes) {
+      const destino = path.join(pastaMidia, `${livre}${ext}`);
+      if (!porSemSobrescrever(origem, destino)) break;
+      postos.push(destino);
+    }
+    if (postos.length === partes.length) return livre;
+    for (const d of postos) fs.rmSync(d, { force: true });
+  }
+  falha('IA_PAGA_MIDIA_OCUPADA', { pedido: n, pasta: MIDIA.pasta });
+  return null;
+}
+
 function extensaoDaImagem(tipoConteudo) {
   if (tipoConteudo === 'image/png') return '.png';
   if (tipoConteudo === 'image/webp') return '.webp';
@@ -320,7 +363,8 @@ async function enviarPedido(projeto, pedido, { n, texto, orcamento, chave, adapt
   const numero = typeof orcamento === 'string' || typeof orcamento === 'number' ? String(orcamento).trim() : '';
   if (!numero) falha('ARGUMENTO_FALTANDO', { argumento: '--orcamento', pedido: n, onde: 'dados.orcamento da saída do ia-paga orcar que virou o F-11' });
   if (numero !== pedido.orcamento) falha('IA_PAGA_PEDIDO_MUDOU', { pedido: n, motivo: 'o número do orçamento não é o do último orçamento deste nome' });
-  if (agora() > Date.parse(pedido.vale_ate)) falha('IA_PAGA_PEDIDO_VENCIDO', { pedido: n, vale_ate: pedido.vale_ate });
+  const valeAte = Date.parse(pedido.vale_ate);
+  if (!Number.isFinite(valeAte) || agora() > valeAte) falha('IA_PAGA_PEDIDO_VENCIDO', { pedido: n, vale_ate: pedido.vale_ate });
   // O pedido é refeito do catálogo: o que vai para a plataforma e o custo são os do orçamento.
   const m = montarPedido({ idPlataforma: pedido.plataforma, tipo: pedido.tipo, idModelo: pedido.modelo, descricao: pedido.descricao, duracao: pedido.duracao });
   if (m.prompt !== pedido.texto_enviado || m.custo.usd !== pedido.custo.usd) falha('IA_PAGA_PEDIDO_MUDOU', { pedido: n });
@@ -384,7 +428,6 @@ async function acompanharAteOFim(projeto, atual, { n, chave, adaptador, fetchar,
 // <nome>-2 na próxima tentativa.
 async function importarResultado(projeto, atual, r, { n, fetchar, deps }) {
   const { bytes, tipoConteudo } = await baixarArquivo(fetchar, r.midia.url, atual.tipo, r.midia.tipo_conteudo);
-  const pastaMidia = projeto.arq(MIDIA.pasta);
   const provisorios = [];
   const provisorio = (sufixo) => {
     const arq = projeto.arq(PASTA_DOS_PEDIDOS, `${n}-${sufixo}`);
@@ -396,9 +439,7 @@ async function importarResultado(projeto, atual, r, { n, fetchar, deps }) {
       const ext = extensaoDaImagem(tipoConteudo);
       const tmp = provisorio(`baixando${ext}`);
       fs.writeFileSync(tmp, bytes);
-      fs.mkdirSync(pastaMidia, { recursive: true });
-      const livre = nomeLivreNaMidia(projeto, n);
-      fs.renameSync(tmp, path.join(pastaMidia, `${livre}${ext}`));
+      const livre = porNaMidia(projeto, n, [{ origem: tmp, ext }]);
       return { imagem: `${MIDIA.pasta}/${livre}${ext}` };
     }
     const original = projeto.arq(PASTA_DOS_PEDIDOS, `${n}-original.mp4`);
@@ -407,10 +448,9 @@ async function importarResultado(projeto, atual, r, { n, fetchar, deps }) {
     const tmpQuadro = provisorio('preparando.jpg');
     const prepararVideo = deps.prepararVideo || (await import('./video.mjs')).prepararVideo;
     await prepararVideo(original, tmpVideo, tmpQuadro);
-    fs.mkdirSync(pastaMidia, { recursive: true });
-    const livre = nomeLivreNaMidia(projeto, n);
-    fs.renameSync(tmpVideo, path.join(pastaMidia, `${livre}.mp4`));
-    fs.renameSync(tmpQuadro, path.join(pastaMidia, `${livre}.jpg`));
+    const livre = porNaMidia(projeto, n, [{ origem: tmpVideo, ext: '.mp4' }, { origem: tmpQuadro, ext: '.jpg' }]);
+    // Pronto, o original baixado sai: a cópia preparada já está em midia/ (ele chega a 400 MB).
+    fs.rmSync(original, { force: true });
     return { video: `${MIDIA.pasta}/${livre}.mp4`, imagem: `${MIDIA.pasta}/${livre}.jpg` };
   } finally {
     for (const arq of provisorios) fs.rmSync(arq, { force: true });

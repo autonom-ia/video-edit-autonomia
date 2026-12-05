@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import iaPaga from '../scripts/comandos/ia-paga.mjs';
 import { PLATAFORMAS, custoEstimado, modeloDo, PEDIDO_DE_CENARIO } from '../scripts/lib/ia-paga/catalogo.mjs';
 import { chaveDoTexto, lerChave, ligar, prepararArquivoDaChave, arquivoDaChave, esconder, lerConfig, estaLigada, CONFIG } from '../scripts/lib/ia-paga/chave.mjs';
-import { orcar, gerar as gerarDireto, lerPedido, arquivoDoPedido } from '../scripts/lib/ia-paga/conector.mjs';
+import { orcar, gerar as gerarDireto, lerPedido, arquivoDoPedido, porSemSobrescrever } from '../scripts/lib/ia-paga/conector.mjs';
 import { KitErro } from '../scripts/lib/saida.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -676,6 +676,7 @@ test('gerar vídeo na ElevenLabs: vertical, sem áudio, chave no xi-api-key, ví
   const pronto = await gerar(projeto, { pasta, nome: 'oficina', resposta: 'ok, pode usar meus créditos' }, { fetchar, prepararVideo, ...rapido });
   assert.deepEqual(pronto.arquivo, { video: 'midia/oficina.mp4', imagem: 'midia/oficina.jpg' });
   assert.deepEqual(preparados, ['oficina-original.mp4']);
+  assert.deepEqual(fs.readdirSync(projeto.arq('ia-paga')), ['oficina.json'], 'o original baixado sai depois de pronto');
   const envio = chamadas[0];
   assert.equal(envio.url, 'https://api.elevenlabs.io/v1/flows/video');
   assert.equal(envio.cabecalhos['xi-api-key'], CHAVE_EL);
@@ -913,6 +914,82 @@ test('nome só de símbolos não vira o pedido "video"', async () => {
   assert.equal(e3.dados.argumento, '--pedido');
   assert.equal(fs.existsSync(projeto.arq('ia-paga', 'video.json')), false);
   assert.equal(orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'Oficina do João' }).nome, 'oficina-do-joao');
+});
+
+// ---------- o arquivo do aluno na pasta midia nunca é substituído ----------
+
+// O disco do Mac e do Windows não diferencia maiúsculas: Oficina.jpg e oficina.jpg são o mesmo arquivo.
+function discoSemMaiusculas() {
+  const p = pastaTemp('estudio-52-caixa-');
+  fs.writeFileSync(path.join(p, 'Teste'), 'x');
+  return fs.existsSync(path.join(p, 'teste'));
+}
+
+test('nome igual com outras maiúsculas na pasta midia conta como ocupado: orcar e gerar param antes de pagar', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  fs.mkdirSync(projeto.arq('midia'), { recursive: true });
+  fs.writeFileSync(projeto.arq('midia', 'Oficina.jpg'), 'foto do aluno');
+  const e1 = await codigoDe(Promise.resolve().then(() => orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' })));
+  assert.equal(e1.codigo, 'ARGUMENTO_INVALIDO');
+  assert.equal(e1.dados.argumento, '--nome');
+
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'balcao' });
+  fs.writeFileSync(projeto.arq('midia', 'Balcao.JPG'), 'outra foto do aluno');
+  const e2 = await codigoDe(gerar(projeto, { pasta, nome: 'balcao', resposta: 'sim' }, { fetchar: semInternet }));
+  assert.equal(e2.codigo, 'ARGUMENTO_INVALIDO');
+  assert.equal(lerPedido(projeto, 'balcao').estado, 'orcado', 'nada saiu');
+  assert.equal(fs.readFileSync(projeto.arq('midia', 'Oficina.jpg'), 'utf8'), 'foto do aluno');
+  assert.equal(fs.readFileSync(projeto.arq('midia', 'Balcao.JPG'), 'utf8'), 'outra foto do aluno');
+});
+
+test('pedido já pago e um arquivo do aluno com o mesmo nome em outras maiúsculas: o cenário vai para outro nome e a foto dele fica', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'balcao' });
+  const fila = 'https://queue.fal.run/fal-ai/flux/requests/req-b';
+  const primeira = internetSimulada([json({ request_id: 'req-b', status_url: `${fila}/status`, response_url: fila }), new Error('caiu')]);
+  await codigoDe(gerar(projeto, { pasta, nome: 'balcao', resposta: 'sim' }, { fetchar: primeira.fetchar, ...rapido }));
+  assert.equal(lerPedido(projeto, 'balcao').estado, 'enviado');
+  // O aluno (ou o assistente) põe na pasta uma foto com o mesmo nome, em outras maiúsculas.
+  fs.mkdirSync(projeto.arq('midia'), { recursive: true });
+  fs.writeFileSync(projeto.arq('midia', 'Balcao.jpg'), 'FOTO-DO-ALUNO');
+  const segunda = internetSimulada([
+    json({ status: 'COMPLETED' }),
+    json({ images: [{ url: 'https://v3.fal.media/files/b.jpg', content_type: 'image/jpeg' }] }),
+    arquivo(Buffer.from('imagem-da-ia'), 'image/jpeg'),
+  ]);
+  const pronto = await gerar(projeto, { pasta, nome: 'balcao', resposta: 'sim' }, { fetchar: segunda.fetchar, ...rapido });
+  assert.deepEqual(pronto.arquivo, { imagem: 'midia/balcao-2.jpg' });
+  assert.equal(fs.readFileSync(projeto.arq('midia', 'Balcao.jpg'), 'utf8'), 'FOTO-DO-ALUNO');
+  assert.equal(fs.readFileSync(projeto.arq('midia', 'balcao-2.jpg'), 'utf8'), 'imagem-da-ia');
+});
+
+test('pôr na pasta midia nunca passa por cima de um arquivo que já existe, nem com outras maiúsculas', () => {
+  const p = pastaTemp('estudio-52-por-');
+  const origem = path.join(p, 'baixado.jpg');
+  fs.writeFileSync(origem, 'imagem-da-ia');
+  fs.writeFileSync(path.join(p, 'balcao.jpg'), 'FOTO-DO-ALUNO');
+  assert.equal(porSemSobrescrever(origem, path.join(p, 'balcao.jpg')), false);
+  assert.equal(fs.readFileSync(path.join(p, 'balcao.jpg'), 'utf8'), 'FOTO-DO-ALUNO');
+  assert.equal(fs.readFileSync(origem, 'utf8'), 'imagem-da-ia', 'o baixado também fica');
+  if (discoSemMaiusculas()) {
+    fs.writeFileSync(path.join(p, 'Fachada.jpg'), 'OUTRA-FOTO');
+    assert.equal(porSemSobrescrever(origem, path.join(p, 'fachada.jpg')), false);
+    assert.equal(fs.readFileSync(path.join(p, 'Fachada.jpg'), 'utf8'), 'OUTRA-FOTO');
+  }
+  assert.equal(porSemSobrescrever(origem, path.join(p, 'loja.jpg')), true);
+  assert.equal(fs.readFileSync(path.join(p, 'loja.jpg'), 'utf8'), 'imagem-da-ia');
+});
+
+test('orçamento com a validade estragada conta como vencido', async () => {
+  const pasta = pastaLigada();
+  const projeto = projetoFalso();
+  orcar(projeto, { pasta, idPlataforma: 'fal', tipo: 'imagem', descricao: DESCRICAO, nome: 'oficina' });
+  const p = lerPedido(projeto, 'oficina');
+  fs.writeFileSync(arquivoDoPedido(projeto, 'oficina'), JSON.stringify({ ...p, vale_ate: 'amanhã' }));
+  const e = await codigoDe(gerar(projeto, { pasta, nome: 'oficina', resposta: 'sim' }, { fetchar: semInternet }));
+  assert.equal(e.codigo, 'IA_PAGA_PEDIDO_VENCIDO');
 });
 
 // ---------- textos ----------
