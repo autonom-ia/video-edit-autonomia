@@ -6,10 +6,11 @@ import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { escolha } from '../lib/args.mjs';
 import { lerJson } from '../lib/json.mjs';
 import { falha } from '../lib/saida.mjs';
-import { ffmpeg, ffmpegOk, sondar, resumoDoVideo } from '../lib/ffmpeg.mjs';
+import { ffmpeg, ffmpegOk, sondar, resumoDoVideo, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { fotografar } from '../lib/hyperframes.mjs';
 import { fotografarHtml, folhaDeQuadros } from '../lib/chrome.mjs';
 import { arred } from '../lib/texto.mjs';
+import { partesDaTela } from '../lib/cenas.mjs';
 import { progresso } from '../lib/executar.mjs';
 
 const r2 = (n) => arred(n, 2);
@@ -27,7 +28,13 @@ export function momentos(cenas, duracao, tipo) {
     if (faixa !== null && c.faixa !== faixa) lista.push({ t: r2(c.inicio + 0.3), rotulo: `${c.id} troca` });
     faixa = c.faixa;
   }
-  for (const t of cenas.telas || []) lista.push({ t: r2(t.entra + 0.3), rotulo: `${t.id} entra` });
+  for (const t of cenas.telas || []) {
+    lista.push({ t: r2(t.entra + 0.3), rotulo: `${t.id} entra` });
+    // tela longa, dividida em partes: um quadro no começo de cada parte (Issue #51)
+    if (typeof t.entra === 'number' && t.sai > t.entra) {
+      partesDaTela(t.entra, t.sai).slice(1).forEach((p, k) => lista.push({ t: r2(p.entra + 0.3), rotulo: `${t.id} parte ${k + 2}` }));
+    }
+  }
   // efeito de cena: a chegada e a saída, além do meio da cena
   for (const c of cenas.cenas || []) {
     if (!c.efeito) continue;
@@ -66,7 +73,8 @@ export default async function quadros({ opcoes }) {
   const fotos = [];
   if (fonte === 'comp') {
     const comp = exigirArquivo(projeto.arq('comp', 'index.html'));
-    duracao = resumoDoVideo(await sondar(exigirArquivo(projeto.arq('comp', 'assets', 'take.mp4')))).duracao;
+    // a imagem acaba no último quadro, antes do fim do som (Issue #51)
+    duracao = resumoDoVideo(await sondar(exigirArquivo(projeto.arq('comp', 'assets', 'take.mp4')))).duracao_imagem;
     const lista = momentos(cenas, duracao, tipoMomentos);
     progresso(`Fotografando ${lista.length} momentos...`);
     await fotografar(path.dirname(comp), lista.map((m) => m.t), brutos);
@@ -81,11 +89,13 @@ export default async function quadros({ opcoes }) {
     }
   } else {
     const video = exigirArquivo(projeto.arq(fonte === 'previa' ? 'previa.mp4' : 'final.mp4'));
-    duracao = resumoDoVideo(await sondar(video)).duracao;
+    duracao = resumoDoVideo(await sondar(video)).duracao_imagem;
     const lista = momentos(cenas, duracao, tipoMomentos);
+    // o espaço de cor é o mesmo em todo o arquivo: um ffprobe só, não um por quadro
+    const filtro = await filtroDoQuadroDe(video);
     for (const [i, m] of lista.entries()) {
       const c = path.join(brutos, `q-${String(i).padStart(3, '0')}.png`);
-      const r = await ffmpeg(['-y', '-ss', String(m.t), '-i', video, '-frames:v', '1', c]);
+      const r = await ffmpeg(['-y', '-ss', String(m.t), '-i', video, '-frames:v', '1', '-vf', filtro, c]);
       if (r.codigo === 0 && fs.existsSync(c)) fotos.push({ ...m, arquivo: c });
     }
   }

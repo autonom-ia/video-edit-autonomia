@@ -18,6 +18,49 @@ export async function ffmpegOk(argumentos, codigo = 'FFMPEG_FALHOU', opcoes = {}
   return r;
 }
 
+// Cor de todo quadro tirado de um vídeo (Issue #51). Sem dizer a matriz de entrada, o ffmpeg trata
+// como bt601 o arquivo que não diz a própria cor, e o take do estúdio é bt709 (alta definição): o
+// quadro saía com o verde e o vermelho puxados. Por isso a matriz de entrada vem do arquivo: a que
+// ele declara (bt709, bt601 de gravação de tela ou vídeo SD, bt2020 do HDR do celular) ou, sem
+// declaração, bt709. A foto em JPG é lida como bt601 de faixa cheia, por isso a saída vai assim. Em
+// PNG (RGB) só a entrada conta.
+export const COR_DE_SAIDA = 'out_color_matrix=bt601:out_range=pc';
+
+// color_space do ffprobe para o nome que o filtro scale aceita (nomes que existem desde o ffmpeg 6).
+const MATRIZ_DECLARADA = {
+  bt709: 'bt709',
+  smpte170m: 'bt601',
+  bt470bg: 'bt601',
+  bt2020nc: 'bt2020',
+  bt2020c: 'bt2020',
+  smpte240m: 'smpte240m',
+  fcc: 'fcc',
+};
+
+export function matrizDoQuadro(espacoDeCor = '') {
+  return MATRIZ_DECLARADA[String(espacoDeCor || '').trim()] || 'bt709';
+}
+
+// Filtro de quem tira quadro de vídeo: os filtros da cena (fps, recorte, tamanho...) e, por último,
+// a conversão de cor. espacoDeCor é o color_space do arquivo (vazio ou "unknown": bt709).
+export function filtroDoQuadro(filtros = '', espacoDeCor = '') {
+  const antes = String(filtros || '').trim();
+  return `${antes ? `${antes},` : ''}scale=in_color_matrix=${matrizDoQuadro(espacoDeCor)}:${COR_DE_SAIDA}`;
+}
+
+// color_space que o vídeo declara ('' se não declara ou se o ffprobe não leu: aí vale bt709).
+export async function espacoDeCor(arquivo) {
+  const r = await rodar(ffprobeBin(), ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_space', '-of', 'csv=p=0', arquivo], { timeoutMs: 120000 });
+  if (r.naoAchou) falha('FERRAMENTA_FALTANDO', { ferramenta: 'ffprobe' });
+  if (r.codigo !== 0) return '';
+  return String(r.saida || '').trim().split('\n')[0].split(',')[0].trim();
+}
+
+// O filtro de quadro já com a cor do arquivo. Toda extração de quadro passa por aqui.
+export async function filtroDoQuadroDe(arquivo, filtros = '') {
+  return filtroDoQuadro(filtros, await espacoDeCor(arquivo));
+}
+
 export async function sondar(arquivo) {
   const r = await rodar(ffprobeBin(), ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', arquivo], { timeoutMs: 120000 });
   if (r.naoAchou) falha('FERRAMENTA_FALTANDO', { ferramenta: 'ffprobe' });
@@ -65,17 +108,14 @@ export function rotacaoDe(stream) {
   return rot;
 }
 
-// Até onde vai a imagem. A "duracao" do arquivo é a da trilha mais longa, e no take de celular o
-// som costuma passar um pouco da imagem (52,6 s de som para 52,5 s de imagem): quem corta quadros
-// (recortar, montar) usa esta, senão pede quadros que o take não tem.
-// Vale a menor entre a duração da trilha de imagem e quadros / fps (o que cada uma informar).
-export function duracaoDaImagem(v, fps, duracaoDoArquivo) {
-  const medidas = [];
-  const daTrilha = Number(v.duration);
-  if (Number.isFinite(daTrilha) && daTrilha > 0) medidas.push(daTrilha);
-  const quadros = Number(v.nb_frames);
-  if (Number.isInteger(quadros) && quadros > 0 && fps > 0) medidas.push(quadros / fps);
-  return medidas.length ? Math.min(...medidas) : duracaoDoArquivo;
+// Quadros da imagem: o número que o arquivo declara ou, sem ele (WebM, MKV), a duração da imagem
+// (ou do arquivo) vezes o fps.
+export function quadrosDaImagem(stream, fps, duracaoDoArquivo = 0) {
+  const declarados = Number(stream.nb_frames);
+  if (Number.isInteger(declarados) && declarados > 0) return declarados;
+  const daImagem = Number(stream.duration);
+  const segundos = Number.isFinite(daImagem) && daImagem > 0 ? daImagem : duracaoDoArquivo;
+  return fps > 0 && segundos > 0 ? Math.round(segundos * fps) : 0;
 }
 
 export function resumoDoVideo(sonda) {
@@ -91,6 +131,7 @@ export function resumoDoVideo(sonda) {
   const hdr = transf === 'smpte2084' || transf === 'arib-std-b67' || prim === 'bt2020';
   const duracao = Number((sonda.format && sonda.format.duration) || v.duration || 0);
   const fps = fracao(v.avg_frame_rate || v.r_frame_rate);
+  const quadros = quadrosDaImagem(v, fps, duracao);
   return {
     largura,
     altura,
@@ -98,7 +139,10 @@ export function resumoDoVideo(sonda) {
     fps: Math.round(fps * 1000) / 1000,
     fps_r: v.r_frame_rate || '',
     duracao: Math.round(duracao * 1000) / 1000,
-    duracao_imagem: Math.round(duracaoDaImagem(v, fps, duracao) * 1000) / 1000,
+    // A imagem acaba no último quadro; a duração do arquivo é a do som, que sobra uns centésimos
+    // (AAC). Quem monta e mixa usa esta, em quadros inteiros (Issue #51).
+    quadros,
+    duracao_imagem: quadros && fps ? quadros / fps : Math.round(duracao * 1000) / 1000,
     hdr,
     codec_video: v.codec_name || '',
     pix_fmt: v.pix_fmt || '',

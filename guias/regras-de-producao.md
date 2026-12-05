@@ -145,7 +145,7 @@ y de 250 a 1500, 60 px da borda esquerda, 230 px da direita.
 Porquê: fora disso ficam a legenda do post, o nome do perfil e os botões do Instagram.
 
 **32. Tela no ar o tempo certo, com texto curto.**
-Tela do molde: até 4 s, com os limites de palavras de `guias/camadas.md` (o kit marca de vermelho o texto que estourou). Tela livre e mídia: até 8 s, porque o movimento vem do próprio conteúdo, mas nada parado mais de 2 s (regra 33) e texto que dê para ler no tempo (regra 36).
+Tela do molde: até 4 s, com os limites de palavras de `guias/camadas.md` (o kit marca de vermelho o texto que estourou). Tela livre e mídia: o tempo que a cena pedir, porque o movimento vem do próprio conteúdo. Passando de 8 s, o estúdio divide em partes de até 8 s e confere cada uma como uma tela: nada parado mais de 2 s (regra 33) e texto que dê para ler no tempo (regra 36).
 Porquê: tela longa ou cheia de texto vira leitura, e ninguém lê Reel.
 
 ## 5. Ritmo e movimento

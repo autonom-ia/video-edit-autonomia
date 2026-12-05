@@ -35,13 +35,14 @@ Um Reel falado bem editado é um bolo de 5 camadas, uma em cima da outra. O alun
 - Bolha, janela, quadrado pequeno e cartão com borda **não existem** aqui. Eles reduzem quem vende a um enfeite.
 - `nenhum`: só enquanto uma tela prova algo, por 1,5 a 4 s, e o rosto volta inteiro.
 - Troque o formato quando o assunto muda, uns a cada 5 s, para não cansar.
+- O degradê escuro sobre o rosto tem duas partes. A de baixo fica sempre. A do alto aparece só enquanto há texto em cima do rosto: o gancho, uma tela com texto solta sobre o rosto (faixa 0), a série, ou a legenda quando ela fica no alto do rosto. Tela na faixa clara (35, 50 ou 100) não liga a sombra, porque o texto dela fica fora do rosto. Sem texto ali, o rosto aparece limpo, e a amostra segue a mesma regra. O kit calcula sozinho. Na tela livre conta o texto do HTML, do SVG e o que o script escreve: qualquer frase de duas palavras ou mais entre aspas, e também uma palavra só ou um número quando vão para uma chave de texto (`text: 'COBERTO'` do TextPlugin, `scrambleText`, `textContent`, `innerText`, `innerHTML`). Texto desenhado no canvas a partir de outra fonte não conta: ponha o texto no HTML ou no SVG.
 
 ## Camada 4: a tela
 
 - Uma tela nova a cada 2 a 4 s, entrando na palavra que a nomeia (o kit adianta uns 4 quadros).
 - **A tela mostra acontecendo o que a fala diz.** Fala "abro o Codex": aparece o Codex abrindo. Fala "aprova as caixinhas": aparece a caixinha. Na ordem de força: a gravação de tela do aluno (`midia`), a tela redesenhada a partir da referência real (`livre`), a tela do molde.
 - Uma direção de arte só no vídeo inteiro: as cores e as letras da marca nos cartões e nos textos. A tela de um app real tem a cara do app.
-- Tela do molde fica no ar até 4 s; tela livre e mídia, até 8 s, desde que nada fique parado mais de 2 s.
+- Tela do molde fica no ar até 4 s. Tela livre e mídia podem ficar mais: passando de 8 s, o estúdio divide o tempo em partes de até 8 s (`TELA_DIVIDIDA`), e nada fica parado mais de 2 s em nenhuma delas.
 - Aqui no estúdio: **sem selo de "simulação"** e sem etiqueta de "fictício". O conteúdo dentro da tela é inventado por nós: nome comum, nada de cliente real, número só com prova.
 - **App que o aluno usa de verdade e cita na fala aparece como é**, a partir da referência pesquisada: nome, logo, cores e desenho. Declare em `apps_reais`. App que ele não usa não entra só para enfeitar.
 - Aqui no estúdio: número na tela só com prova, redondo, com a origem anotada no campo `origem`, que nunca aparece.
@@ -80,7 +81,7 @@ Você escreve `projetos/<P>/cenas.json` e, ao lado, `cenas.md` (a mesma coisa em
 |---|---|
 | `id` | `c01`, `c02`... |
 | `fala` | O texto falado naquela cena, igual ao que foi gravado. |
-| `inicio`, `fim` | Segundos no take. A primeira cena começa em `0`. Cada cena começa onde a anterior terminou (buraco de no máximo 0,05 s). Antes de gravar, são estimativas; o `./estudio alinhar` acerta depois. |
+| `inicio`, `fim` | Segundos no take. A primeira cena começa em `0`. Cada cena começa onde a anterior terminou (buraco de no máximo 0,05 s). Antes de gravar, são estimativas; o `./estudio alinhar` acerta depois, e fecha a última cena no último quadro da imagem do take (o som do arquivo sobra uns centésimos e não conta). |
 | `rosto` | `cheio`, `dividido` ou `nenhum`. |
 | `faixa` | `0`, `35`, `50` ou `100`. `100` só com tela e por até 3,5 s. |
 | `zoom` | `abertura` (só na primeira cena), `punch` (na ênfase), `lento` (fala longa) ou `nenhum`. A abertura salta para 1,26x de um quadro para o outro (zoom seco): fora da primeira cena, só numa cena que começa num corte seco do take e depois dos 6 s, senão o `montar` reprova (`ZOOM_SECO_FORA_DO_CORTE`). |
@@ -111,8 +112,8 @@ Palavras contadas por espaço:
 | `notificacao` | `app`, `texto` | `app` é "Mensagens", "E-mail" ou "Agenda" · até 35 |
 | `cta` | `palavra`, `frase` | 1 palavra · até 8 |
 | `checklist` | `titulo` (opcional), `itens` | título até 6 · de 2 a 20 itens de até 4 · contador grande que sobe a cada item marcado; acima de 8 itens, duas colunas. Bom no fim de uma série, para recapitular |
-| `livre` | `arquivo`, `descricao`, `entrada` (opcional) | `arquivo` = `telas-livres/<id>.html` no projeto · `descricao` em uma frase · `entrada` = `padrao` ou `propria` · até 8 s no ar. Veja `guias/tela-livre.md` |
-| `midia` | `arquivo`, `descricao`, `encaixe` (opcional) | `arquivo` = `midia/<nome>` preparado pelo `./estudio midia` · `encaixe` = `cobrir` ou `conter` · até 8 s no ar |
+| `livre` | `arquivo`, `descricao`, `entrada` (opcional) | `arquivo` = `telas-livres/<id>.html` no projeto · `descricao` em uma frase · `entrada` = `padrao` ou `propria` · mais de 8 s no ar vira partes de até 8 s (`ctx.partes`). Veja `guias/tela-livre.md` |
+| `midia` | `arquivo`, `descricao`, `encaixe` (opcional) | `arquivo` = `midia/<nome>` preparado pelo `./estudio midia` · `encaixe` = `cobrir` ou `conter` · mais de 8 s no ar vira partes de até 8 s, com a aproximação indo e voltando |
 
 Nunca use a chave `etiqueta`. Ela existia para escrever "simulação" na tela e foi proibida.
 
@@ -144,3 +145,4 @@ Um efeito de cena muda o rosto inteiro por uma cena: capa de revista com o nome 
    - Borda e sombra num elemento do tamanho do quadro inteiro, dentro do `#cam`, não aparecem. Desenhe a moldura numa camada separada (`c.fundo` ou `c.frente`).
    - `inset(0 0 0 0)` é encurtado pelo navegador para `inset(0px)` e o tween de `clipPath` quebra. Escreva os quatro valores com unidade diferente de zero, ou anime de `inset(0.01px ...)`.
    - O render pula para cada quadro (`seek`), sem rodar callback: só `tl.set`, `tl.to`, `tl.fromTo`. Nada de `onUpdate`, `Math.random`, `Date` nem `repeat: -1`.
+   - `c.sel.sombra` é o degradê inteiro do rosto (`#sombra-rosto`). Apague e devolva por ele: a parte do alto (`#sombra-topo`) é do kit, que a mostra só com texto em cima do rosto.

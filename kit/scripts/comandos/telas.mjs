@@ -7,11 +7,11 @@ import { RAIZ, daRaiz } from '../lib/caminhos.mjs';
 import { abrirProjeto, exigirArquivo, lerBriefing, lerMarca, mudarEtapa } from '../lib/projeto.mjs';
 import { lerJson } from '../lib/json.mjs';
 import { reprovado } from '../lib/saida.mjs';
-import { validarCenas, faixaNoInstante, tamanhoPorFaixa } from '../lib/cenas.mjs';
+import { validarCenas, faixaNoInstante, tamanhoPorFaixa, partesDaTela } from '../lib/cenas.mjs';
 import { htmlDaTela, htmlDaMidia } from '../lib/telas.mjs';
 import { paginaDeAmostra, fotografarPagina, conferirEstouro } from '../lib/amostra.mjs';
 import { lerTelaDeArquivo, pluginsCitados, tipoDeMidia, citaThree, camadaDaTela, maoNaFrente } from '../lib/telas-livres.mjs';
-import { ffmpegOk } from '../lib/ffmpeg.mjs';
+import { ffmpegOk, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { FAIXA, MIDIA, TELA_LIVRE } from '../lib/regras.mjs';
 import { relativoARaiz } from '../lib/caminhos.mjs';
 import { progresso } from '../lib/executar.mjs';
@@ -46,6 +46,7 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
   for (const nome of ['maos.js', 'preso.js']) scripts.push(`<script src="${urlDe(daRaiz(`kit/molde/reel/${nome}`))}"></script>`);
   const duracao = Math.max(0.5, tela.sai - tela.entra);
   const instante = Math.max(0.3, Math.min(duracao * 0.7, duracao - 0.4));
+  const partes = JSON.stringify(partesDaTela(0, duracao).map((p) => ({ de: p.entra, ate: p.sai })));
   const m = MAO_DE_EXEMPLO;
   const rodar = `<script>(function () {
   var f = (window.__telaLivre || {})[${JSON.stringify(tela.id)}];
@@ -79,7 +80,7 @@ export function paginaDaTelaLivre(tela, fragmento, projeto) {
   // na foto a mão fica parada e não diz o lado do gesto: o giro vai para a direita, para aparecer
   var comLado = function (gestos) { return (gestos || []).map(function (g) { return typeof g === 'number' ? { t: g, sentido: 1 } : g.sentido ? g : { t: g.t, sentido: 1 }; }); };
   f(tl, {
-    sel: sel, el: document.querySelector(sel), entrada: 0, entra: 0, sai: ${duracao}, duracao: ${duracao}, camada: ${JSON.stringify(camadaDaTela(tela))}, maoNaFrente: ${JSON.stringify(maoNaFrente(tela))},
+    sel: sel, el: document.querySelector(sel), entrada: 0, entra: 0, sai: ${duracao}, duracao: ${duracao}, camada: ${JSON.stringify(camadaDaTela(tela))}, maoNaFrente: ${JSON.stringify(maoNaFrente(tela))}, partes:${partes},
     desenhar: function (fn) { desenhos.push(fn); },
     naTela: function (x, y) { return { x: x, y: y, escala: 1 }; },
     maos: [],
@@ -108,7 +109,7 @@ async function fotoDaMidia(tela, caminho, faixa, projeto) {
   if (tipoDeMidia(caminho) === 'video') {
     fonte = projeto.arq('telas', `${tela.id}-quadro.jpg`);
     fs.mkdirSync(path.dirname(fonte), { recursive: true });
-    await ffmpegOk(['-y', '-ss', '0.5', '-i', caminho, '-frames:v', '1', '-q:v', '3', fonte]);
+    await ffmpegOk(['-y', '-ss', '0.5', '-i', caminho, '-frames:v', '1', '-vf', await filtroDoQuadroDe(caminho), '-q:v', '3', fonte]);
   }
   return htmlDaMidia(tela, { alturaPx: faixa === 0 ? 1920 : FAIXA.alturaPx[faixa], src: urlDe(fonte) });
 }

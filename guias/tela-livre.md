@@ -57,7 +57,7 @@ O comando grava `midia/<nome>.mp4` (sem som) e um quadro `midia/<nome>.jpg`. Na 
 
 - A mídia ocupa a faixa de ponta a ponta (a tela toda na faixa 0 e 100) e faz uma aproximação lenta sozinha.
 - `encaixe`: `cobrir` enche o espaço e corta as bordas; `conter` mostra tudo.
-- Até 8 s no ar.
+- Pode ficar mais de 8 s no ar: o estúdio divide o tempo em partes de até 8 s, e a aproximação vai e volta a cada parte, para a gravação nunca parecer parada.
 - **Confira cada quadro da gravação antes de usar**: senha, chave, e-mail, nome de cliente, caminho de pasta com nome da pessoa, notificação pessoal. Corte o trecho ou recorte com `--corte`. Nada disso pode ir ao ar.
 
 ## Tela livre (`livre`)
@@ -94,7 +94,11 @@ Na tabela:
 - 3D de CSS (`perspective`, `rotationX`, `rotationY`), SVG, gradientes, máscaras, filtros;
 - imagens e vídeos da pasta `midia` do projeto, pelo endereço `assets/midia/<nome>`.
 
-**A função de animação** recebe a linha do tempo do vídeo (`tl`) e `ctx` com `sel` (o seletor da tela), `el`, `entrada` (quando a tela começa a entrar), `entra`, `sai` e `duracao`. Ponha cada movimento em `tl`, no tempo absoluto (`ctx.entrada + 0.4`).
+**A função de animação** recebe a linha do tempo do vídeo (`tl`) e `ctx` com `sel` (o seletor da tela), `el`, `entrada` (quando a tela começa a entrar), `entra`, `sai`, `duracao` e `partes`. Ponha cada movimento em `tl`, no tempo absoluto (`ctx.entrada + 0.4`). O estúdio põe a `entrada` e o sumiço da tela sempre num quadro inteiro (30 por segundo), no mesmo quadro do recorte da pessoa e das camadas do efeito: troca seca de cenário no `ctx.entrada` acontece junto com o vídeo, sem um quadro do cenário antigo.
+
+**Tela longa.** A tela livre pode ficar no ar o tempo que a cena pedir, até o vídeo inteiro (um cenário atrás da pessoa, por exemplo). Passando de 8 s, o estúdio divide o tempo em partes iguais de até 8 s, em vez de recusar, e avisa (`TELA_DIVIDIDA`). `ctx.partes` traz cada parte (`{ de, ate }`, em segundos do vídeo, a primeira começando na `entrada`): faça algo mudar em cada uma, porque nada fica parado mais de 2 s. A folha de quadros mostra o começo de cada parte. Tela de até 8 s tem uma parte só. O lugar e o tamanho da tela são medidos uma vez, logo depois de ela entrar: se a faixa muda enquanto ela está no ar, o estúdio avisa (`TELA_CRUZA_FAIXA`). Mantenha a faixa, ou divida em duas telas.
+
+**Texto e a sombra do alto do rosto.** Com a tela solta sobre o rosto (faixa 0), o degradê escuro do alto aparece enquanto ela tem texto, para o texto ler bem. Conta o texto do HTML, do SVG e o que o script escreve: qualquer frase de duas palavras ou mais entre aspas, e uma palavra só ou um número quando vão para uma chave de texto (`text: 'COBERTO'` do TextPlugin, `scrambleText`, `textContent`, `innerText`, `innerHTML`). Texto desenhado no canvas a partir de outra fonte não liga a sombra: ponha esse texto no HTML ou no SVG.
 
 **`entrada`:**
 - `padrao`: o estúdio faz a chegada (de 94%, com leve desfoque) e a saída. Você anima o que acontece dentro.
@@ -106,7 +110,6 @@ Na tabela:
 - nada que mude a cada montagem: `Math.random`, `Date`, `setTimeout`, `setInterval`, `requestAnimationFrame`, repetição infinita (`repeat: -1`);
 - nada da internet na hora de montar (`http://`, `https://`, `fetch`). Baixe antes, ponha em `midia`;
 - sem `data-start` dentro da tela (o tempo vem de `entra` e `sai`);
-- até 8 s no ar;
 - `descricao`: uma frase sobre o que a tela mostra. Vai para o avaliador.
 
 **O que você confere olhando os quadros** (o `telas` fotografa no meio da animação, e o `quadros` mostra o vídeo):

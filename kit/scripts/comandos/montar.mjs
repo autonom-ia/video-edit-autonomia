@@ -162,7 +162,8 @@ export default async function montar({ opcoes }) {
   const transcricao = lerJson(exigirArquivo(projeto.arq('transcricao.json')));
   const take = exigirArquivo(projeto.arq('take.mp4'));
   const info = resumoDoVideo(await sondar(take));
-  const foraDoTake = cenaForaDoTake(dados.cenas, [], info.duracao);
+  // A imagem do take acaba no último quadro, uns centésimos antes do som (Issue #51): é ela que conta.
+  const foraDoTake = cenaForaDoTake(dados.cenas, [], info.duracao_imagem);
   if (foraDoTake) falha('EFEITO_FORA_DO_TAKE', foraDoTake);
   // Zoom seco (pulo de tamanho) só em corte seco do take e nunca nos primeiros segundos (Issue #50).
   const arqCorte = projeto.arq('corte', 'trechos-ajustados.json');
@@ -198,7 +199,7 @@ export default async function montar({ opcoes }) {
     const m = deArquivo.midias[tela.id];
     if (m && m.tipo === 'video') duracaoDasMidias[tela.id] = resumoDoVideo(await sondar(lerTelaDeArquivo(tela, projeto.pasta).caminho)).duracao;
   }
-  const duracoes = conferirDuracoes(dados.telas || [], info.duracao, duracaoDasMidias);
+  const duracoes = conferirDuracoes(dados.telas || [], info.duracao_imagem, duracaoDasMidias);
   if (duracoes.depoisDoFim.length) reprovado('TELA_DEPOIS_DO_FIM', { problemas: duracoes.depoisDoFim });
   if (duracoes.curtas.length) reprovado('MIDIA_CURTA', { problemas: duracoes.curtas });
   copiarMidias(projeto, assets);
@@ -241,7 +242,8 @@ export default async function montar({ opcoes }) {
   else if (!rostoMedido(rosto.resumo)) avisosDoRosto.push(aviso('ROSTO_NAO_MEDIDO', { onde: 'montar', detalhe: `rosto em ${Math.round((rosto.resumo.presenca || 0) * 100)}% do vídeo: escolha legenda_rosto_y olhando os quadros` }));
   const legendaRostoY = legendaComRosto(dados, rosto?.resumo, avisosDoRosto);
   const zoomOrigem = origemDoZoom(rosto?.resumo);
-  const montagem = montarComposicao({ dados: sonsNosGestos(dados, medidaDosGestos.instantes), gestos: medidaDosGestos.instantes, transcricao, marca, duracao: info.duracao, livres: deArquivo.livres, midias: deArquivo.midias, recortes, maos: medidaDasMaos.prontos, medidas, legendaRostoY, zoomOrigem });
+  // O vídeo acaba no último quadro do take, não no fim do som dele (Issue #51).
+  const montagem = montarComposicao({ dados: sonsNosGestos(dados, medidaDosGestos.instantes), gestos: medidaDosGestos.instantes, transcricao, marca, duracao: info.duracao_imagem, livres: deArquivo.livres, midias: deArquivo.midias, recortes, maos: medidaDasMaos.prontos, medidas, legendaRostoY, zoomOrigem });
   const tagsDeEfeito = copiarEfeitos(montagem.efeitos.info, comp);
   const semMedida = montagem.efeitos.info.filter((e) => e.pessoa && e.pessoa.medida === false).map((e) => e.id);
   const avisosDoMontar = [...avisos, ...avisosDoRosto, ...avisosDosGestos, ...(semMedida.length ? [aviso('EFEITO_SEM_MEDIDA', { cenas: semMedida })] : [])];
@@ -293,6 +295,6 @@ export default async function montar({ opcoes }) {
     resumo: `Vídeo montado: ${montagem.legendas.dados.length} legendas, ${(dados.telas || []).length} telas, ${montagem.sons.length} sons.`,
     avisos: avisosDoMontar,
     arquivos: { comp: projeto.rel('comp'), index: projeto.rel('comp', 'index.html'), sons: projeto.rel('comp', 'sons.json'), legendas: projeto.rel('comp', 'legendas.json') },
-    dados: { duracao_s: info.duracao, legendas: montagem.legendas.dados.length, telas: (dados.telas || []).length, sons: montagem.sons.length },
+    dados: { duracao_s: Math.round(info.duracao_imagem * 1000) / 1000, legendas: montagem.legendas.dados.length, telas: (dados.telas || []).length, sons: montagem.sons.length },
   };
 }

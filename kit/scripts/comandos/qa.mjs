@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { abrirProjeto, mudarEtapa, exigirArquivo } from '../lib/projeto.mjs';
 import { reprovado } from '../lib/saida.mjs';
-import { ffmpeg } from '../lib/ffmpeg.mjs';
+import { ffmpeg, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { conferirMp4, salvarRelatorio } from '../lib/qa.mjs';
 import { earshotDisponivel } from '../lib/earshot.mjs';
 import { progresso } from '../lib/executar.mjs';
@@ -21,7 +21,7 @@ export default async function qa({ opcoes }) {
   const quadros = path.join(pastaQa, 'quadros');
   fs.rmSync(quadros, { recursive: true, force: true });
   fs.mkdirSync(quadros, { recursive: true });
-  await ffmpeg(['-y', '-i', arquivo, '-vf', 'fps=1,scale=360:-2', '-q:v', '4', path.join(quadros, 'q-%03d.jpg')]);
+  await ffmpeg(['-y', '-i', arquivo, '-vf', await filtroDoQuadroDe(arquivo, 'fps=1,scale=360:-2'), '-q:v', '4', path.join(quadros, 'q-%03d.jpg')]);
   const ouvido = {};
   if (earshotDisponivel()) {
     progresso('Pedindo a segunda opinião do ouvido de som...');

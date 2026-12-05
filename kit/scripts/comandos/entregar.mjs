@@ -7,7 +7,7 @@ import { PASTAS, relativoARaiz } from '../lib/caminhos.mjs';
 import { abrirProjeto, lerEstado, exigirArquivo, mudarEtapa, ehCarrossel } from '../lib/projeto.mjs';
 import { reprovado, falha } from '../lib/saida.mjs';
 import { conferirEntrega, conferirEntregaDoCarrossel } from '../lib/decisoes.mjs';
-import { ffmpegOk } from '../lib/ffmpeg.mjs';
+import { ffmpegOk, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { conferirMp4, salvarRelatorio } from '../lib/qa.mjs';
 import { lerJson, escreverTexto } from '../lib/json.mjs';
 import { abrir } from '../lib/abrir.mjs';
@@ -78,7 +78,7 @@ export default async function entregar({ opcoes }) {
   const capa = path.join(PASTAS.prontos, `${nome}-capa.jpg`);
   const texto = path.join(PASTAS.prontos, `${nome}-legenda.txt`);
   fs.copyFileSync(final, video);
-  await ffmpegOk(['-y', '-i', final, '-frames:v', '1', '-q:v', '2', capa]);
+  await ffmpegOk(['-y', '-i', final, '-frames:v', '1', '-vf', await filtroDoQuadroDe(final), '-q:v', '2', capa]);
   fs.copyFileSync(legenda, texto);
   mudarEtapa(projeto, 'postagem');
   abrir(PASTAS.prontos);

@@ -13,7 +13,7 @@ import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { conferirTabela } from './telas.mjs';
 import { falha, reprovado, aviso } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
-import { ffmpeg, sondar, resumoDoVideo } from '../lib/ffmpeg.mjs';
+import { ffmpeg, sondar, resumoDoVideo, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { GESTOS, MASTER } from '../lib/regras.mjs';
 import { assinaturaDoTake } from '../lib/recorte.mjs';
 import { medirMaos } from '../lib/maos.mjs';
@@ -64,7 +64,7 @@ export async function gravarTira(take, saida, tira, fps) {
   if (destaque >= 0) filtros.push(`drawbox=x=0:y=0:w=iw:h=ih:color=0xE64F18:t=10:enable=eq(n\\,${destaque})`);
   filtros.push(`tile=${lista.length}x1`);
   fs.mkdirSync(path.dirname(saida), { recursive: true });
-  const r = await ffmpeg(['-y', '-v', 'error', '-ss', inicio.toFixed(3), '-i', take, '-vf', filtros.join(','), '-frames:v', '1', '-fps_mode', 'passthrough', '-q:v', '3', saida]);
+  const r = await ffmpeg(['-y', '-v', 'error', '-ss', inicio.toFixed(3), '-i', take, '-vf', await filtroDoQuadroDe(take, filtros.join(',')), '-frames:v', '1', '-fps_mode', 'passthrough', '-q:v', '3', saida]);
   if (r.codigo !== 0 || !fs.existsSync(saida)) falha('FFMPEG_FALHOU', { detalhe: ultimasLinhas(r.erro, 6) });
 }
 

@@ -40,6 +40,17 @@
     else tl.to('#zoom', { scale: z.para, duration: z.dur, ease: z.ease }, z.t);
   });
 
+  // sombra do alto do rosto: só enquanto há texto em cima dele (trechos calculados pelo estúdio).
+  // Os efeitos apagam a sombra inteira pelo #sombra-rosto; esta mexe só no alto.
+  if (D.sombraTopo && existe('#sombra-topo')) {
+    var ST = D.sombraTopo;
+    tl.set('#sombra-topo', { opacity: ST.length && ST[0].de <= 0.001 ? 1 : 0 }, 0);
+    ST.forEach(function (s) {
+      if (s.de > 0.001) tl.to('#sombra-topo', { opacity: 1, duration: 0.25, ease: 'power1.out' }, Math.max(0, s.de - 0.25));
+      if (s.ate < D.duracao - 0.05) tl.to('#sombra-topo', { opacity: 0, duration: 0.4, ease: 'power1.inOut' }, s.ate);
+    });
+  }
+
   // gancho: já está inteiro no quadro 0 e assenta
   if (existe('.gancho-titulo')) {
     tl.fromTo('.gancho-titulo', { scale: 1.04, transformOrigin: '0% 0%' }, { scale: 1, duration: 0.6, ease: 'expo.out' }, 0);
@@ -160,8 +171,13 @@
     if (t.entradaPropria) tl.set(t.sel, { opacity: 1 }, t.entrada);
     else tl.fromTo(t.sel, { opacity: 0, y: 26, scale: 0.94, filter: 'blur(8px)' }, { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.6, ease: P }, t.entrada);
     if (t.tipo === 'midia' && existe(t.sel + ' .midia-conteudo')) {
-      // a mídia nunca fica parada: aproximação lenta durante todo o tempo no ar
-      tl.fromTo(t.sel + ' .midia-conteudo', { scale: 1 }, { scale: 1.06, duration: Math.max(0.5, t.sai - t.entrada), ease: 'none' }, t.entrada);
+      // a mídia nunca fica parada: aproximação lenta durante todo o tempo no ar. Mídia longa vem em
+      // partes de até 8 s, e o movimento vai e volta a cada parte (com uma parte só, aproxima e pronto).
+      var varias = t.partes.length > 1;
+      t.partes.forEach(function (p, k) {
+        var ida = k % 2 === 0;
+        tl.fromTo(t.sel + ' .midia-conteudo', { scale: ida ? 1 : 1.06 }, { scale: ida ? 1.06 : 1, duration: Math.max(0.5, p.ate - p.de), ease: varias ? 'sine.inOut' : 'none' }, p.de);
+      });
     }
     // cenário atrás da pessoa: o recorte dela fica por cima enquanto a tela está no ar
     if (t.recorte && existe(t.recorte)) {
@@ -200,6 +216,8 @@
       try {
       livres[t.id](tl, {
         sel: t.sel, el: document.querySelector(t.sel), entrada: t.entrada, entra: t.entra, sai: t.sai, duracao: t.sai - t.entrada,
+        // partes de até 8 s da tela longa (Issue #51): troque o que ela mostra a cada parte
+        partes: t.partes,
         camada: t.camada || 'frente',
         // "mao_na_frente": qual mão passa na frente do objeto (a tela fica atrás da pessoa, só a mão volta)
         maoNaFrente: t.maoNaFrente || null,
@@ -317,7 +335,8 @@
     }
     if (t.tipo === 'numero') tl.fromTo(t.sel + ' .num-grande', { scale: 1.14 }, { scale: 1, duration: 0.5, ease: 'expo.out' }, t.entra);
     if (!t.entradaPropria) tl.to(t.sel, { opacity: 0, y: -24, scale: 0.97, filter: 'blur(6px)', duration: 0.35, ease: 'power2.in' }, t.sai);
-    tl.set(t.sel, { visibility: 'hidden' }, t.sai + SAIDA);
+    // some no primeiro quadro inteiro depois da saída (calculado pelo estúdio)
+    tl.set(t.sel, { visibility: 'hidden' }, t.some);
   });
 
   // efeitos de cena (kit/efeitos): cada um registra window.__efeito['<nome>'] = function (tl, c) {...}

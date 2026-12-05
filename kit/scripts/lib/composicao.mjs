@@ -1,16 +1,32 @@
 // Monta os dados da composição do Reel (5 camadas): take, legenda palavra a palavra,
 // rosto cheio ou dividido sem moldura, faixa clara 0/35/50/100, telas, zoom e som em cada movimento.
 // Portado do molde que levou o primeiro vídeo à nota 8,7, sem nada específico de marca.
-import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS, MAO_NA_FRENTE, TELA_LIVRE, QA } from './regras.mjs';
+import { FAIXA, ZOOM, RITMO, SFX, SFX_PICO, SOM, MAOS, MAO_NA_FRENTE, TELA_LIVRE, QA, MASTER } from './regras.mjs';
 import { gruposDeLegenda, tempoDosGrupos, legendaY, corDaLegenda } from './legenda.mjs';
 import { htmlDaTela, htmlDaMidia, itensDaTela } from './telas.mjs';
-import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho } from './cenas.mjs';
+import { faixaNoInstante, tamanhoPorFaixa, fimDoGancho, partesDaTela } from './cenas.mjs';
 import { fichaDoEfeito } from './efeitos.mjs';
 import { pessoaDaCena, ultimoQuadro } from './recorte.mjs';
 import { camadaDaTela, intervaloNoAr, pedeMaos, maoNaFrente } from './telas-livres.mjs';
 import { normalizar, escaparHtml, palavras as separar, arred } from './texto.mjs';
+import { textoVisivel, literaisDoScript, blocosDaTag } from './texto-visivel.mjs';
 
 const r3 = (n) => arred(n, 3);
+
+// Instante de um quadro inteiro na linha do tempo (Issue #51). O HyperFrames fotografa o quadro n no
+// segundo n/30, e a linha do tempo só dispara o que começa até ali. Tempo arredondado para o milésimo
+// de cima (9,867 para o quadro 296, que cai em 9,8667) disparava um quadro depois: a tela ou o recorte
+// chegava atrasado, e um quadro mostrava o cenário antigo. Aqui o tempo vai para o quadro mais perto
+// (ou, com depois, para o primeiro quadro a partir dele) e fica meio milésimo antes do quadro, a salvo
+// do arredondamento.
+const FOLGA_DO_QUADRO_S = 0.0005;
+export function noQuadroDaLinha(t, { depois = false } = {}) {
+  const k = depois ? Math.ceil(t * MASTER.fps - 1e-6) : Math.round(t * MASTER.fps);
+  return k <= 0 ? 0 : arred(k / MASTER.fps - FOLGA_DO_QUADRO_S, 4);
+}
+
+// A tela sai em 0,35 s (animacao.js) e some no primeiro quadro depois disso.
+export const SAIDA_DA_TELA_S = 0.35;
 
 export function posicaoDaCamera(faixa) {
   const h = FAIXA.alturaPx[faixa];
@@ -27,7 +43,7 @@ export function eventosDeFaixa(cenas, marca, rostoY) {
       atual = c.faixa;
     } else if (c.faixa !== atual) {
       // cena com efeito entra em corte seco: o efeito é dono do #cam e a costura não pode brigar com ele
-      eventos.push({ t: r3(c.inicio), faixa: c.faixa, d: c.efeito ? 0 : FAIXA.transicaoS[c.faixa] });
+      eventos.push({ t: noQuadroDaLinha(c.inicio), faixa: c.faixa, d: c.efeito ? 0 : FAIXA.transicaoS[c.faixa] });
       atual = c.faixa;
     }
   }
@@ -57,8 +73,11 @@ export function eventosDeZoom(cenas, eventosFaixa) {
       lista.push({ t: golpe, para: ZOOM.punch.pico, dur: ZOOM.punch.subida, ease: 'power3.out', tipo: 'punch' });
       lista.push({ t: golpe + ZOOM.punch.subida, para: ZOOM.punch.assenta, dur: ZOOM.punch.volta, ease: ZOOM.punch.ease, tipo: 'assenta' });
     } else if (zoom === 'lento') {
-      const faixaJunto = lista.find((ev) => ev.tipo === 'faixa' && Math.abs(ev.t - c.inicio) < 0.01);
-      const t = c.inicio + (faixaJunto ? faixaJunto.dur : 0);
+      // a troca de faixa desta cena foi para o quadro inteiro (noQuadroDaLinha): procura pelo mesmo
+      // valor, e o lento começa quando a costura acaba
+      const quadro = noQuadroDaLinha(c.inicio);
+      const faixaJunto = lista.find((ev) => ev.tipo === 'faixa' && Math.abs(ev.t - quadro) < 1e-9);
+      const t = faixaJunto ? faixaJunto.t + faixaJunto.dur : c.inicio;
       lista.push({ t, para: ZOOM.lentoAte, dur: Math.max(0.3, c.fim - t), ease: 'sine.inOut', tipo: 'lento' });
     }
   });
@@ -66,7 +85,8 @@ export function eventosDeZoom(cenas, eventosFaixa) {
   return lista.map((ev, i) => {
     const prox = lista[i + 1];
     const dur = prox ? Math.max(0.05, Math.min(ev.dur, prox.t - ev.t)) : ev.dur;
-    return { ...ev, t: r3(ev.t), dur: r3(dur) };
+    // 4 casas: o tempo em quadro inteiro (noQuadroDaLinha) chega igual ao da troca de faixa
+    return { ...ev, t: arred(ev.t, 4), dur: r3(dur) };
   });
 }
 
@@ -160,6 +180,39 @@ function trechoDoRecorte(recorte, calculado) {
   return ok ? { inicio: recorte.inicio, fim: recorte.fim } : calculado;
 }
 
+// Frase que um script escreve na tela: duas palavras ou mais, só de letras (pontuação no fim vale).
+// Seletor (" .campo"), cor, ease e medida não passam: começam com ponto ou têm número e símbolo.
+// Na dúvida conta como texto: a sombra no alto é o jeito antigo, nunca some com texto em cima.
+const PONTUACAO_FINAL = '.,;:!?…';
+function ehPalavra(p) {
+  let fim = p.length;
+  while (fim > 0 && PONTUACAO_FINAL.includes(p[fim - 1])) fim -= 1;
+  const miolo = p.slice(0, fim);
+  if (!miolo) return false;
+  for (const ch of miolo) if (ch.toLowerCase() === ch.toUpperCase() && ch !== '-' && ch !== "'") return false;
+  return true;
+}
+// Posição do CSS (transformOrigin: 'left center') também é feita de letras, mas não é frase.
+const POSICOES_CSS = new Set(['top', 'bottom', 'left', 'right', 'center']);
+export function fraseDeScript(texto) {
+  const palavras = String(texto).split(' ').filter(ehPalavra);
+  return palavras.length >= 2 && !palavras.every((p) => POSICOES_CSS.has(p.toLowerCase()));
+}
+
+// Chaves e propriedades que põem o valor na tela como texto: o TextPlugin ({text: 'X'} ou
+// {text: {value: 'X'}}), o ScrambleText e o DOM (textContent, innerText, innerHTML).
+const CHAVES_DE_TEXTO = new Set(['text', 'value', 'scrambleText', 'textContent', 'innerText', 'innerHTML', 'nodeValue']);
+
+// Tela livre com texto: o que aparece no HTML ou no SVG, ou o que o script escreve. Uma frase
+// entre aspas conta sempre; uma palavra só ou um número contam quando vão para uma chave de texto
+// (text: 'COBERTO', text: '100%').
+export function livreTemTexto(html) {
+  if (textoVisivel(html).trim() !== '') return true;
+  return blocosDaTag(html, 'script').some((js) =>
+    literaisDoScript(js).some((l) => fraseDeScript(l.texto) || (CHAVES_DE_TEXTO.has(l.chave) && textoVisivel(l.texto).trim() !== '')),
+  );
+}
+
 // livres: { id: HTML da tela livre }. midias: { id: { src, tipo: 'video' | 'imagem' } }.
 // recortes: { id: {...} } dos recortes prontos (cenas e telas atrás da pessoa).
 // Camadas, de baixo para cima: htmlAtras (cenário), htmlRecortes (a pessoa inteira), htmlMao (o
@@ -176,10 +229,13 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
   (dados.telas || []).forEach((tela, k) => {
     const faixa = faixaNoInstante(dados.cenas, tela.entra + 0.2);
     const tamanho = tamanhoPorFaixa(faixa);
-    const entrada = Math.max(0, tela.entra - RITMO.antecipacaoCardS);
+    // A tela aparece e some sempre num quadro inteiro (Issue #51).
+    const entrada = noQuadroDaLinha(Math.max(0, tela.entra - RITMO.antecipacaoCardS));
+    const some = noQuadroDaLinha(tela.sai + SAIDA_DA_TELA_S, { depois: true });
     if (tela.tipo === 'midia') {
       const m = midias[tela.id] || { src: '', tipo: 'imagem' };
-      const video = m.tipo === 'video' ? { inicio: r3(entrada), duracao: r3(Math.min(tela.sai - entrada + MIDIA_SOBRA_S, duracao - entrada)), trilha: TRILHA_MIDIA + k } : null;
+      const fimDoVideo = noQuadroDaLinha(Math.min(tela.sai + MIDIA_SOBRA_S, duracao));
+      const video = m.tipo === 'video' ? { inicio: entrada, duracao: arred(fimDoVideo - entrada, 4), trilha: TRILHA_MIDIA + k } : null;
       htmlsMidia.push(htmlDaMidia(tela, { alturaPx: faixa === 0 ? 1920 : FAIXA.alturaPx[faixa], src: m.src, video }));
     } else if (camadaDaTela(tela) === 'atras') {
       // com "mao_na_frente", o objeto vai numa camada própria, por cima do recorte da pessoa das
@@ -211,12 +267,19 @@ export function montarTelas(dados, marca, { livres = {}, midias = {}, duracao = 
       barra = { sel: `#${tela.id}-barra`, de: Math.round((tela.campos.atual / total) * 100), para: Math.round(((tela.campos.atual + 1) / total) * 100), t: r3(entrada + 0.3) };
     }
     const entradaPropria = tela.tipo === 'livre' && (tela.campos || {}).entrada === 'propria';
+    // Partes de até 8 s (tela livre ou mídia longa, Issue #51), da entrada à saída, em quadro inteiro.
+    const pedacos = partesDaTela(tela.entra, tela.sai);
+    const partes = pedacos.map((p, n) => ({ de: n === 0 ? entrada : noQuadroDaLinha(p.entra), ate: n === pedacos.length - 1 ? r3(tela.sai) : noQuadroDaLinha(p.sai) }));
+    // Tela com texto escrito pede a sombra do topo. Mídia é imagem; tela livre conta se tem texto no
+    // HTML, no SVG ou escrito pelo script (TextPlugin, texto montado no JS). Texto desenhado no canvas
+    // só conta quando aparece como frase entre aspas no script.
+    const temTexto = tela.tipo === 'livre' ? livreTemTexto(livres[tela.id] || '') : tela.tipo !== 'midia';
     const extra = {};
     if (tela.tipo === 'livre') extra.camada = camadaDaTela(tela);
     if (recorte) extra.recorte = recorte;
     if (pedeMaos(tela)) extra.maos = maos[tela.id] || [];
     if (maoNaFrente(tela)) extra.maoNaFrente = maoNaFrente(tela);
-    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada: r3(entrada), entra: r3(tela.entra), sai: r3(tela.sai), itens, barra, faixa, entradaPropria, ...extra });
+    info.push({ id: tela.id, sel: `#tela-${tela.id}`, tipo: tela.tipo, entrada, entra: r3(tela.entra), sai: r3(tela.sai), some, partes, itens, barra, faixa, entradaPropria, temTexto, ...extra });
   });
   return { html: htmls.join('\n'), htmlAtras: htmlsAtras.join('\n'), htmlMao: htmlsMao.join('\n'), htmlMidias: htmlsMidia.join('\n'), htmlRecortes: videosRecorte.join('\n'), htmlRecortesMao: videosMao.join('\n'), info };
 }
@@ -229,6 +292,35 @@ export function montarCta(dados, telasInfo) {
     html: `<div id="cta-selo"><span>Comente</span><b>${escaparHtml(dados.cta.palavra)}</b></div>`,
     dados: { em: r3(dados.cta.em) },
   };
+}
+
+// Sombra do topo (Issue #51): o degradê escuro do alto do rosto existe para o texto que fica em cima
+// dele. Ele só aparece enquanto há texto ali: o gancho, uma tela com texto solta sobre o rosto (faixa 0), a série, ou a legenda
+// quando ela fica no alto do rosto (acima de 44% da altura do take, onde o degradê acaba). Trechos
+// a menos de 1,2 s um do outro viram um só: a sombra leva 0,4 s para sair e 0,25 s para voltar, e
+// num vão menor ela só piscaria entre um texto e outro.
+export const SOMBRA_TOPO = Object.freeze({ ateY: Math.round(1920 * 0.44), junta: 1.2 });
+
+export function trechosDaSombraTopo({ gancho = null, serie = null, telasInfo = [], legendas = [], cenas = [], rostoY } = {}) {
+  const trechos = [];
+  if (gancho && gancho.fim > 0) trechos.push({ de: 0, ate: gancho.fim });
+  if (serie && serie.itens && serie.itens.length) trechos.push({ de: serie.itens[0].em, ate: serie.fim });
+  // só a tela solta sobre o rosto (faixa 0): na faixa clara o texto fica fora do rosto
+  for (const t of telasInfo) if (t.temTexto && t.faixa === 0) trechos.push({ de: t.entrada, ate: t.some });
+  for (const g of legendas) {
+    const faixa = faixaNoInstante(cenas, g.inicio);
+    if (faixa === 100) continue;
+    // altura da legenda medida no take (que desce junto com o rosto na tela dividida)
+    if (legendaY(faixa, rostoY) - posicaoDaCamera(faixa) < SOMBRA_TOPO.ateY) trechos.push({ de: g.inicio, ate: g.fim });
+  }
+  trechos.sort((a, b) => a.de - b.de);
+  const juntos = [];
+  for (const t of trechos) {
+    const ultimo = juntos[juntos.length - 1];
+    if (ultimo && t.de - ultimo.ate < SOMBRA_TOPO.junta) ultimo.ate = Math.max(ultimo.ate, t.ate);
+    else juntos.push({ ...t });
+  }
+  return juntos.map((t) => ({ de: r3(t.de), ate: r3(t.ate) }));
 }
 
 // Lane do Studio para os recortes (vídeo com transparência, um por cena com recorte).
@@ -262,17 +354,22 @@ export function montarEfeitos(dados, { recortes = {}, marca = null, medidas = []
     atras.push(`<div id="ef-${id}-atras" class="${classe} ef-atras" data-layout-ignore></div>`);
     frente.push(`<div id="ef-${id}-frente" class="${classe} ef-frente" data-layout-ignore></div>`);
     const temRecorte = ficha.recorte && recortes[c.id];
+    // O efeito, as camadas e o recorte da pessoa começam e acabam no mesmo quadro inteiro (Issue #51):
+    // é o quadro em que o recorte foi tirado do take (recorte.mjs, noQuadro).
+    const inicio = noQuadroDaLinha(c.inicio);
+    const fim = noQuadroDaLinha(c.fim);
     if (temRecorte) {
+      // o trecho que o recortar cortou (o manifesto, Issue #37), no quadro inteiro (Issue #51)
       const trecho = trechoDoRecorte(recortes[c.id], { inicio: Math.round(c.inicio * 30) / 30, fim: Math.round(c.fim * 30) / 30 });
-      const inicio = r3(trecho.inicio);
-      const dur = r3(trecho.fim - trecho.inicio);
-      videos.push(`<video id="rec-${id}" class="clip recorte" src="assets/recorte/${id}.webm" data-start="${inicio}" data-duration="${dur}" data-track-index="${TRILHA_RECORTE + info.length}" muted playsinline></video>`);
+      const deRec = noQuadroDaLinha(trecho.inicio);
+      const ateRec = noQuadroDaLinha(trecho.fim);
+      videos.push(`<video id="rec-${id}" class="clip recorte" src="assets/recorte/${id}.webm" data-start="${deRec}" data-duration="${arred(ateRec - deRec, 4)}" data-track-index="${TRILHA_RECORTE + info.length}" muted playsinline></video>`);
     }
     info.push({
       id: c.id,
       nome: ficha.nome,
-      inicio: r3(c.inicio),
-      fim: r3(c.fim),
+      inicio,
+      fim,
       golpe: r3(tempoDoGolpe(c)),
       recorte: temRecorte ? `#rec-${c.id}` : null,
       foto: temRecorte ? `assets/recorte/${c.id}.png` : null,
@@ -436,8 +533,12 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
   const efeitos = montarEfeitos(dados, { recortes, marca, medidas });
   const serie = montarSerie(dados, duracao);
   const sons = planejarSons({ dados, eventosFaixa, telasInfo: telas.info, zoomEv, cta: cta.dados, duracao, efeitosInfo: efeitos.info, serie: serie.dados });
+  const temGancho = Boolean(dados.titulo_gancho && String(dados.titulo_gancho.texto || '').trim());
+  const sombraTopo = trechosDaSombraTopo({ gancho: temGancho ? gancho : null, serie: serie.dados, telasInfo: telas.info, legendas: legendas.dados, cenas: dados.cenas, rostoY: legendaRostoY ?? dados.legenda_rosto_y });
   const dadosReel = {
-    duracao: r3(duracao),
+    // Em quadros inteiros: o HyperFrames grava ceil(duração x 30) quadros, e um milésimo a mais era
+    // um quadro depois do fim do take (Issue #51).
+    duracao: noQuadroDaLinha(duracao),
     faixas: eventosFaixa,
     zoom: zoomEv,
     // Centro do rosto medido no take: o zoom cresce dali. null: centro fixo do molde.
@@ -448,6 +549,8 @@ export function montarComposicao({ dados, transcricao, marca, duracao, livres = 
     cta: cta.dados,
     efeitos: efeitos.info,
     serie: serie.dados,
+    // trechos em que a sombra do alto do rosto aparece (só com texto em cima dele)
+    sombraTopo,
     ease: FAIXA.ease,
     maosBuraco: MAOS.buracoS,
     // instante medido de cada gesto do roteiro (./estudio gestos), no tempo do take: ctx.gesto('id')

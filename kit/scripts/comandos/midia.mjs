@@ -9,7 +9,7 @@ import path from 'node:path';
 import { abrirProjeto } from '../lib/projeto.mjs';
 import { exigir } from '../lib/args.mjs';
 import { falha } from '../lib/saida.mjs';
-import { ffmpegOk, sondar, resumoDoVideo } from '../lib/ffmpeg.mjs';
+import { ffmpegOk, sondar, resumoDoVideo, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { tipoDeMidia } from '../lib/telas-livres.mjs';
 import { MASTER, MIDIA } from '../lib/regras.mjs';
 import { slug } from '../lib/texto.mjs';
@@ -77,7 +77,7 @@ export default async function midia({ opcoes }) {
   progresso('Preparando a gravação de tela...');
   const filtro = filtroDaMidia({ corte, velocidade });
   await ffmpegOk(['-y', '-ss', String(de), '-t', String(ate - de), '-i', origem, '-an', '-vf', filtro, '-c:v', 'libx264', '-preset', 'medium', '-crf', String(MIDIA.crf), '-movflags', '+faststart', destino], 'MIDIA_FALHOU');
-  await ffmpegOk(['-y', '-ss', '0.3', '-i', destino, '-frames:v', '1', '-q:v', '3', quadro], 'MIDIA_FALHOU');
+  await ffmpegOk(['-y', '-ss', '0.3', '-i', destino, '-frames:v', '1', '-vf', await filtroDoQuadroDe(destino), '-q:v', '3', quadro], 'MIDIA_FALHOU');
   const pronto = resumoDoVideo(await sondar(destino));
   const esperado = (ate - de) / velocidade;
   if (Math.abs(pronto.duracao - esperado) > TOLERANCIA_S + 2 / MASTER.fps) {

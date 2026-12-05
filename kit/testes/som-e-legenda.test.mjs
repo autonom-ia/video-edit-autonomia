@@ -2,7 +2,7 @@
 // QA medindo o golpe e legenda dentro da zona segura.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { montarTelas, planejarSons, alinharNaChegada, inicioDoSom, eventosDeFaixa } from '../scripts/lib/composicao.mjs';
+import { montarTelas, planejarSons, alinharNaChegada, inicioDoSom, eventosDeFaixa, noQuadroDaLinha } from '../scripts/lib/composicao.mjs';
 import { validarCenas } from '../scripts/lib/cenas.mjs';
 import { checarSonsNasTrocas } from '../scripts/lib/qa.mjs';
 import { legendaY } from '../scripts/lib/legenda.mjs';
@@ -10,6 +10,9 @@ import { FAIXA, RITMO, SFX_PICO, ZONA_SEGURA } from '../scripts/lib/regras.mjs';
 
 const ALTURA_MAX_LEGENDA = 75;
 const APARECE = 5 - RITMO.antecipacaoCardS;
+// A tela aparece no quadro inteiro (Issue #51): meio milésimo antes do quadro 146 (4,8667 s).
+const NO_QUADRO = noQuadroDaLinha(APARECE);
+const r3 = (n) => Math.round(n * 1000) / 1000;
 
 function dados(sons = []) {
   return {
@@ -30,7 +33,7 @@ function sonsDe(d) {
 test('som da cena no "entra" da tela vai para o quadro em que ela aparece', () => {
   const sons = sonsDe(dados([{ efeito: 'impacto-medio', em: 5, volume: 1 }]));
   const impacto = sons.find((s) => s.efeito === 'impacto-medio');
-  assert.equal(impacto.golpe, Math.round(APARECE * 1000) / 1000);
+  assert.equal(impacto.golpe, r3(NO_QUADRO));
   assert.equal(impacto.inicio, impacto.golpe, 'impacto bate no começo do arquivo');
 });
 
@@ -89,15 +92,15 @@ test('som de passagem começa antes para o pico cair no golpe', () => {
 test('som automático da entrada bate no quadro em que a tela aparece', () => {
   const sons = sonsDe(dados());
   const entrada = sons.find((s) => s.motivo === 'tela t01' && s.efeito === 'swish');
-  assert.equal(entrada.golpe, Math.round(APARECE * 1000) / 1000);
-  assert.equal(entrada.inicio, Math.round((APARECE - SFX_PICO.swish) * 1000) / 1000);
+  assert.equal(entrada.golpe, r3(NO_QUADRO));
+  assert.equal(entrada.inicio, r3(NO_QUADRO - SFX_PICO.swish));
 });
 
 test('som da cena na chegada substitui o automático sem atrasar', () => {
   const sons = sonsDe(dados([{ efeito: 'whoosh-rapido', em: 5, volume: 0.8 }]));
   const naChegada = sons.filter((s) => Math.abs(s.golpe - APARECE) < 0.15);
   assert.deepEqual(naChegada.map((s) => s.efeito), ['whoosh-rapido']);
-  assert.equal(naChegada[0].inicio, Math.round((APARECE - SFX_PICO['whoosh-rapido']) * 1000) / 1000);
+  assert.equal(naChegada[0].inicio, r3(NO_QUADRO - SFX_PICO['whoosh-rapido']));
 });
 
 test('QA: som 4 quadros atrasado reprova; som no quadro em que a tela aparece passa', () => {

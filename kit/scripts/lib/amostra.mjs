@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { KIT, daRaiz } from './caminhos.mjs';
 import { tokensCss, fontFaces } from './marca.mjs';
 import { FAIXA } from './regras.mjs';
-import { posicaoDaCamera } from './composicao.mjs';
+import { posicaoDaCamera, SOMBRA_TOPO, livreTemTexto } from './composicao.mjs';
 import { legendaY, corDaLegenda } from './legenda.mjs';
 import { escaparHtml, preencher, palavras } from './texto.mjs';
 import { fotografarHtml, lerDom } from './chrome.mjs';
@@ -30,6 +30,16 @@ export function legendaDeExemplo(texto, enfase = '') {
   return `<div class="cap"><span class="capin">${spans.join(' ')}</span></div>`;
 }
 
+// A sombra do alto do rosto na amostra segue a regra do vídeo (trechosDaSombraTopo): só com texto em
+// cima do rosto. Sem isso, a amostra aprovada saía mais escura no alto do que o vídeo entregue.
+// A tela conta como no vídeo (temTexto): mídia é imagem, e tela livre só conta com texto no HTML
+// ou escrito pelo script. O HTML da tela já vem desenhado, então a mesma leitura serve aos três tipos.
+export function sombraTopoNaAmostra({ faixa = 0, tela = '', legenda = '', gancho = '', legendaRostoY } = {}) {
+  if (gancho) return true;
+  if (tela && faixa === 0 && livreTemTexto(tela)) return true;
+  return Boolean(legenda) && faixa !== 100 && legendaY(faixa, legendaRostoY) - posicaoDaCamera(faixa) < SOMBRA_TOPO.ateY;
+}
+
 export function paginaDeAmostra({ marca, faixa = 0, tela = '', legenda = '', gancho = '', cta = '', rotulo = '', fundo = '', legendaRostoY }) {
   const molde = fs.readFileSync(path.join(KIT, 'molde', 'amostra.tpl.html'), 'utf8');
   const altura = FAIXA.alturaPx[faixa];
@@ -40,6 +50,7 @@ export function paginaDeAmostra({ marca, faixa = 0, tela = '', legenda = '', gan
     CAM_Y: posicaoDaCamera(faixa),
     ESCALA: faixa === 0 ? 1.1 : 1.0,
     FUNDO: imagem,
+    SOMBRA_TOPO: sombraTopoNaAmostra({ faixa, tela, legenda, gancho, legendaRostoY }) ? 1 : 0,
     FAIXA_RESTO: 1920 - altura,
     FAIXA_ALTURA: altura,
     COSTURA: altura > 0 && altura < 1920 ? 1 : 0,

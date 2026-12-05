@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { abrirProjeto, exigirArquivo } from '../lib/projeto.mjs';
 import { conferirTabela } from './telas.mjs';
-import { ffmpegOk, ffmpegBin, sondar, contarQuadros, resumoDoVideo } from '../lib/ffmpeg.mjs';
+import { ffmpegOk, ffmpegBin, sondar, contarQuadros, resumoDoVideo, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { hyperframes } from '../lib/hyperframes.mjs';
 import { falha, aviso } from '../lib/saida.mjs';
 import { progresso, ultimasLinhas } from '../lib/executar.mjs';
@@ -74,7 +74,7 @@ async function gravarNoLugar(destino, gravar) {
 
 // Depois do vídeo recortado: a foto do primeiro quadro, o fundo vazado e a pessoa medida no tempo.
 async function fecharTrecho(p, arq, temp, avisos) {
-  await gravarNoLugar(arq.foto, (saida) => ffmpegOk(['-y', '-i', p.grande, '-frames:v', '1', saida]));
+  await gravarNoLugar(arq.foto, async (saida) => ffmpegOk(['-y', '-i', p.grande, '-frames:v', '1', '-vf', await filtroDoQuadroDe(p.grande), saida]));
   // o primeiro quadro com a pessoa vazada (transparente), um pouco alargada para não sobrar borda
   await gravarNoLugar(arq.fundo, (saida) => ffmpegOk(['-y', '-i', arq.foto, '-c:v', 'libvpx-vp9', '-i', arq.video, '-filter_complex', '[1:v]trim=end_frame=1,alphaextract,dilation,dilation,dilation,negate[a];[0:v][a]alphamerge', '-frames:v', '1', saida]));
   const pessoa = await medirTrilha(arq.video, temp, p.id);
@@ -272,16 +272,13 @@ export default async function recortar({ opcoes }) {
   if (opcoes.motor !== undefined && !MOTORES.includes(pedido)) falha('ARGUMENTO_INVALIDO', { argumento: '--motor', valor: String(opcoes.motor), opcoes: MOTORES });
   const tronco = lerTrechosDoTronco(opcoes.tronco);
   if (tronco === null) falha('ARGUMENTO_INVALIDO', { argumento: '--tronco', valor: String(opcoes.tronco), opcoes: ['12.3-13,20-21.5 (segundos do take)'] });
-  // Duas durações: a do arquivo (até o fim do som) diz se uma cena com efeito passou do take; a da
-  // imagem diz até onde há quadros para cortar. No take de celular o som passa um pouco da imagem,
-  // e cortar até o fim do som pedia quadros que não existem (RECORTE_DESALINHADO sem saída).
-  // O montar usa as mesmas duas, então os dois chegam ao mesmo último quadro.
-  const info = resumoDoVideo(await sondar(take));
-  const duracaoDoTake = info.duracao;
-  const duracaoDaImagem = info.duracao_imagem;
-  if (!(duracaoDoTake > 0) || !(duracaoDaImagem > 0)) falha('VIDEO_NAO_LIDO', { detalhe: 'o take não informa a duração' });
+  // A imagem do take acaba no último quadro, uns centésimos antes do som (Issues #37 e #51): é até ela
+  // que há quadros para cortar, e é contra ela que cena e tela são conferidas. O montar e o alinhar
+  // usam a mesma, então os três chegam ao mesmo último quadro.
+  const duracaoDaImagem = resumoDoVideo(await sondar(take)).duracao_imagem;
+  if (!Number.isFinite(duracaoDaImagem) || duracaoDaImagem <= 0) falha('VIDEO_NAO_LIDO', { detalhe: 'o take não informa a duração' });
   const trechos = trechosDoRecorte(dados.cenas, extras, dados.telas, duracaoDaImagem);
-  const fora = cenaForaDoTake(dados.cenas, extras, duracaoDoTake);
+  const fora = cenaForaDoTake(dados.cenas, extras, duracaoDaImagem);
   if (fora) falha('EFEITO_FORA_DO_TAKE', fora);
   // trecho que começa depois do último quadro do take: não há o que recortar
   const vazio = trechos.find((t) => t.fim <= t.inicio);
@@ -360,7 +357,7 @@ export default async function recortar({ opcoes }) {
   fs.rmSync(temp, { recursive: true, force: true });
   fs.mkdirSync(temp, { recursive: true });
   try {
-    if (motor === 'mac') manifesto = await recortarNoMac({ take, fazer, medir, pasta, temp, assinatura, programa, duracaoDoTake, troncos, avisos, manifesto });
+    if (motor === 'mac') manifesto = await recortarNoMac({ take, fazer, medir, pasta, temp, assinatura, programa, duracaoDoTake: duracaoDaImagem, troncos, avisos, manifesto });
     else manifesto = await recortarComHyperframes({ take, fazer, medir, pasta, temp, avisos, manifesto });
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });

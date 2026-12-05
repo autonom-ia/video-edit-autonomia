@@ -10,7 +10,7 @@ import { PASTAS, relativoARaiz } from '../lib/caminhos.mjs';
 import { abrirProjeto, mudarEtapa } from '../lib/projeto.mjs';
 import { falha, aviso } from '../lib/saida.mjs';
 import { lerJson, escreverJson } from '../lib/json.mjs';
-import { sondar, resumoDoVideo, ffmpeg } from '../lib/ffmpeg.mjs';
+import { sondar, resumoDoVideo, ffmpeg, filtroDoQuadroDe } from '../lib/ffmpeg.mjs';
 import { VIDEO } from '../lib/regras.mjs';
 
 const ehVideo = (nome) => VIDEO.extensoes.some((ext) => nome.toLowerCase().endsWith(ext));
@@ -190,7 +190,7 @@ export default async function receber({ opcoes }) {
       const candidatos = [];
       for (const [i, v] of novos.entries()) {
         const mini = path.join(pasta, `${i + 1}.jpg`);
-        await ffmpeg(['-y', '-ss', '1', '-i', v.caminho, '-frames:v', '1', '-vf', 'scale=540:-2', '-q:v', '4', mini]);
+        await ffmpeg(['-y', '-ss', '1', '-i', v.caminho, '-frames:v', '1', '-vf', await filtroDoQuadroDe(v.caminho, 'scale=540:-2'), '-q:v', '4', mini]);
         const info = resumoDoVideo(await sondar(v.caminho));
         candidatos.push({ arquivo: v.nome, duracao_s: info.duracao, miniatura: fs.existsSync(mini) ? relativoARaiz(mini) : '', mais_novo: i === 0 });
       }

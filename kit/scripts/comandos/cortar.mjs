@@ -188,9 +188,9 @@ export default async function cortar({ opcoes }) {
   const aceleradas = plano.emendas.filter((e) => e.tipo === 'acelerada').length;
   return {
     ok: true,
-    resumo: `Take pronto: ${Math.round(take.duracao * 10) / 10} s, em ${ajuste.trechos.length} trechos${aceleradas ? `, ${aceleradas} pausas aceleradas` : ''}.`,
+    resumo: `Take pronto: ${Math.round(take.duracao_imagem * 10) / 10} s, em ${ajuste.trechos.length} trechos${aceleradas ? `, ${aceleradas} pausas aceleradas` : ''}.`,
     avisos,
     arquivos: { take: projeto.rel('take.mp4'), voz: projeto.rel('voz.wav'), trechos_ajustados: projeto.rel('corte', 'trechos-ajustados.json') },
-    dados: { duracao_s: take.duracao, trechos: ajuste.trechos.length, soma_trechos_s: r3(total), pausas_aceleradas: aceleradas, hdr_convertido: info.hdr, ajustes: ajuste.ajustes, rosto, recorte_deitado_x: cortarX, voz_limpa: Boolean(limpa.arquivo) },
+    dados: { duracao_s: r3(take.duracao_imagem), trechos: ajuste.trechos.length, soma_trechos_s: r3(total), pausas_aceleradas: aceleradas, hdr_convertido: info.hdr, ajustes: ajuste.ajustes, rosto, recorte_deitado_x: cortarX, voz_limpa: Boolean(limpa.arquivo) },
   };
 }

@@ -471,6 +471,10 @@
     "texto": "Não consegui ler o som do seu vídeo.",
     "acao": "Veja dados.detalhe. Confira se o vídeo tem som (receber avisa VIDEO_SEM_SOM) e rode de novo. Se falhar, rode a skill consertar."
   },
+  "TELA_CRUZA_FAIXA": {
+    "texto": "Uma tela livre ou de mídia continua no ar depois que a faixa muda. Ela não acompanha a faixa nova.",
+    "acao": "Veja dados.tela e dados.faixas. O lugar e o tamanho da tela valem para a faixa em que ela entra. Mantenha a mesma faixa enquanto ela está no ar, ou divida em duas telas, uma para cada faixa."
+  },
   "TELA_DEPOIS_DO_FIM": {
     "texto": "Uma tela do plano passa do fim do vídeo.",
     "acao": "Veja dados.problemas. Ajuste \"sai\" da tela para antes do fim do vídeo e monte de novo."
@@ -478,6 +482,10 @@
   "TELA_FORA_DO_TAKE": {
     "texto": "Uma tela atrás da pessoa começa depois do fim do vídeo gravado: não há o que recortar.",
     "acao": "Veja dados.tela. Corrija o \"entra\" e o \"sai\" dessa tela no cenas.json para dentro do vídeo e recorte outra vez."
+  },
+  "TELA_DIVIDIDA": {
+    "texto": "Uma tela fica mais de 8 segundos no ar. O estúdio dividiu o tempo dela em partes.",
+    "acao": "Veja dados.tela, dados.segundos e dados.partes. Confira na folha de quadros (./estudio quadros) que cada parte mostra algo mudando, sem nada parado mais de 2 s. Na tela livre, use ctx.partes para trocar o que ela mostra a cada parte."
   },
   "TELA_ESTOUROU": {
     "texto": "Um texto ficou grande demais para a tela. Vou encurtar.",

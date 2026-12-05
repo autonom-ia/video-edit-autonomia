@@ -1,5 +1,5 @@
 // Validação da tabela de cenas (cenas.json), com os limites da spec D.4 e D.6.
-import { contarPalavras, normalizar, contemTermo } from './texto.mjs';
+import { contarPalavras, normalizar, contemTermo, arred } from './texto.mjs';
 import { RITMO, LIMITES_TELA, TITULO_GANCHO, FAIXA, ROSTO_NENHUM_MAX_PCT, LEGENDA_ROSTO_Y, EFEITOS_DE_CENA, SERIE, TELA_LIVRE, MAO_NA_FRENTE } from './regras.mjs';
 import { aviso } from './saida.mjs';
 import { lerTelaDeArquivo, camadaDaTela, intervaloNoAr, chamadasDeGesto } from './telas-livres.mjs';
@@ -29,6 +29,18 @@ const CAMPOS = {
 export const TELAS_DE_ARQUIVO = ['livre', 'midia'];
 export const TIPOS_DE_TELA = Object.keys(CAMPOS);
 export const EFEITOS = ['impacto-forte', 'impacto-medio', 'whoosh-rapido', 'whoosh-medio', 'swish', 'pop', 'zip', 'teclado', 'brilho', 'notificacao-saida', 'notificacao-sucesso', 'vibrar', 'subida', 'cintilar'];
+
+// Tela livre e mídia mais longas que 8 s não são recusadas: o motor divide o tempo delas em partes
+// iguais de até 8 s (Issue #51). Cada parte é conferida como uma tela: a folha de quadros fotografa o
+// começo de cada uma, a mídia faz um movimento lento por parte, e a tela livre recebe as partes
+// (ctx.partes) para mudar o que mostra a cada uma.
+export function partesDaTela(entra, sai, maximo = RITMO.telaLivreMaxS) {
+  const duracao = sai - entra;
+  const n = duracao > maximo + 1e-6 ? Math.ceil(duracao / maximo - 1e-9) : 1;
+  const passo = duracao / n;
+  const ponto = (k) => (k === 0 ? entra : k === n ? sai : arred(entra + k * passo, 3));
+  return Array.from({ length: n }, (_, k) => ({ entra: ponto(k), sai: ponto(k + 1) }));
+}
 
 // O id vira nome de arquivo (telas/<id>.png) e seletor (#tela-<id>).
 export function idSeguro(id) {
@@ -170,9 +182,10 @@ export function validarTela(tela, onde, { pastaProjeto = null } = {}) {
       break;
   }
   if (num(tela.entra) && num(tela.sai)) {
-    const maximo = TELAS_DE_ARQUIVO.includes(tela.tipo) ? RITMO.telaLivreMaxS : RITMO.telaMaxS;
     if (tela.sai <= tela.entra) problemas.push({ onde, problema: '"sai" precisa ser depois de "entra"' });
-    if (tela.sai - tela.entra > maximo + 1e-6) problemas.push({ onde, problema: `tela fica ${(tela.sai - tela.entra).toFixed(2)} s no ar; o máximo é ${maximo} s` });
+    // tela livre e mídia longas o motor divide (partesDaTela); a tela do molde tem limite
+    const deArquivo = TELAS_DE_ARQUIVO.includes(tela.tipo);
+    if (!deArquivo && tela.sai - tela.entra > RITMO.telaMaxS + 1e-6) problemas.push({ onde, problema: `tela fica ${(tela.sai - tela.entra).toFixed(2)} s no ar; o máximo é ${RITMO.telaMaxS} s` });
   } else {
     problemas.push({ onde, problema: 'tela precisa de "entra" e "sai" em segundos' });
   }
@@ -330,6 +343,14 @@ export function validarCenas(dados, { briefing = null, pastaProjeto = null } = {
   }
   for (const t of telas) {
     if (!num(t.entra) || !num(t.sai)) continue;
+    const partes = TELAS_DE_ARQUIVO.includes(t.tipo) && t.sai > t.entra ? partesDaTela(t.entra, t.sai).length : 1;
+    if (partes > 1) avisos.push(aviso('TELA_DIVIDIDA', { tela: t.id, segundos: Math.round((t.sai - t.entra) * 10) / 10, partes }));
+    // Tela livre ou mídia longa que atravessa uma troca de faixa: o lugar e o tamanho dela são
+    // medidos uma vez, logo depois de entrar, e não acompanham a faixa nova.
+    if (TELAS_DE_ARQUIVO.includes(t.tipo)) {
+      const faixas = [...new Set(cenas.filter((c) => num(c.inicio) && num(c.fim) && c.inicio < t.sai - 0.05 && c.fim > t.entra + 0.2).map((c) => c.faixa))];
+      if (faixas.length > 1) avisos.push(aviso('TELA_CRUZA_FAIXA', { tela: t.id, faixas }));
+    }
     const minimo = Math.max(RITMO.textoMinimoS, palavrasDaTela(t) * RITMO.textoSegundosPorPalavra);
     if (t.sai - t.entra < minimo - 0.05) avisos.push(aviso('TELA_RAPIDA', { tela: t.id, segundos: Math.round((t.sai - t.entra) * 10) / 10, minimo: Math.round(minimo * 10) / 10 }));
   }
