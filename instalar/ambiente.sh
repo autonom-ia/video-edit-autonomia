@@ -64,7 +64,6 @@ export ESTUDIO_FERRAMENTAS ESTUDIO_REPO ESTUDIO_NODE
 UV_PYTHON_INSTALL_DIR="$(_estudio_caminho "$_estudio_f/python")"
 UV_TOOL_DIR="$(_estudio_caminho "$_estudio_f/uv-tools")"
 UV_TOOL_BIN_DIR="$(_estudio_caminho "$_estudio_f/bin")"
-UV_CACHE_DIR="$(_estudio_caminho "$_estudio_f/cache/uv")"
 UV_PROJECT_ENVIRONMENT="$(_estudio_caminho "$_estudio_f/venv")"
 UV_NO_MODIFY_PATH=1
 UV_PYTHON_PREFERENCE=only-managed
@@ -74,15 +73,30 @@ if [ "$_estudio_win" = "1" ]; then
     UV_PYTHON=cpython-3.12-windows-x86_64
   fi
 fi
-export UV_PYTHON_INSTALL_DIR UV_TOOL_DIR UV_TOOL_BIN_DIR UV_CACHE_DIR UV_PROJECT_ENVIRONMENT
+export UV_PYTHON_INSTALL_DIR UV_TOOL_DIR UV_TOOL_BIN_DIR UV_PROJECT_ENVIRONMENT
 export UV_NO_MODIFY_PATH UV_PYTHON_PREFERENCE UV_PYTHON
 
-HF_HOME="$(_estudio_caminho "$_estudio_f/cache/hf")"
-EARSHOT_HOME="$(_estudio_caminho "$_estudio_f/cache/earshot")"
+# Caches (modelos e downloads). Para o aluno, sempre dentro de .ferramentas.
+# ESTUDIO_CACHE_COMUM=1 é só para quem desenvolve o estúdio (issue #62): os caches ficam nos
+# lugares comuns do computador (~/.cache), divididos com as outras ferramentas e entre as caixas
+# de teste, sem repetir gigas por cópia. Aí uma variável que já exista (o HF_HOME de quem
+# desenvolve) vale. Uma variável global do aluno nunca muda nada sem essa chave.
+if [ "${ESTUDIO_CACHE_COMUM:-}" = "1" ]; then
+  _estudio_cc="$(_estudio_posix "$HOME")/.cache"
+  UV_CACHE_DIR="${UV_CACHE_DIR:-$(_estudio_caminho "$_estudio_cc/uv")}"
+  HF_HOME="${HF_HOME:-$(_estudio_caminho "$_estudio_cc/huggingface")}"
+  EARSHOT_HOME="${EARSHOT_HOME:-$(_estudio_caminho "$_estudio_cc/earshot")}"
+  HYPERFRAMES_CACHE_DIR="${HYPERFRAMES_CACHE_DIR:-$(_estudio_caminho "$_estudio_cc/hyperframes")}"
+  unset _estudio_cc
+else
+  UV_CACHE_DIR="$(_estudio_caminho "$_estudio_f/cache/uv")"
+  HF_HOME="$(_estudio_caminho "$_estudio_f/cache/hf")"
+  EARSHOT_HOME="$(_estudio_caminho "$_estudio_f/cache/earshot")"
+  HYPERFRAMES_CACHE_DIR="$(_estudio_caminho "$_estudio_f/cache/hyperframes")"
+fi
 EARSHOT_THREADS=3
-export HF_HOME EARSHOT_HOME EARSHOT_THREADS
+export UV_CACHE_DIR HF_HOME EARSHOT_HOME EARSHOT_THREADS
 
-HYPERFRAMES_CACHE_DIR="$(_estudio_caminho "$_estudio_f/cache/hyperframes")"
 HYPERFRAMES_NO_TELEMETRY=1
 HYPERFRAMES_NO_UPDATE_CHECK=1
 HYPERFRAMES_SKIP_SKILLS=1
@@ -91,10 +105,13 @@ HYPERFRAMES_FFPROBE_PATH="$(_estudio_caminho "$_estudio_f/bin/ffprobe$_estudio_e
 export HYPERFRAMES_CACHE_DIR HYPERFRAMES_NO_TELEMETRY HYPERFRAMES_NO_UPDATE_CHECK HYPERFRAMES_SKIP_SKILLS
 export HYPERFRAMES_FFMPEG_PATH HYPERFRAMES_FFPROBE_PATH
 
-npm_config_cache="$(_estudio_caminho "$_estudio_f/cache/npm")"
+if [ "${ESTUDIO_CACHE_COMUM:-}" != "1" ]; then
+  npm_config_cache="$(_estudio_caminho "$_estudio_f/cache/npm")"
+  export npm_config_cache
+fi
 npm_config_update_notifier=false
 npm_config_fund=false
 npm_config_audit=false
-export npm_config_cache npm_config_update_notifier npm_config_fund npm_config_audit
+export npm_config_update_notifier npm_config_fund npm_config_audit
 
 unset _estudio_r _estudio_node_dir _estudio_ext
