@@ -97,6 +97,25 @@ Na V3, o zip da plataforma precisa ter uma única pasta dentro (qualquer nome: `
 
 ---
 
+## Testar uma branch sem copiar o estúdio (para quem mantém o estúdio)
+
+Revisão e correção de uma branch rodam numa **caixa de teste**, nunca numa cópia do estúdio instalado. Em dezembro de 2026, cada rodada copiava o estúdio inteiro, com a pasta `.ferramentas` (6,7 GB), e ninguém apagava: 55 GB em `$TMPDIR` e 41 GB no rascunho de uma única sessão, em três dias (issue #62).
+
+```sh
+instalar/caixa-de-teste.sh executar rev62 --com minha-marca --com projetos/<projeto> -- ./estudio montar --projeto <projeto>
+```
+
+- `executar` monta a caixa, roda o comando dentro dela e **apaga a caixa no fim, com sucesso ou com falha**. Se o comando abrir filhos (ffmpeg, Python, navegador), eles saem junto, mesmo se a tarefa for encerrada.
+- Para uma rodada com vários comandos: `montar <nome>`, depois `rodar <nome> -- <comando>` quantas vezes precisar e, no fim, **sempre** `apagar <nome>`. `listar` mostra o que ainda está montado.
+- O código é o da worktree como está agora (com o que ainda não foi commitado). Os programas do estúdio instalado entram por link e não são alterados. O `venv` entra por clone. A chave da IA paga não entra.
+- Dentro da caixa vale `ESTUDIO_CACHE_COMUM=1`: os caches de modelos e downloads ficam em `~/.cache`, divididos entre todas as caixas. A transcrição roda sem internet, então o modelo de fala precisa estar lá antes. O `montar` avisa quando falta e dá o comando para baixar uma vez (cerca de 1,5 GB no `large-v3-turbo`): `instalar/caixa-de-teste.sh executar preparar-fala -- ./estudio preparar-fala --modelo large-v3-turbo`.
+- **O aluno não muda nada**: sem `ESTUDIO_CACHE_COMUM=1`, o cache continua dentro de `.ferramentas`, mesmo que o computador dele tenha `HF_HOME` ou outra variável de cache.
+- As caixas ficam em `$TMPDIR/estudio-caixas` (ou em `ESTUDIO_CAIXAS`). As ferramentas vêm de `~/estudio-de-reels/.ferramentas` (ou de `ESTUDIO_FERRAMENTAS_INSTALADAS`). Só para Mac (e Linux).
+
+Para quem orquestra rodadas com subagentes: a regra é "monte a caixa com `instalar/caixa-de-teste.sh`; apague ao terminar". No fim da rodada, `listar` precisa voltar vazio.
+
+---
+
 ## O que acontece depois do comando
 
 1. O assistente lê o `AGENTS.md` e mostra o I-01 (o que vai fazer e pede para olhar o computador).

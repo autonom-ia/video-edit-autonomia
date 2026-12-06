@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { EH_WINDOWS, EH_MAC, FERR } from './caminhos.mjs';
+import { EH_WINDOWS, EH_MAC } from './caminhos.mjs';
 import { rodar, ultimasLinhas } from './executar.mjs';
 import { caminhoDoNavegador } from './hyperframes.mjs';
 import { falha } from './saida.mjs';
 import { escaparHtml } from './texto.mjs';
 import { codigoDoNavegador } from './area-protegida.mjs';
+import { pastasDeCache } from './ambiente.mjs';
 
 const NAVEGADOR = 'o navegador escondido';
 
@@ -16,7 +17,7 @@ const TEMPO_LIMITE = 60000;
 let cacheChrome = null;
 
 function procurarNoCache() {
-  const raiz = path.join(process.env.HYPERFRAMES_CACHE_DIR || path.join(FERR, 'cache', 'hyperframes'), 'chrome');
+  const raiz = path.join(process.env.HYPERFRAMES_CACHE_DIR || pastasDeCache().HYPERFRAMES_CACHE_DIR, 'chrome');
   const nomeExe = EH_WINDOWS ? 'chrome-headless-shell.exe' : 'chrome-headless-shell';
   const achados = [];
   const andar = (dir, nivel) => {
