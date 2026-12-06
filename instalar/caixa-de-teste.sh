@@ -80,6 +80,26 @@ exigir_nome() {
   nome_valido "$1" || falhar CAIXA_NOME_INVALIDO "Nome de caixa inválido: \"$1\". Use letras, números, ponto, hífen e sublinhado."
 }
 
+# Variáveis de cache que um shell pode trazer do estúdio instalado (depois de um
+# ". instalar/ambiente.sh" dele). Dentro da caixa elas não valem: apontariam para o cache do
+# estúdio instalado, que a caixa não toca.
+VARS_DE_CACHE="UV_CACHE_DIR HF_HOME EARSHOT_HOME HYPERFRAMES_CACHE_DIR npm_config_cache"
+
+aponta_para_o_instalado() {
+  case "$1" in
+    "$FERR_ORIGEM"|"$FERR_ORIGEM"/*) return 0 ;;
+  esac
+  return 1
+}
+
+# Tira do ambiente deste shell as variáveis de cache que apontam para o estúdio instalado.
+limpar_cache_herdado() {
+  local v
+  for v in $VARS_DE_CACHE; do
+    if [ -n "${!v:-}" ] && aponta_para_o_instalado "${!v}"; then unset "$v"; fi
+  done
+}
+
 # Modelo de fala pronto no estúdio instalado que ainda não está no cache comum. A transcrição
 # roda sem internet (HF_HUB_OFFLINE): sem o modelo lá, ela falha dentro da caixa.
 modelo_de_fala_faltando() {
@@ -88,11 +108,23 @@ modelo_de_fala_faltando() {
   [ -x "$node" ] || node="$(command -v node)" || return 1
   modelo="$("$node" -e 'try { const f = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (f.pronto && f.modelo) process.stdout.write(String(f.modelo)); } catch {}' "$ficha")"
   [ -n "$modelo" ] || return 1
-  hf="${HF_HOME:-$HOME/.cache/huggingface}"
+  hf="${HF_HOME:-}"
+  if [ -z "$hf" ] || aponta_para_o_instalado "$hf"; then hf="$HOME/.cache/huggingface"; fi
   for m in "$hf"/hub/models--*--faster-whisper-"$modelo"; do
     [ -d "$m" ] && return 1
   done
   printf '%s' "$modelo"
+}
+
+# Limpeza da caixa da própria rodada (executar): a caixa com marca sai inteira; sem marca, só
+# se estiver vazia (rodada interrompida entre criar a pasta e gravar a marca). O rmdir não
+# apaga pasta com conteúdo, então nunca leva trabalho de outra rodada.
+limpar_desta_rodada() {
+  local caixa="$RAIZ_CAIXAS/$1"
+  [ -L "$caixa" ] && return 1
+  if [ -f "$caixa/$MARCA" ]; then rm -rf "${caixa:?}"; return; fi
+  [ -d "$caixa" ] && rmdir "$caixa" 2>/dev/null
+  return 0
 }
 
 montar() {
@@ -114,8 +146,10 @@ montar() {
   [ -d "$FERR_ORIGEM" ] || falhar CAIXA_SEM_FERRAMENTAS "Não achei as ferramentas do estúdio instalado em $FERR_ORIGEM (use ESTUDIO_FERRAMENTAS_INSTALADAS)."
   [ -e "$caixa" ] && falhar CAIXA_JA_EXISTE "A caixa \"$nome\" já existe em $caixa. Apague antes: $0 apagar $nome"
 
-  mkdir -p "$caixa/estudio" "$caixa/ferramentas/cache" || falhar CAIXA_NAO_MONTOU "Não consegui criar $caixa"
+  # A marca vem primeiro: quem interromper a montagem deixa uma caixa que o apagar reconhece.
+  mkdir -p "$caixa" || falhar CAIXA_NAO_MONTOU "Não consegui criar $caixa"
   printf 'origem=%s\nmontada=%s\n' "$de" "$(date '+%Y-%m-%d %H:%M:%S')" > "$caixa/$MARCA"
+  mkdir -p "$caixa/estudio" "$caixa/ferramentas/cache" || { rm -rf "${caixa:?}"; falhar CAIXA_NAO_MONTOU "Não consegui criar $caixa"; }
 
   # Código: os arquivos do git como estão agora na worktree (com o que não foi commitado).
   # Arquivo apagado na worktree e ainda no índice fica de fora.
@@ -142,9 +176,19 @@ montar() {
     clonar "$de/$c" "$caixa/estudio/$c" || { rm -rf "${caixa:?}"; falhar CAIXA_NAO_MONTOU "Não consegui trazer $c"; }
   done
 
-  # node_modules: link para o da worktree; sem ele, o do estúdio instalado.
-  local nm="$de/node_modules"
-  [ -d "$nm" ] || nm="$(dirname "$FERR_ORIGEM")/node_modules"
+  # node_modules: link para o da worktree; sem ele, o do estúdio instalado, com aviso se a
+  # branch mudou as dependências (os testes rodariam contra as da versão instalada).
+  local avisos="" aviso nm="$de/node_modules" instalado
+  instalado="$(dirname "$FERR_ORIGEM")"
+  if [ ! -d "$nm" ]; then
+    nm="$instalado/node_modules"
+    if [ -d "$nm" ] && { [ -f "$de/package-lock.json" ] || [ -f "$instalado/package-lock.json" ]; } \
+      && ! cmp -s "$de/package-lock.json" "$instalado/package-lock.json"; then
+      aviso="A worktree não tem node_modules e o package-lock.json dela é diferente do estúdio instalado: a caixa usa as dependências da versão instalada. Rode npm ci na worktree e monte de novo."
+      printf '%s\n' "$aviso" >&2
+      avisos="$(js "$aviso")"
+    fi
+  fi
   [ -d "$nm" ] && ln -s "$nm" "$caixa/estudio/node_modules"
 
   # Ferramentas: programas por link; venv por clone (o uv pode mexer nele se a branch tiver
@@ -163,11 +207,11 @@ montar() {
   done
   mkdir -p "$caixa/ferramentas/estado" "$caixa/ferramentas/logs"
 
-  local avisos="" falta aviso
+  local falta
   if falta="$(modelo_de_fala_faltando)"; then
     aviso="O modelo de fala $falta ainda não está no cache comum (~/.cache/huggingface), e a transcrição dentro da caixa vai falhar. Baixe uma vez (cerca de 1,5 GB no large-v3-turbo), e ele serve para todas as caixas: $0 executar preparar-fala -- ./estudio preparar-fala --modelo $falta"
     printf '%s\n' "$aviso" >&2
-    avisos="$(js "$aviso")"
+    avisos="$avisos${avisos:+,}$(js "$aviso")"
   fi
   printf 'Caixa montada em %s\n' "$caixa" >&2
   printf '{"ok":true,"codigo":"CAIXA_MONTADA","caixa":%s,"estudio":%s,"ferramentas":%s,"avisos":[%s],"resumo":%s}\n' \
@@ -232,6 +276,7 @@ rodar() {
   set -m
   (
     cd "$caixa/estudio" || exit 1
+    limpar_cache_herdado
     export ESTUDIO_FERRAMENTAS="$caixa/ferramentas"
     export ESTUDIO_REPO="$caixa/estudio"
     export ESTUDIO_CACHE_COMUM=1
@@ -255,21 +300,28 @@ rodar() {
   ) </dev/null >/dev/null 2>&1 &
   set +m
 
-  local codigo=0
+  local codigo=0 apagada=false
   finalizar() {
     encerrar_grupo "$grupo"
-    if [ "$apagar_fim" = "1" ]; then apagar "$nome" >/dev/null; fi
+    # Em subshell: se o apagar falhar, ele não derruba este script nem o código do comando.
+    if [ "$apagar_fim" = "1" ] && ( apagar "$nome" ) >/dev/null; then apagada=true; fi
   }
-  trap 'finalizar; trap - EXIT; exit 130' INT
-  trap 'finalizar; trap - EXIT; exit 143' TERM HUP
+  # shellcheck disable=SC2329  # chamada pelos traps logo abaixo
+  interrompido() {
+    finalizar
+    trap - EXIT INT TERM HUP
+    printf '{"ok":false,"codigo":%s,"saida":%s,"caixa_apagada":%s}\n' "$(js "COMANDO_INTERROMPIDO")" "$1" "$apagada"
+    exit "$1"
+  }
+  trap 'interrompido 130' INT
+  trap 'interrompido 143' TERM HUP
   trap 'finalizar' EXIT
   wait "$grupo"
   codigo=$?
   finalizar
   trap - EXIT INT TERM HUP
   printf '{"ok":%s,"codigo":%s,"saida":%s,"caixa_apagada":%s}\n' \
-    "$([ "$codigo" = 0 ] && echo true || echo false)" "$(js "COMANDO_TERMINOU")" "$codigo" \
-    "$([ "$apagar_fim" = 1 ] && echo true || echo false)"
+    "$([ "$codigo" = 0 ] && echo true || echo false)" "$(js "COMANDO_TERMINOU")" "$codigo" "$apagada"
   return "$codigo"
 }
 
@@ -292,6 +344,22 @@ case "$acao" in
     opcoes=()
     while [ $# -gt 0 ] && [ "$1" != "--" ]; do opcoes+=("$1"); shift; done
     [ "${1:-}" = "--" ] || falhar CAIXA_ARGUMENTO "Falta o -- antes do comando."
+    exigir_nome "$n"
+    # Uma caixa que já existe é de outra rodada: não monta por cima nem apaga.
+    [ -e "$RAIZ_CAIXAS/$n" ] && falhar CAIXA_JA_EXISTE "A caixa \"$n\" já existe em $RAIZ_CAIXAS/$n. Apague antes: $0 apagar $n"
+    # Daqui em diante a caixa é desta rodada e sai sempre, inclusive se a montagem for
+    # interrompida (trap) ou se este script for morto à força (vigia).
+    trap 'limpar_desta_rodada "$n"' EXIT
+    trap 'limpar_desta_rodada "$n"; trap - EXIT; printf "{\"ok\":false,\"codigo\":\"COMANDO_INTERROMPIDO\",\"saida\":130,\"caixa_apagada\":true}\n"; exit 130' INT
+    trap 'limpar_desta_rodada "$n"; trap - EXIT; printf "{\"ok\":false,\"codigo\":\"COMANDO_INTERROMPIDO\",\"saida\":143,\"caixa_apagada\":true}\n"; exit 143' TERM HUP
+    eu=$$
+    set -m
+    (
+      trap '' HUP INT TERM
+      while kill -0 "$eu" 2>/dev/null; do sleep 1; done
+      limpar_desta_rodada "$n"
+    ) </dev/null >/dev/null 2>&1 &
+    set +m
     montar "$n" "${opcoes[@]+"${opcoes[@]}"}" || exit 1
     rodar "$n" 1 "$@"
     exit $?

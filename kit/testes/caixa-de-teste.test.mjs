@@ -76,7 +76,8 @@ function cenario() {
 
 // Nenhum processo da rodada sobrou (o script, o vigia, o comando e o filho levam o caminho
 // do arquivo de pid na linha de comando).
-const sobrou = (marca) => spawnSync('pgrep', ['-f', marca], { encoding: 'utf8' }).stdout.trim();
+const sobrou = (marca) => spawnSync('ps', ['-A', '-o', 'command='], { encoding: 'utf8' }).stdout
+  .split('\n').filter((linha) => linha.includes(marca)).join('\n');
 
 const ultimaLinha = (r) => JSON.parse(r.stdout.trim().split('\n').at(-1));
 
@@ -162,10 +163,54 @@ test('caixa: avisa, com o comando, quando o modelo de fala não está no cache c
     const montar = (nome) => spawnSync('bash', [SCRIPT, 'montar', nome, '--de', s.wt], { env, encoding: 'utf8' });
     const sem = montar('a1');
     assert.equal(sem.status, 0, sem.stderr);
-    const [aviso] = ultimaLinha(sem).avisos;
-    assert.ok(aviso.includes('preparar-fala --modelo small'), aviso);
+    const aviso = ultimaLinha(sem).avisos.find((a) => a.includes('preparar-fala'));
+    assert.ok(aviso && aviso.includes('preparar-fala --modelo small'), String(aviso));
     fs.mkdirSync(path.join(casa, '.cache', 'huggingface', 'hub', 'models--Systran--faster-whisper-small'), { recursive: true });
     assert.deepEqual(ultimaLinha(montar('a2')).avisos, []);
+  } finally {
+    fs.rmSync(s.base, { recursive: true, force: true });
+  }
+});
+
+test('caixa: variável de cache herdada do estúdio instalado não vale dentro da caixa', { skip: semCaixa }, () => {
+  const s = cenario();
+  try {
+    const casa = path.join(s.base, 'casa');
+    fs.mkdirSync(casa);
+    const herdado = path.join(s.ferr, 'cache', 'hf');
+    const env = { ...s.env, HOME: casa, HF_HOME: herdado, UV_CACHE_DIR: path.join(s.ferr, 'cache', 'uv'), EARSHOT_HOME: '/meu/earshot' };
+    const r = spawnSync('bash', [SCRIPT, 'executar', 'h1', '--de', s.wt, '--', 'bash', '-c', 'printf "%s|%s|%s\\n" "${HF_HOME:-}" "${UV_CACHE_DIR:-}" "${EARSHOT_HOME:-}"'], { env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    const linha = r.stdout.split('\n').find((l) => l.includes('|'));
+    // o que apontava para o instalado sai; o de quem desenvolve fica
+    assert.equal(linha, '||/meu/earshot');
+  } finally {
+    fs.rmSync(s.base, { recursive: true, force: true });
+  }
+});
+
+test('caixa: executar não apaga uma caixa que já existia', { skip: semCaixa }, () => {
+  const s = cenario();
+  try {
+    assert.equal(s.caixa('montar', 'x1', '--de', s.wt).status, 0);
+    const r = s.caixa('executar', 'x1', '--de', s.wt, '--', 'true');
+    assert.equal(r.status, 1);
+    assert.equal(ultimaLinha(r).codigo, 'CAIXA_JA_EXISTE');
+    assert.ok(fs.existsSync(path.join(s.caixas, 'x1', '.caixa-de-teste')), 'a caixa da outra rodada sumiu');
+  } finally {
+    fs.rmSync(s.base, { recursive: true, force: true });
+  }
+});
+
+test('caixa: avisa quando usa o node_modules do instalado com outro package-lock', { skip: semCaixa }, () => {
+  const s = cenario();
+  try {
+    fs.writeFileSync(path.join(s.instalado, 'package-lock.json'), '{"v":1}');
+    fs.writeFileSync(path.join(s.wt, 'package-lock.json'), '{"v":2}');
+    const avisos = (nome) => ultimaLinha(s.caixa('montar', nome, '--de', s.wt)).avisos;
+    assert.ok(avisos('n1').some((a) => a.includes('npm ci')));
+    fs.writeFileSync(path.join(s.wt, 'package-lock.json'), '{"v":1}');
+    assert.ok(!avisos('n2').some((a) => a.includes('npm ci')));
   } finally {
     fs.rmSync(s.base, { recursive: true, force: true });
   }
@@ -229,20 +274,26 @@ test('caixa: executar apaga a caixa com sucesso e com falha, e devolve o código
 // O comando abre um filho (como o ritmo.py abria o ffmpeg) e grava o pid dele.
 function rodarComFilho(s, nome, acao) {
   const pidFilho = path.join(s.base, `${nome}.pid`);
-  const p = spawn('bash', [SCRIPT, acao, nome, ...(acao === 'executar' ? ['--de', s.wt] : []), '--', 'bash', '-c', `sleep 300 & echo $! > "${pidFilho}"; wait`], { env: s.env, stdio: 'ignore' });
-  return { p, pidFilho };
+  const p = spawn('bash', [SCRIPT, acao, nome, ...(acao === 'executar' ? ['--de', s.wt] : []), '--', 'bash', '-c', `sleep 300 & echo $! > "${pidFilho}"; wait`], { env: s.env, stdio: ['ignore', 'pipe', 'ignore'] });
+  let saida = '';
+  p.stdout.on('data', (d) => { saida += d; });
+  return { p, pidFilho, saida: () => saida };
 }
 
 test('caixa: interromper o comando encerra os filhos e apaga a caixa', { skip: semCaixa }, async () => {
   const s = cenario();
   try {
-    const { p, pidFilho } = rodarComFilho(s, 'i1', 'executar');
+    const { p, pidFilho, saida } = rodarComFilho(s, 'i1', 'executar');
     assert.ok(await esperarAte(() => fs.existsSync(pidFilho) && fs.readFileSync(pidFilho, 'utf8').trim()), 'o filho não começou');
     const filho = Number(fs.readFileSync(pidFilho, 'utf8'));
     assert.ok(vivo(filho));
     p.kill('SIGTERM');
     assert.ok(await esperarAte(() => !vivo(filho)), 'o filho ficou órfão depois do TERM');
     assert.ok(await esperarAte(() => !fs.existsSync(path.join(s.caixas, 'i1'))), 'a caixa ficou depois do TERM');
+    assert.ok(await esperarAte(() => p.exitCode !== null), 'o script não saiu depois do TERM');
+    // a última linha continua sendo o JSON, agora dizendo que foi interrompido
+    const fim = JSON.parse(saida().trim().split('\n').at(-1));
+    assert.deepEqual([fim.codigo, fim.saida, fim.caixa_apagada], ['COMANDO_INTERROMPIDO', 143, true]);
     assert.ok(await esperarAte(() => !sobrou(pidFilho)), `sobrou processo da rodada: ${sobrou(pidFilho)}`);
   } finally {
     fs.rmSync(s.base, { recursive: true, force: true });
